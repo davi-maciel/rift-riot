@@ -1,0 +1,12 @@
+* text=auto
+"Rift Riot.html" -text -diff linguist-generated=true
+assets/audio/local.js -text -diff linguist-generated=true
+src/banks.js linguist-generated=true
+src/tiles.js linguist-generated=true
+demos/versions.js linguist-generated=true
+*.mp4 binary
+*.mp3 binary
+*.png binary
+*.webp binary
+*.woff binary
+*.zip binary

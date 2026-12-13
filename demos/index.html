@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#09081e">
+<title>Rift Riot • Replay archive</title>
+<link rel="icon" href="../assets/icon.png">
+<link rel="stylesheet" href="archive.css">
+</head>
+<body>
+<main>
+  <header>
+    <img src="../assets/logo.png" alt="Rift Riot">
+    <h1>Replay <em>archive</em></h1>
+    <a class="play" href="../Rift%20Riot.html">Play game <span aria-hidden="true">↗</span></a>
+  </header>
+  <div class="controls">
+    <div class="title"><strong id="number"></strong><h2 id="name"></h2></div>
+    <button id="compare" type="button" aria-pressed="false"><i aria-hidden="true"></i><span>Compare</span></button>
+  </div>
+  <div class="layout">
+    <div class="theater">
+      <section class="seat" id="first">
+        <label>Left <select aria-label="Left recording"></select></label>
+        <video controls preload="metadata" playsinline aria-label="Selected recording"></video>
+        <div class="meta"><span></span><a href="" download>Save MP4 ↓</a></div>
+      </section>
+      <section class="seat" id="second" hidden>
+        <label>Right <select aria-label="Right recording"></select></label>
+        <video muted controls preload="metadata" playsinline aria-label="Comparison recording"></video>
+        <div class="meta"><span></span><a href="" download>Save MP4 ↓</a></div>
+      </section>
+    </div>
+    <aside>
+      <h3>Versions</h3>
+      <nav id="versions" aria-label="Select a demo"></nav>
+    </aside>
+  </div>
+  <div class="chapter-head">
+    <h3 id="arenaTitle">Jump to arena</h3>
+    <div id="jumpMode" role="group" aria-label="Start arena at" hidden>
+      <button id="fightStart" type="button" aria-pressed="true">Fights</button>
+      <button id="scenery" type="button" aria-pressed="false">Finales</button>
+    </div>
+    <button id="loop" type="button" aria-pressed="false" hidden>Loop arena</button>
+    <button id="both" type="button" hidden>Play both</button>
+  </div>
+  <nav id="chapters" aria-label="Jump to an arena"></nav>
+  <p id="status" role="status"></p>
+</main>
+<script src="versions.js"></script>
+<script src="archive.js"></script>
+</body>
+</html>

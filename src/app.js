@@ -1,0 +1,401 @@
+'use strict'
+;((R)=>{
+  const {B,Match,Bot,Input,Screens,Sound,modes,trials,dummies}=R
+  const wrap=(i,len)=>(i+len)%len
+  function shuffle(list){
+    const pool=list.slice()
+    for(let i=pool.length-1;i;i--){
+      const j=Math.floor(Math.random()*(i+1))
+      ;[pool[i],pool[j]]=[pool[j],pool[i]]
+    }
+    return pool
+  }
+  const roster=R.fighters.map(f=>f.id)
+  const defaultAssists=()=>[0,1].map(()=>R.fighters.map(f=>f.assist))
+  class Arcade{
+    constructor(canvas,images){
+      this.paint=new Screens(canvas.getContext('2d',{alpha:false}),images)
+      this.sound=new Sound()
+      this.sightings=0
+      try{this.sightings=Number(localStorage.getItem('riot.sightings'))&255}catch{}
+      this.tick=0;this.mode=0;this.level=1;this.dummy=0;this.trial=0;this.cleared={};this.demo=null
+      this.side=0;this.screen='home';this.elapsed=0;this.index=0
+      this.assists=defaultAssists()
+      this.showInputs=true;this.hitboxes=false;this.lowFX=false
+      try{this.lowFX=localStorage.getItem('riot.motion')==='reduced'}catch{}
+      this.input=new Input(this,canvas)
+      this.game=null;this.round=0;this.watching=false
+      this.sound.music('title')
+    }
+    unlock(){
+      if(!this.sound.ctx&&this.screen==='home')this.introduce=this.tick+6
+      this.sound.unlock()
+    }
+    go(screen,index=0){
+      const before=this.screen
+      this.screen=screen;this.index=index;this.elapsed=0
+      this.input.reset();this.paint.zones=[]
+      document.body.classList.toggle('fighting',screen==='fight'&&!this.watching)
+      if(screen==='home'){
+        this.sound.cut()
+        this.sound.music('title')
+      }else if(['select','stage','assists'].includes(screen)){
+        // Let the announcer finish over the last drum fill before the singer.
+        this.sound.music('menu',false,R.tracks[1].duration-1.19)
+      }else if(screen==='pause'&&before==='fight'){
+        this.sound.play('pause')
+      }else if(screen==='fight'&&before==='pause'){
+        this.sound.play('resume')
+      }
+      this.sound.dim(screen==='pause'||screen==='guide')
+    }
+    menu(){
+      this.game=null;this.demo=null;this.watching=false;this.round=0
+      this.go('home',this.mode)
+    }
+    draft(){
+      this.assists=defaultAssists()
+      this.watching=false;this.picks=[[],[]];this.side=0;this.round=0;this.cleared={};this.trial=0
+      this.sound.cut()
+      this.arena=0;this.custom=false;this.go('select')
+      this.sound.play('draft')
+    }
+    autoRivals(){
+      const ids=shuffle(roster.filter(n=>!this.picks[0].includes(n)))
+      this.picks[1]=ids.slice(0,3)
+    }
+    pick(all){
+      const list=this.picks[this.side]
+      if(all)list.push(...shuffle(roster.filter(n=>!list.includes(n))).slice(0,3-list.length))
+      else{
+        if(list.includes(this.index)){this.sound.play('deny');return}
+        list.push(this.index)
+      }
+      this.sound.play('pick',{id:all?list[0]:this.index,size:list.length,side:this.side,pan:this.side?.28:-.28})
+      if(list.length<3){
+        while(list.includes(this.index))this.index=wrap(this.index+1,8)
+      }else if(!this.side&&this.mode===2){
+        this.side=1;this.go('select',4)
+      }else{
+        if(!this.side)this.autoRivals()
+        else this.custom=true
+        this.go('stage',this.arena)
+      }
+    }
+    rival(){
+      this.arena=this.index;this.side=1
+      this.picks[1]=[];this.go('select',4)
+    }
+    guide(page){
+      this.lastScreen=this.screen;this.lastIndex=this.index;this.page=page
+      this.guideId=this.screen==='select'?this.index:this.screen==='home'?0:this.game.point(0).id
+      this.go('guide')
+    }
+    begin(skip=false){
+      const stage=(this.arena+this.round)%R.stages.length
+      this.game=new Match({p1:this.picks[0],p2:this.picks[1],stage,assists:this.assists,training:this.mode===3,skip,seed:Math.random()*2**32})
+      this.bots=[new Bot(0,2),new Bot(1,this.watching?2:this.level)]
+      if(this.mode===3){
+        this.game.point(0).x=440;this.game.point(1).x=520
+      }
+      this.sound.cut()
+      this.sound.music(stage)
+      this.go(this.mode===3||skip?'fight':'versus')
+      if(this.screen==='versus')this.faceOff()
+    }
+    faceOff(){
+      const g=this.game,side=g.seed%2
+      this.sound.play('versus',{id:g.point(side).id,side,pan:side?.35:-.35,intro:g.seed%3!==0})
+    }
+    trainingReset(){
+      if(this.demo){this.game=this.demo.previous;this.demo=null}
+      const best=this.game.teams[0].best
+      this.picks=this.game.teams.map(t=>t.units.map(u=>u.id))
+      this.begin(true);this.game.teams[0].best=best
+    }
+    lesson(){
+      if(this.demo)return this.demo.lesson
+      const t=this.game.teams[0]
+      return trials[t.combo?t.lead:t.units[0].id][this.trial]
+    }
+    nextLesson(step){
+      const paused=this.screen==='pause',index=this.index
+      if(this.demo){
+        this.trainingReset()
+        if(paused)this.go('pause',index)
+      }
+      this.trial=wrap(this.trial+step,trials[0].length)
+    }
+    showDemo(){
+      const playing=!!this.demo
+      this.trainingReset()
+      if(playing)return
+      const previous=this.game,lesson=this.lesson()
+      this.begin(true)
+      this.demo={previous,lesson,finish:lesson.steps.at(-1).at+44}
+    }
+    watch(){
+      this.assists=defaultAssists()
+      this.mode=0;this.round=0;this.watching=true;this.arena=Math.floor(Math.random()*R.stages.length)
+      const draft=shuffle(roster)
+      this.picks=[draft.slice(0,3),draft.slice(3,6)]
+      this.begin()
+    }
+    pauseItems(){
+      const list=['Resume','Fighter guide']
+      if(this.mode===3)list.push('Dummy   /   '+dummies[this.dummy],'Combo   /   '+this.lesson().name,
+        this.demo?'Stop demo':'Watch combo',
+        'Hitboxes   /   '+(this.hitboxes?'On':'Off'),'Inputs   /   '+(this.showInputs?'On':'Off'))
+      list.push(this.mode===3?'Reset positions':'Restart match','Motion   /   '+(this.lowFX?'Reduced':'Full'),'Main menu')
+      return list
+    }
+    resultItems(){
+      if(this.watching)return ['Next fight','Main menu']
+      const next=this.mode===1&&this.game.winner===0
+      return [next?(this.round===R.stages.length-1?'New circuit':'Next battle'):'Rematch','Change teams','Main menu']
+    }
+    adjust(delta){
+      if(this.mode===2)return
+      if(this.mode===3)this.dummy=wrap(this.dummy+delta,dummies.length)
+      else this.level=wrap(this.level+delta,4)
+      this.sound.play('cursor')
+    }
+    command(key,index){
+      if(key==='mute'){this.sound.toggle();return}
+      if(key==='fullscreen'){
+        if(document.fullscreenElement)document.exitFullscreen()
+        else document.documentElement.requestFullscreen?.().catch(()=>{})
+        return
+      }
+      if(key==='tour'&&(this.screen==='home'||this.screen==='stage')){
+        this.returnTo={screen:this.screen,index:this.index}
+        this.sound.cut();this.go('tour',this.screen==='stage'?this.index:0)
+        this.tourTick=0;this.cameo=-1;this.clean=false
+        this.sound.music(this.index);return
+      }
+      if(this.screen==='studio'){this.deck.command(this,key,index);return}
+      if(key==='studio'&&(this.screen==='home'||this.screen==='pause')){
+        this.deck=new R.Deck(this)
+        this.sound.cut();this.go('studio',5)
+        return
+      }
+      if(['stage','choice','pick'].includes(key)){this.index=index;key='ok'}
+      const dx=key==='left'?-1:key==='right'?1:0
+      const dy=key==='up'?-1:key==='down'?1:0
+      const ok=key==='ok',back=key==='back'
+      if(dx||dy)this.sound.play('cursor')
+      if(back)this.sound.play('back')
+      if(ok&&this.screen!=='select')this.sound.play('select')
+      switch(this.screen){
+        case 'home':
+          if(dx||dy)this.index=wrap(this.index+dx+dy,modes.length)
+          if(key==='watch')this.watch()
+          if(ok||key==='guide'){
+            if(this.index===4||key==='guide')this.guide(0)
+            else{this.mode=this.index;this.draft()}
+          }
+          break
+        case 'select':
+          if(dx)this.index=Math.floor(this.index/4)*4+wrap(this.index%4+dx,4)
+          if(dy)this.index=wrap(this.index+4*dy,8)
+          if(key==='guide')this.guide(1)
+          if(back){
+            if(this.picks[this.side].length)this.index=this.picks[this.side].pop()
+            else if(this.side){
+              this.side=0
+              if(this.mode===2)this.index=this.picks[0].pop()
+              else{this.autoRivals();this.custom=false;this.go('stage',this.arena)}
+            }else this.menu()
+          }
+          if(ok||key==='random')this.pick(!ok)
+          break
+        case 'tour':{
+          if(back||key==='tour'){
+            const {screen,index}=this.returnTo
+            this.go(screen,screen==='stage'?this.index:index)
+            break
+          }
+          if(dx){
+            this.index=wrap(this.index+dx,R.stages.length)
+            this.tourTick=0;this.cameo=-1
+            this.sound.music(this.index)
+          }
+          if(dy||key==='phase'){
+            const phase=dy?wrap(R.phaseAt(this.index,this.tourTick/60)+dy,R.stages[this.index].phases.length):index
+            const [change,end]=R.shifts[this.index]
+            this.tourTick=[0,change+.5,end+1,R.encoreAt][phase]*60;this.cameo=-1
+          }
+          if(key==='random'&&this.sightings&(1<<this.index)){
+            this.cameo=0
+            this.sound.play('select')
+          }
+          if(ok)this.clean=!this.clean
+          break
+        }
+        case 'stage':
+          if(dx)this.index=wrap(this.index+dx,R.stages.length)
+          if(dy||key==='easier'||key==='harder')this.adjust(-dy|| (key==='easier'?-1:1))
+          if((key==='guide'||key==='rival')&&this.mode!==2)this.rival()
+          if(key==='assists'){this.arena=this.index;this.go('assists')}
+          if(back){
+            this.arena=this.index;this.side=this.custom?1:0
+            this.go('select',this.picks[this.side].pop())
+          }
+          if(ok){this.arena=this.index;this.begin()}
+          break
+        case 'assists':{
+          if(ok||back||key==='assists'){this.go('stage',this.arena);return}
+          if(dy)this.index=wrap(this.index+dy,6)
+          if(key==='loadout')this.index=Math.floor(index/3)
+          if(key==='random'){this.assists=defaultAssists();this.sound.play('back')}
+          if(dx||key==='loadout'){
+            const side=Math.floor(this.index/3),id=this.picks[side][this.index%3]
+            const choices=R.fighters[id].assists
+            const prev=choices.indexOf(this.assists[side][id])
+            this.assists[side][id]=choices[dx?wrap(prev+dx,3):index%3]
+            this.sound.play('pick',{size:2})
+          }
+          break
+        }
+        case 'versus':
+          if(ok)this.go('fight')
+          if(back){
+            if(this.watching)this.menu()
+            else{this.round=0;this.go('stage',this.arena)}
+          }
+          break
+        case 'fight':
+          if(key==='pause'||back)this.go('pause')
+          if(key==='guide')this.guide(1)
+          if(key==='reset'&&this.mode===3)this.trainingReset()
+          if(key==='trial'&&this.mode===3)this.nextLesson(1)
+          if(key==='demo'&&this.mode===3)this.showDemo()
+          break
+        case 'guide':
+          if(dx||ok)this.page=wrap(this.page+(dx||1),4)
+          if(dy&&(this.page===1||this.page===2))this.guideId=wrap(this.guideId+dy,8)
+          if(key==='page')this.page=index
+          if(key==='face')this.guideId=index
+          if(back)this.go(this.lastScreen,this.lastIndex)
+          break
+        case 'pause':{
+          const list=this.pauseItems()
+          if(dy)this.index=wrap(this.index+dy,list.length)
+          const item=list[this.index].split('   /')[0]
+          if(back)this.go('fight')
+          else if(ok||dx){
+            if(item==='Dummy')this.adjust(dx||1)
+            if(item==='Combo')this.nextLesson(dx||1)
+            if(item==='Hitboxes')this.hitboxes=!this.hitboxes
+            if(item==='Inputs')this.showInputs=!this.showInputs
+            if(item==='Motion'){
+              this.lowFX=!this.lowFX
+              try{localStorage.setItem('riot.motion',this.lowFX?'reduced':'full')}catch{}
+            }
+            if(ok){
+              if(item==='Resume')this.go('fight')
+              if(item==='Main menu')this.menu()
+              if(item==='Fighter guide')this.guide(1)
+              if(item==='Restart match')this.begin()
+              if(item==='Reset positions')this.trainingReset()
+              if(item==='Watch combo'||item==='Stop demo')this.showDemo()
+            }
+          }
+          break
+        }
+        case 'result':{
+          const list=this.resultItems()
+          if(dy||dx)this.index=wrap(this.index+dy+dx,list.length)
+          if(back||ok&&list[this.index]==='Main menu'){this.menu();return}
+          if(ok){
+            switch(list[this.index]){
+              case 'Next fight':this.watch();break
+              case 'Next battle':this.round++;this.autoRivals();this.begin();break
+              case 'Rematch':this.begin();break
+              default:this.draft()
+            }
+          }
+          break
+        }
+      }
+    }
+    dummyInput(){
+      const g=this.game,f=g.point(1),back=g.point(0).x<f.x?B.right:B.left
+      g.teams[1].guardOnly=this.dummy===1||this.dummy===2
+      switch(this.dummy){
+        case 1:return back
+        case 2:return back|B.down
+        case 3:return f.y===0?B.up:0
+        case 4:return this.bots[1].input(g)
+        case 5:return this.input.input(1)
+        default:return 0
+      }
+    }
+    update(){
+      this.tick++;this.elapsed++
+      this.input.controllers()
+      if(this.tick===this.introduce&&this.screen==='home')this.sound.play('title')
+      if(this.screen==='versus'&&this.elapsed>=89)this.go('fight')
+      if(this.screen==='tour'){
+        this.tourTick++
+        if(this.tourTick===Math.ceil(R.crossing[this.index]*60))this.sound.play('arrival',{stage:this.index})
+        if(this.tourTick===R.encoreAt*60+R.encoreSound[this.index])this.sound.play('encore',{stage:this.index})
+        if(this.cameo>=0&&++this.cameo===R.encounter[this.index])this.sound.play('sighting',{stage:this.index})
+      }
+      if(this.screen!=='fight')return
+      const g=this.game
+      // Slow the demonstration between hits. Use normal speed for impact
+      // freezes and super cut-ins, then put the original teams back in place.
+      if(this.demo&&!g.freeze&&!g.cinema&&this.tick%2)return
+      const p1=this.demo?(this.demo.lesson.inputs[g.tick-24]||0):this.watching?this.bots[0].input(g):this.input.input(0)
+      const p2=this.demo?0:this.mode===2?this.input.input(1):this.mode===3?this.dummyInput():this.bots[1].input(g)
+      g.step(p1,p2)
+      if(!this.demo&&!this.watching&&g.scene.secret===g.tick&&!(this.sightings&(1<<g.stage))){
+        this.sightings|=1<<g.stage
+        g.scene.discoveredAt=g.tick+R.encounter[g.stage]
+        try{localStorage.setItem('riot.sightings',String(this.sightings))}catch{}
+      }
+      for(const s of g.sounds)this.sound.play(s)
+      if(this.demo){
+        if(g.tick>this.demo.finish&&!g.point(0).action&&!g.point(1).stun&&!g.point(1).fall)this.trainingReset()
+        return
+      }
+      if(this.mode===3){
+        const t=g.teams[0],lesson=this.lesson()
+        if(t.combo&&!this.cleared[lesson.key]&&R.progress(t,lesson)===lesson.steps.length){
+          this.cleared[lesson.key]=true;this.sound.play('win')
+        }
+      }
+      if(g.done){
+        this.go('result')
+        const win=g.winner>=0&&(g.winner===0||this.mode===2||this.watching)
+        this.sound.music(win?'win':'loss')
+        this.sound.play('result',{win,draw:g.winner===-1,local:this.watching||this.mode===2,arcade:win&&this.mode===1&&this.round===R.stages.length-1,
+          id:g.winner<0?undefined:g.point(g.winner).id,side:g.winner})
+      }
+    }
+  }
+  async function main(){
+    const canvas=document.getElementById('arena')
+    const [images]=await Promise.all([R.load(),Sound.prime().catch(e=>console.warn('Audio preload',e))])
+    const a=new Arcade(canvas,images)
+    window.game=a
+    document.querySelector('#loader').remove()
+    let last=performance.now(),dt=0
+    const interval=1000/60
+    function animate(time){
+      dt+=clampElapsed(time-last);last=time
+      while(dt>=interval){a.update();dt-=interval}
+      a.paint.draw(a)
+      requestAnimationFrame(animate)
+    }
+    const clampElapsed=ms=>Math.max(0,Math.min(ms,100))
+    a.paint.draw(a)
+    if(location.hash!=='#capture')requestAnimationFrame(animate)
+  }
+  R.Arcade=Arcade
+  main().catch(error=>{
+    console.error(error)
+    document.querySelector('#loader span').textContent='Could not load the game. Try npm start.'
+  })
+})(globalThis.Riot)

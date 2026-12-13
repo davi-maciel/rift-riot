@@ -1,0 +1,18 @@
+node_modules/
+.DS_Store
+__pycache__/
+
+# Keep the original artwork and references linked from docs/stage-prompts.md.
+# Audio intermediates, browser captures and local environments stay local.
+/build/*
+!/build/world/
+/build/world/*
+!/build/world/plate[0-3].png
+!/build/world/sources/
+/build/world/sources/*
+!/build/world/sources/*.png
+!/build/world/sources/*.json
+
+# The recorder uses these paths briefly while publishing an MP4.
+/demos/.pending-*/
+/demos/.versions-*.js

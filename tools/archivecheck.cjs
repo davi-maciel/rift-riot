@@ -1,0 +1,135 @@
+// Use Chromium with H.264 playback support. Set CHROME_BIN for a system Chrome.
+const open=require('./browser.cjs')
+const assert=require('node:assert/strict')
+const {pathToFileURL}=require('node:url')
+const {resolve}=require('node:path')
+const fs=require('node:fs')
+const {once}=require('node:events')
+const serve=require('./serve.cjs')
+const clips=require('./releases.cjs').history()
+const shots=process.env.SHOTS
+async function check(){
+  const server=serve(0)
+  await once(server,'listening')
+  const http='http://127.0.0.1:'+server.address().port+'/demos/'
+  const file=pathToFileURL(resolve(__dirname,'../demos/index.html')).href
+  let browser
+  try{
+    const opened=await open(file,{viewport:{width:1400,height:910}})
+    browser=opened.browser
+    const page=opened.page
+    const problems=[]
+    page.on('pageerror',e=>problems.push(e.message))
+    const shot=async name=>{
+      if(!shots)return
+      fs.mkdirSync(shots,{recursive:true})
+      await page.screenshot({path:resolve(shots,name+'.png'),fullPage:true})
+    }
+    assert.ok(await page.evaluate(()=>!!document.querySelector('video').canPlayType('video/mp4; codecs="avc1.640020, mp4a.40.2"')),
+      'Use CHROME_BIN to select a browser with H.264 and AAC.')
+    const meta=async (pair=false)=>{
+      await page.waitForFunction(b=>[...document.querySelectorAll('video')].slice(0,b?2:1).every(v=>v.readyState>=1),pair)
+    }
+    const active=()=>page.locator('#number').textContent()
+    const button=id=>'#versions button:has-text("'+id+'")'
+    const cue=label=>'#chapters button:has-text("'+label+'")'
+    await meta()
+    await page.evaluate(()=>document.fonts.ready)
+    assert.equal(await page.locator('#versions button').count(),clips.length)
+    await shot('library')
+    if(clips.some(r=>r.version===4)){
+      await page.click(button('v04'))
+      await meta()
+      await page.click('#scenery')
+      assert.equal(await page.locator(cue('Hadal Lift')+' small').textContent(),'0:12')
+      await page.click(cue('Hadal Lift'))
+      await page.waitForFunction(()=>{const v=document.querySelector('video');return !v.paused&&v.currentTime>12.42&&!v.seeking})
+      await page.locator('#first video').evaluate(v=>v.pause())
+      await shot('finales')
+      await page.click('#fightStart')
+      assert.equal(await page.locator(cue('Hadal Lift')+' small').textContent(),'0:02')
+      await page.click('#compare')
+      await meta(true)
+      assert.equal(await active(),'v04 / v03')
+      assert.equal(await page.locator('#chapters button').count(),8)
+      await page.click('#loop')
+      await page.waitForFunction(()=>[...document.querySelectorAll('video')].every((v,i)=>!v.paused&&!v.seeking&&Math.abs(v.currentTime-[2.33,21.31][i])<1.5))
+      await page.locator('#second video').evaluate(v=>v.currentTime=34.43)
+      await page.waitForFunction(()=>[...document.querySelectorAll('video')].every((v,i)=>!v.paused&&!v.seeking&&Math.abs(v.currentTime-[2.33,21.31][i])<1.5))
+      await page.click(cue('Orbit Break'))
+      await page.waitForFunction(()=>[...document.querySelectorAll('video')].every(v=>!v.seeking&&v.currentTime>103))
+      await page.locator('#second video').evaluate(v=>v.currentTime=119.52)
+      await page.waitForFunction(()=>[...document.querySelectorAll('video')].every(v=>!v.paused&&!v.seeking&&Math.abs(v.currentTime-104)<1.5))
+      await page.click('#loop')
+      assert.equal(await page.locator('#loop').getAttribute('aria-pressed'),'false')
+      await page.click('#compare')
+      console.log('Verified clean finale markers and shared-arena looping')
+    }
+    for(const release of ['v01','v02','v03']){
+      await page.click(button(release))
+      await meta()
+      assert.equal(await active(),release)
+      assert.equal(await page.locator('#chapters button').count(),release==='v03'?8:4)
+      const video=await page.evaluate(()=>document.querySelector('video').currentSrc)
+      assert.ok(video.includes(release))
+    }
+    await page.click(cue('Orbit Break'))
+    await page.waitForFunction(()=>{const v=document.querySelector('video');return !v.paused&&v.currentTime>100.6&&!v.seeking})
+    await page.click('#compare')
+    await meta(true)
+    assert.equal(await active(),'v03 / v02')
+    assert.equal(await page.locator('#chapters button').count(),4)
+    assert.equal(await page.locator('#second video').evaluate(v=>v.muted),true)
+    const seek=async(label,expected)=>{
+      await page.click(cue(label))
+      await page.waitForFunction(times=>[...document.querySelectorAll('video')].every((v,i)=>
+        !v.paused&&!v.seeking&&v.currentTime>times[i]+.2),expected)
+      await page.click('#both')
+      const positions=await page.locator('video').evaluateAll(vs=>vs.map(v=>v.currentTime))
+      for(let i=0;i<2;i++)assert.ok(Math.abs(positions[i]-expected[i])<1.8,'Seek to '+label+' failed '+positions)
+      console.log(label,positions)
+    }
+    await seek('Sunset Line',[54.4,13.95])
+    await shot('side-by-side')
+    await page.selectOption('#second select','v01')
+    await meta(true)
+    await seek('Titan Falls',[90.9,65.45])
+    await page.click('#loop')
+    await page.waitForFunction(()=>[...document.querySelectorAll('video')].every(v=>!v.seeking&&!v.paused))
+    await page.locator('#second video').evaluate(v=>v.currentTime=80.28)
+    await page.waitForFunction(()=>[...document.querySelectorAll('video')].every((v,i)=>!v.paused&&!v.seeking&&Math.abs(v.currentTime-[90.9,65.45][i])<1.5))
+    await page.click('#loop')
+    await page.selectOption('#first select','v01')
+    assert.equal(await active(),'v01 / v03')
+    await meta(true)
+    await page.click('#both')
+    await page.waitForFunction(()=>[...document.querySelectorAll('video')].every(v=>!v.paused&&v.currentTime>.15))
+    await page.click('#both')
+    for(const width of [1024,768,390,320]){
+      await page.setViewportSize({width,height:860})
+      await page.waitForFunction(()=>document.body.scrollWidth<=innerWidth+1)
+      if(width===390)await shot('compare-phone')
+    }
+    await page.click('#compare')
+    await page.click(button(clips.some(r=>r.version===4)?'v04':'v03'))
+    await meta()
+    for(const width of [320,390,768,1024,1440]){
+      await page.setViewportSize({width,height:850})
+      await page.waitForFunction(()=>document.body.scrollWidth<=innerWidth+1)
+      if(width===390)await shot('library-phone')
+    }
+    const probe=await fetch(http+encodeURIComponent('Rift Riot v03 - Living Arenas.mp4'),{headers:{Range:'bytes=2048-2067'}})
+    assert.equal(probe.status,206)
+    assert.equal((await probe.arrayBuffer()).byteLength,20)
+    await page.goto(http+'#v02+v03')
+    await meta(true)
+    assert.equal(await active(),'v02 / v03')
+    await seek('Moonfall',[34.63,65.83])
+    assert.deepEqual(problems,[])
+    console.log('Passed file, HTTP range streaming, mobile layouts, switching and comparison playback')
+  }finally{
+    if(browser)await browser.close()
+    server.close()
+  }
+}
+check().catch(e=>{console.error(e);process.exitCode=1})

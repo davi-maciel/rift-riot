@@ -1,0 +1,24 @@
+{
+  "name": "rift-riot",
+  "version": "1.0.0",
+  "description": "An original offline 3-on-3 arcade fighter",
+  "private": true,
+  "scripts": {
+    "build": "node tools/build.cjs",
+    "start": "node tools/serve.cjs",
+    "test": "node --test tests/*.test.cjs",
+    "balance": "node tools/balance.cjs",
+    "smoke": "node tools/smoke.cjs",
+    "soundcheck": "node tools/soundcheck.cjs",
+    "devices": "node tools/devices.cjs",
+    "demo": "node tools/record.cjs",
+    "worldcheck": "node tools/worldcheck.cjs",
+    "library": "node tools/library.cjs",
+    "archivecheck": "node tools/archivecheck.cjs",
+    "stagebook": "node tools/stagebook.cjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.58.0",
+    "sharp": "^0.34.5"
+  }
+}

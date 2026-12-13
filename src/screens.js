@@ -1,0 +1,462 @@
+'use strict'
+;((R)=>{
+  const {Paint,ink,cream,gold,aqua,pink,teams,hash,fade,clamp,stages,fighters,moves,B,trials}=R
+  const modes=['Quick fight','Arcade','Local versus','Training','Fighter guide']
+  const desc=['One battle against the CPU','Win eight battles to clear the circuit','Two players on this device','Practice combos with endless health','Controls, move lists and combo routes']
+  const levels=['Rookie','Normal','Expert','Master']
+  const dummies=['Stand','Block','Low guard','Jump','CPU','Player 2']
+  const guides=['Controls','Moves','Combos','Advanced']
+  const padLabels=['X','A','Y','B','RB','RT','LB','LT','R3','L3']
+  const commands=['Light punch','Light kick','Heavy punch','Heavy kick','Special','Hyper','Assist 1','Assist 2','Dash','Throw']
+  const keyLabels=['J','K','U','I','L','O','Q','E','Space','H']
+  const p2Labels=['1','2','4','5','3','6','7','9','0','8']
+  const touchLabels=['LP','LK','HP','HK','SP','HYP','A1','A2','Dash','TH']
+  const controls=method=>method==='pad'?padLabels:method==='touch'?touchLabels:keyLabels
+  function lessonInput({label,buttons},method,facing=1){
+    if(method==='keyboard'&&facing===1)return label
+    const keys=controls(method)
+    const directions=method==='keyboard'?['A','D','W','S']:['←','→','↑','↓']
+    if(facing<0)[directions[0],directions[1]]=[directions[1],directions[0]]
+    return [...directions,...keys].filter((_,i)=>buttons&(1<<i)).join('+')
+  }
+  const effects={
+    cmd0:'Lunging punch',cmd1:'Low slide',cmd2:'Armored overhead',cmd3:'Double overhead',
+    cmd4:'Wall bounce',cmd5:'Two-palm strike',cmd6:'Pulls rival in',cmd7:'Knee launcher',
+    flare:'Fast fireball',burn:'Three-hit rush',rise:'Rising reversal',recoil:'Backstep into kick',
+    ice:'Two-hit disc',glide:'Low slide',geyser:'Ice pillar',blink:'Teleport behind',
+    rocket:'Two-hit blast',armor:'Armor + wall bounce',quake:'Armored low shockwave',press:'Command throw',
+    ring:'Returning wave',spin:'Four-hit rush',wheel:'Rising spin',flip:'Overhead heel drop',
+    claw:'Short-range wave',fang:'Overhead pounce',roar:'Close shockwave',maul:'Command throw',
+    petal:'Triple volley',fan:'Advancing combo',bloom:'Rising reversal',ward:'Counter stance',
+    orb:'Slow three-hit orb',rift:'Tracking pillar',abyss:'Close vortex',warp:'Teleport behind',
+    bolt:'Fast electric shot',spark:'Four-hit dash',storm:'Rising reversal',zip:'Backstep into dive'
+  }
+  function notation(b){
+    const arrow=(b&B.down?'D':b&B.up?'U':'')+(b&B.left?'L':b&B.right?'R':'')
+    return [arrow&&{D:'↓',U:'↑',L:'←',R:'→',DL:'↙',DR:'↘',UL:'↖',UR:'↗'}[arrow],
+      ...R.keys.slice(4).filter(k=>b&B[k]).map(k=>({skill:'S',hyper:'H',grab:'TH',dash:'DS'}[k]||k.toUpperCase()))].filter(Boolean).join(' ')
+  }
+  class Screens extends Paint{
+    menuBG(color='#263ec9'){
+      const c=this.c
+      this.rect(0,0,640,360,this.grad(0,25,590,340,ink,'#10174c',color))
+      this.speedLines(this.now*.19,380,195,'#687efe23',56)
+      c.save();c.globalAlpha=.1
+      for(let i=-16;i<36;i++)this.bar(20*i,0,1,360,'#8499ff',154)
+      for(let i=0;i<18;i++)this.rect(0,i*22,640,1,'#8499ff')
+      c.restore()
+      this.poly([0,0,120,0,0,260],ink+'64')
+      this.poly([640,72,640,360,504,360],'#fe23531d')
+    }
+    header(title,right){
+      this.bar(-20,11,306,27,ink,10);this.bar(0,10,6,29,pink,11)
+      this.big(title,22,25,21.7,cream)
+      this.label(right,615,24,11.5,cream,'right')
+      for(let i=0;i<3;i++)this.bar(289+i*6,11,4,27,i===0?gold:aqua,10)
+    }
+    key(text,x,y,w=25,color=cream){
+      this.bar(x,y-7,w,14,color,3)
+      this.label(text,x+1+w*.5,y+.5,9,ink,'center',w-2)
+    }
+    footer(items){
+      this.rect(0,332,640,28,'#07071bf7')
+      let x=14
+      for(const [binding,caption,act] of items){
+        const key=this.onPad?({Enter:'A',Esc:'B',R:'Y',B:'RB',V:'LB',N:'Select',M:'L3',C:'X',Z:'Y','W S':'↑ ↓','A D':'← →',WASD:'D-pad'}[binding]||binding):binding
+        const w=Math.max(key.length*6.2+8,18)
+        this.key(key,x,346,w)
+        this.label(caption,x+w+7,346,9.5,'#e4e6f6')
+        const length=w+caption.length*6+23
+        if(act)this.zone(x-5,333,length,26,act)
+        x+=length
+      }
+    }
+    option(name,x,y,w,active,index,h=25,col=gold){
+      const c=this.c,dx=active?5:0
+      c.save();c.translate(x+dx,y)
+      this.bar(0,1,w,h,active?pink:ink+'ee',8)
+      if(active){
+        this.bar(0,-2,w,h,col,8)
+        this.poly([9,3,17,h*.44,9,h-7],ink)
+        this.bar(w+4,-2,4,h,col,8)
+      }
+      this.big(name,active?23:16,h/2-1,15,active?ink:cream,'left',0,w-34)
+      c.restore()
+      this.zone(x,y-1,w+12,h+1,'choice',index)
+    }
+    home(a){
+      const c=this.c,t=this.now
+      c.drawImage(this.img.title,0,0,640,360)
+      this.rect(0,0,320,360,this.grad(0,0,274,0,'#050422e3','#07073a92','#00042700'))
+      for(let j=0;j<30;j++){
+        const x=(hash(j)*700+1.2*t)%715-38,y=(hash(j*27)*400-.6*t%430+430)%430-35
+        const size=1.1+hash(j)*2.7
+        this.poly([x,y,x+2.4*size,y-1.1*size,x+size,y+size*.8],j%3?'#ffbe2f':'#ff3043')
+      }
+      c.drawImage(this.img.logo,5,3+1.4*Math.sin(t*.04),224,149)
+      this.label('3  ON  3     /     TAG TEAM ARCADE',112,155,9.6,cream,'center')
+      for(let i=0;i<modes.length;i++)this.option(modes[i],26-i*2,169+i*27,146,a.index===i,i,23)
+      this.text(desc[a.index],19,315,11.5,'#fff','left','Condensed',0,2)
+      this.footer([['W S','Move'],['Enter','Select','ok'],['V','Watch CPU','watch'],['B','Tour','tour'],['N','Sound lab','studio'],['M',a.sound.mute?'Sound off':'Sound on','mute'],['F','Full screen','fullscreen']])
+    }
+    select(a){
+      const c=this.c,side=a.side,u=fighters[a.index],team=a.picks[side],color=teams[side],t=this.now
+      this.menuBG()
+      c.save()
+      this.poly([0,0,238,0,133,333,0,333],color)
+      this.poly([0,0,232,0,127,333,0,333],ink);c.clip()
+      this.face(u.id,-56,0,330,330,!!side)
+      this.rect(0,178,216,160,this.grad(0,178,0,315,'#06051a00','#06051aee'))
+      c.restore()
+      this.big(u.name,16,244,41,cream,'left',5,151)
+      this.label(u.style,15,270,12,color)
+      this.label('ASSIST',15,291,9.5,gold)
+      this.big(moves[a.assists[side][u.id]].name,14,306,14,cream,'left',2,117)
+      this.header('Select your team',(side?a.mode===2?'Player 2':'Opponent':'Player 1')+'   /   '+['Lead','Assist 1','Assist 2'][team.length])
+      for(let i=0;i<8;i++){
+        const x=233+(i%4)*73-15*Math.floor(i/4),y=66+82*Math.floor(i/4)
+        const on=a.index===i,slot=team.indexOf(i)
+        if(on)this.bar(x-4,y-4,75,83,gold,7)
+        this.bar(x-1,y-1,69,77,slot===-1?ink:color,7)
+        c.save();this.bar(x+1,y+1,65,57,ink,6);c.clip()
+        this.face(i,x,y,72,60,!!side)
+        if(slot!==-1)this.rect(x,y,73,58,ink+'9d')
+        c.restore()
+        this.big(fighters[i].name,x+33,y+66,11.7,slot!==-1?ink:on?gold:cream,'center')
+        if(slot>=0)this.big(slot+1,x+36,y+29,26,color,'center',3)
+        this.zone(x+2,y,68,76,'pick',i)
+      }
+      this.circle(579,228,55,'#05032191',0,.15)
+      const pose=[0,19,16,19,0,17,18,17][Math.floor(t/6)%8]
+      this.sprite(u.id,pose,578,227,-1,.81*u.scale)
+      this.label('HP   '+u.hp,576,246,11,cream,'center')
+      for(let i=0;i<3;i++){
+        const x=179+i*105
+        this.bar(x,265,102,44,ink,10)
+        this.label(['Lead','Assist 1','Assist 2'][i],x+9,256,9.5,i===team.length?gold:cream)
+        if(i<team.length){
+          this.face(team[i],x+9,269,36,36,!!side)
+          this.big(fighters[team[i]].name,x+52,287,13.5,cream,'left',0,48)
+        }else{
+          this.big(i===team.length?'+':'–',x+55,286,20,i===team.length?gold:'#554f7c','center')
+          if(i===team.length)this.bar(x,307,102,2,gold,1)
+        }
+      }
+      this.bar(515,271,91,31,color,8)
+      this.big('Auto pick',564,286,14,ink,'center')
+      this.zone(516,270,99,34,'random')
+      this.footer([['WASD','Move'],['Enter','Choose','ok'],['R','Auto pick','random'],['C','Move list','guide'],['Esc','Undo','back']])
+    }
+    stage(a){
+      const c=this.c,s=stages[a.index],seen=a.sightings&(1<<a.index)
+      if(this.prevStage!==a.index||!a.elapsed){this.prevStage=a.index;this.startPreview=this.now}
+      const t=(this.now-this.startPreview)/60
+      c.save()
+      c.translate(0,-23)
+      this.backdrop(R.viewStage(a.index,t+2,Math.min(t,45),-1,this.lowFX))
+      this.world.front()
+      c.restore()
+      this.rect(0,0,640,201,this.grad(0,0,0,197,'#06081dbe','#070b2200','#04052a27','#070620df'))
+      this.rect(0,184,640,150,this.grad(0,184,0,332,'#070620df','#131455','#0f093d'))
+      this.header('Select arena',modes[a.mode])
+      this.big(s.name,27,145,35,cream,'left',5,361)
+      this.label(s.tag,30,171,11,s.tint)
+      this.bar(489,121,123,18,ink+'d8',7)
+      this.label(seen?'Sighting logged':'Secret sighting',554,130,9.1,seen?gold:aqua,'center')
+      this.label(seen?s.secret:s.hint,614,150,10.5,cream,'right',226)
+      this.label('Music   /   '+s.track,614,171,9.8,cream,'right',238)
+      for(let i=0;i<stages.length;i++){
+        const x=25+i%4*149,y=192+Math.floor(i/4)*56,sel=i===a.index
+        this.bar(x-3,y-3,142,51,sel?gold:'#282552',7)
+        c.save();this.bar(x,y,136,45,ink,7);c.clip()
+        c.drawImage(this.img['stage'+i],x-4,y-(i===5?6:10),154,76)
+        if(!sel)this.rect(x,y,150,47,'#04032375')
+        this.rect(x,y+29,147,17,sel?gold:ink+'e8')
+        this.big(stages[i].name,x+69,y+37.5,11.7,sel?ink:cream,'center')
+        this.bar(x+1,y,22,12,sel?gold:ink,4)
+        this.label('0'+(i+1),x+14,y+6.7,8.4,sel?ink:cream,'center')
+        if(a.sightings&(1<<i))this.poly([x+129,y+3,x+134,y+8,x+129,y+13,x+124,y+8],gold)
+        c.restore()
+        this.zone(x-2,y-3,147,51,'stage',i)
+      }
+      if(a.mode===2){
+        this.label('Player 1   vs   Player 2',320,314,12,cream,'center')
+      }else{
+        const item=a.mode===3?'Dummy   /   '+dummies[a.dummy]:'CPU   /   '+levels[a.level]
+        this.label('<    '+item+'    >',320,314,12,gold,'center')
+        this.zone(230,300,90,27,'easier');this.zone(320,300,90,27,'harder')
+      }
+      this.footer([['A D','Arena'],['Enter','Fight','ok'],...(a.mode===2?[]:[['W S',a.mode===3?'Dummy':'CPU'],['C','Rival','rival']]),['Z','Assists','assists'],['B','Tour','tour'],['Esc','Back','back']])
+    }
+    tour(a){
+      const t=a.tourTick/60,s=stages[a.index],seen=a.sightings&(1<<a.index)
+      const phase=R.phaseAt(a.index,t)
+      this.backdrop(R.viewStage(a.index,t,t,a.cameo/60,this.lowFX))
+      this.world.front()
+      if(a.clean){this.zone(0,0,640,360,'ok');return}
+      this.rect(0,0,640,74,this.grad(0,0,0,74,'#060723d9','#07092700'))
+      this.bar(-10,11,175,22,ink,8)
+      this.big('Stage tour',14,22.5,16,cream)
+      this.label('0'+(a.index+1)+'  /  08',153,22,10,gold,'right')
+      this.label('Sightings   '+stages.filter((_,i)=>a.sightings&(1<<i)).length+' / '+stages.length,617,19,10.6,gold,'right')
+      this.label(seen?s.secret:s.hint,617,36,10.6,cream,'right')
+      for(let i=0;i<2;i++){
+        const x=i?612:6
+        this.bar(x,151,21,45,ink+'ad',5)
+        this.big(i?'>':'<',x+13,172,17,cream,'center')
+        this.zone(i?592:0,116,48,112,i?'right':'left')
+      }
+      this.rect(0,253,640,79,this.grad(0,253,0,332,'#07072200','#080625f8'))
+      this.big(s.name,24,298,25,cream,'left',4,244)
+      this.label(s.track,26,320,10.2,s.tint,'left',212)
+      const slots=365/s.phases.length
+      for(let i=0;i<s.phases.length;i++){
+        const x=253+slots*i,y=292,on=i===phase
+        this.bar(x,y,slots-7,3,on?gold:'#9185bf',2)
+        this.label(s.phases[i],x+(slots-7)/2,y+18,9.2,on?gold:cream,'center',slots-9)
+        this.zone(x-2,y-9,slots-1,45,'phase',i)
+      }
+      this.footer([['A D','Arena'],['W S','Chapter'],['Enter','Hide UI','ok'],...(seen?[['R','Replay secret','random']]:[]),['Esc','Back','back'],['F','Full','fullscreen']])
+    }
+    assists(a){
+      this.menuBG()
+      this.header('Assist moves','Choose a move for each teammate')
+      for(let i=0;i<6;i++){
+        const side=Math.floor(i/3),slot=i%3,id=a.picks[side][slot]
+        const f=fighters[id],selected=a.assists[side][id],y=53+i*44+side*8
+        const focus=i===a.index
+        this.bar(21,y,131,39,focus?gold:ink,9)
+        this.face(id,33,y+2,35,35,!!side)
+        const who=side?a.mode===2?'2P':a.mode===3?'Lab':'CPU':'1P'
+        this.label(who+'   /   '+['Lead','A1','A2'][slot],75,y+10,8.5,focus?ink:teams[side])
+        this.big(f.name,74,y+25,14,focus?ink:cream)
+        for(const [j,skill] of f.assists.entries()){
+          const x=159+151*j,on=selected===skill
+          this.bar(x,y,144,39,on?focus?gold:teams[side]:ink+'cd',9)
+          this.big(moves[skill].name,x+78,y+13,12.7,on?ink:cream,'center',0,129)
+          this.text(effects[skill],x+76,y+28,10.3,on?ink:'#bbcef6','center','Condensed',0,0,131)
+          if(focus&&on)this.poly([x+10,y+13,x+16,y+19,x+10,y+25],ink)
+          this.zone(x+4,y,145,40,'loadout',i*3+j)
+        }
+      }
+      this.footer([['W S','Fighter'],['A D','Move'],['R','Defaults','random'],['Enter','Done','ok']])
+    }
+    versus(a){
+      const g=a.game,c=this.c
+      this.menuBG()
+      for(let side=0;side<2;side++){
+        const t=g.teams[side]
+        c.save();if(side){c.translate(640,0);c.scale(-1,1)}
+        c.translate(-340*(1-fade(a.elapsed/15))**3,0)
+        this.poly([0,0,364,0,284,360,0,360],teams[side])
+        c.save();this.poly([0,0,357,0,277,360,0,360],ink);c.clip()
+        this.face(t.units[0].id,0,-10,364,364)
+        this.rect(0,184,360,176,this.grad(0,184,0,360,'#03052a00','#050321'))
+        c.restore()
+        for(let j=1;j<3;j++)this.face(t.units[j].id,23+(j-1)*104,277,99,46)
+        c.restore()
+        this.big(t.units[0].def.name,side?618:22,241,39,cream,side?'right':'left',5)
+      }
+      this.bar(188,6,264,23,ink,6)
+      this.label(a.mode===1?'Circuit    '+(a.round+1)+' / '+stages.length+'    •    '+stages[g.stage].name:stages[g.stage].name,321,18,12,cream,'center')
+      this.big('VS',318,180,77,gold,'center',9)
+      this.zone(0,0,640,360,'ok')
+    }
+    guide(a){
+      const c=this.c,i=a.page,u=fighters[a.guideId],method=a.input.method
+      const scheme=method==='pad'?'Gamepad':method==='touch'?'Touch':'Player 1 keys'
+      const [,,heavy,,skill,hyper,first,second,dash,grab]=controls(method)
+      this.menuBG()
+      this.header('Fighter guide',guides[i]+'    /    0'+(i+1))
+      guides.forEach((name,k)=>{
+        this.bar(25+k*85,50,80,21,i===k?gold:ink)
+        this.big(name,65+k*85,60,12,i===k?ink:cream,'center')
+        this.zone(25+k*85,49,85,23,'page',k)
+      })
+      if(i===1||i===2){
+        for(let k=0;k<8;k++){
+          const x=376+k*30
+          this.face(k,x,47,28,27)
+          if(k===u.id)this.rect(x,74,28,3,gold)
+          this.zone(x,46,30,32,'face',k)
+        }
+      }
+      if(i===0){
+        const heads=['Input','P1','P2','Pad']
+        const cols=[35,153,207,267]
+        heads.forEach((s,j)=>this.label(s,cols[j],87,10,aqua))
+        ;['Movement',...commands].forEach((s,j)=>{
+          const y=104+j*19
+          if(!(j%2))this.rect(29,y-9,285,18,ink+'99')
+          ;[s,...(j===0?['WASD','Arrows','D-pad']:[keyLabels[j-1],p2Labels[j-1],padLabels[j-1]])].forEach((v,k)=>this.label(v,cols[k],y,10.5,k===1?gold:cream))
+        })
+        const hints=[
+          ['Guard','Hold back. Add down for low attacks.'],
+          ['Movement','Double tap a side to dash. Jump twice or dash midair.'],
+          ['Launcher','Press down + heavy punch. Tap up on hit to chase.'],
+          ['Push block','Press dash during block stun to create space.'],
+          ['Tag','Hold down and tap an assist to switch fighters.'],
+          ['Relay','Tag during a connecting hyper to spend another bar.'],
+          ['Team hyper','Down + hyper spends three bars with your full team.']
+        ]
+        hints.forEach(([title,line],j)=>{
+          this.label(title,336,88+j*33,10.5,aqua)
+          this.text(line,336,102+j*33,11.5,cream,'left','Condensed',0,0,281)
+        })
+      }else if(i===1){
+        this.face(u.id,30,91,184,177)
+        this.bar(24,247,186,33,ink,12)
+        this.big(u.name,41,263,21,cream)
+        this.label(u.style,32,297,11,gold)
+        const entries=[u.command,...u.skills,u.hyper,'trinity']
+        const names=['Forward + '+heavy,skill,'Forward + '+skill,'Down + '+skill,'Back + '+skill,hyper,'Down + '+hyper]
+        entries.forEach((id,j)=>{
+          const m=moves[id],y=99+j*26
+          if(!(j%2))this.bar(230,y-12,381,25,ink+'94')
+          this.label(names[j],243,y,10.5,gold,'left',89)
+          this.big(m.name,339,y,13.5,cream,'left',0,128)
+          this.text(effects[id]||('LV '+m.cost+'  /  '+m.hits+' hits'),474,y,11.5,aqua,'left','Condensed',0,0,134)
+        })
+        this.text('Quarter-circle forward + punch or kick also triggers the first two specials.',232,286,11,cream,'left','Condensed')
+        this.text('Quarter-circle back + punch or kick triggers the other two.  '+scheme+' shown.',232,302,11,cream,'left','Condensed')
+      }else if(i===2){
+        this.label(u.name+'   /   '+scheme+' facing right',33,88,10.5,aqua)
+        this.label('Press + inputs together',602,88,10.5,cream,'right')
+        trials[u.id].forEach(({name,steps,key},j)=>{
+          const y=107+19*j
+          this.bar(27,y-8.5,579,17,ink+'bd')
+          this.label(String(j+1).padStart(2,'0'),40,y,10,aqua)
+          this.big(name,65,y,11.8,j===6||j===7?aqua:cream,'left',0,157)
+          this.label(steps.map(s=>lessonInput(s,method)).join('   '),235,y,11.2,gold,'left',309)
+          if(a.cleared[key])this.label('Clear!',590,y,10,aqua,'right')
+        })
+        this.text('Press the next attack on impact. For a relay, switch while your first hyper is hitting.',31,300,11.8,cream,'left','Condensed')
+        this.label(method==='keyboard'?'Training     /     T   Next combo       G   Watch demo       R   Reset positions':
+          'Pause in training to choose a combo, watch the demo or reset positions.',31,317,10,aqua)
+      }else{
+        const tech=[
+          ['Super jump','Down, then up','Tap down just before a jump for extra height and range.'],
+          ['Throw break',grab,'Press throw as the rival grabs you. Command throws cannot be broken.'],
+          ['Sky throw','Jump + '+grab,'Catch an airborne rival at close range.'],
+          ['Rush cancel',dash+' on hit','Spend one bar to dash out of a hit and restart your chain once.'],
+          ['Snapback',first+' + '+second,'Spend one bar on a strike that forces in a rival teammate.'],
+          ['Burst',first+' + '+second+' while hit','Spend two bars to break a combo outside of an enemy hyper.'],
+          ['Red health','Down + '+first+' or '+second,'Send a hurt fighter to the bench to recover the red part of their life.']
+        ]
+        tech.forEach(([name,btn,how],j)=>{
+          const y=101+j*29
+          this.bar(23,y-12,586,25,ink+'aa',6)
+          this.big(name,35,y,12.5,cream)
+          this.label(btn,138,y,10.5,gold,'left',99)
+          this.text(how,244,y,11.5,cream,'left','Condensed',0,0,356)
+        })
+        this.label('Use left Shift for P1, right Shift for P2, or press both assists together.',30,311,10,aqua)
+      }
+      this.footer([['A D','Page'],...(i===1||i===2?[['W S','Fighter']]:[]),['Enter','Next page','ok'],['Esc','Return','back']])
+    }
+    training(a){
+      const g=a.game,t=g.teams[0],c=this.c,m=t.lastMove
+      if(g.cinema)return
+      this.bar(199,66,238,17,ink+'d9',6)
+      this.label('DMG   '+t.readout+'      BEST   '+t.best+'      '+(m?m.name+'   '+m.start+'F':'Ready'),320,74.5,9.5,cream,'center',221)
+      this.bar(195,325,244,34,ink+'ee',7)
+      const trial=a.lesson(),clear=a.cleared[trial.key]
+      const end=a.demo?'Demo':clear?'Clear!':dummies[a.dummy]
+      this.label((trial.index+1)+'/10   '+trial.name+'   /   '+end,320,333,9.5,a.demo?gold:clear?aqua:cream,'center',228)
+      const count=R.progress(t,trial)
+      const labels=trial.steps.map(s=>lessonInput(s,a.input.method,g.point(0).dir))
+      const widths=labels.map(label=>Math.max(17,7*label.length+7))
+      const length=widths.reduce((sum,w)=>sum+w,0)+4*(widths.length-1)
+      let x=320-length/2
+      trial.steps.forEach(({at},i)=>{
+        const lit=a.demo&&g.tick-25>=at&&g.tick-25<at+7
+        const col=lit?cream:i<count?aqua:i===count?gold:'#302e61'
+        this.bar(x,341,widths[i],14,col,3)
+        this.label(labels[i],x+widths[i]/2+1.5,348.5,10.5,i<=count||lit?ink:cream,'center',widths[i]-3)
+        x+=widths[i]+4
+      })
+      if(a.showInputs){
+        t.inputLog.forEach((e,i)=>{
+          this.bar(9,150+15*i,60,13,ink+'af',3)
+          this.text(notation(e.b),14,156+15*i,9.5,cream,'left','Tech',0,0,53)
+        })
+      }
+      if(a.screen==='fight'){
+        this.bar(200,86,234,16,ink+'d9',6)
+        const labels=a.input.method==='keyboard'?['R  Reset','T  Next combo',a.demo?'G  Stop':'G  Watch']:
+          a.input.method==='pad'?['Select  Reset','Start  Options',a.demo?'Demo':'Training']:['Reset','Next combo',a.demo?'Stop':'Watch']
+        labels.forEach((txt,i)=>{
+          const x=[234,320,406][i]
+          this.label(txt,x,94,9,i===2?gold:aqua,'center')
+          this.zone(x-38,85,76,19,['reset','trial','demo'][i])
+        })
+      }
+    }
+    pause(a){
+      const list=a.pauseItems()
+      this.rect(0,0,640,360,ink+'ca')
+      const gap=list.length>9?26:28
+      const y=182-list.length*gap/2
+      this.big('Pause',320,y-28,30,cream,'center',4)
+      list.forEach((name,i)=>this.option(name,217,y+i*gap,191,i===a.index,i,gap-4))
+      this.footer([['W S','Move'],['Enter','Select','ok'],['Esc','Resume','back'],['N','Sound lab','studio'],['M',a.sound.mute?'Sound off':'Sound on','mute'],['F','Full screen','fullscreen']])
+    }
+    result(a){
+      const g=a.game,w=g.winner,t=g.teams[w<0?0:w],c=this.c
+      const won=w===0&&a.mode!==2&&!a.watching
+      this.menuBG()
+      c.save()
+      this.poly([0,0,347,0,213,360,0,360],gold)
+      this.poly([0,0,340,0,206,360,0,360],ink);c.clip()
+      this.face(t.units[0].id,-28,-2,360,360)
+      this.rect(0,190,320,186,this.grad(0,190,0,360,ink+'00',ink))
+      c.restore()
+      if(w>=0){
+        this.big(t.units[0].def.name,14,264,37,cream,'left',5)
+        for(let j=1;j<=2;j++)this.face(t.units[j].id,18+(j-1)*84,288,80,42)
+      }
+      const title=w<0?'Draw':a.watching||a.mode===2?'Player '+(w+1)+' wins':won?(a.mode===1&&a.round===stages.length-1?'Circuit clear!':'Victory!'):'Defeat'
+      this.big(title,464,70,42,won||a.mode===2?gold:cream,'center',4,271)
+      this.label(stages[g.stage].name+'    /    '+(a.mode===1?'Bout '+(a.round+1)+' of '+stages.length:modes[a.mode]),461,109,10.6,aqua,'center')
+      this.label('P1 best   '+g.teams[0].best+' hits      •      P2 best   '+g.teams[1].best+' hits',460,137,11,cream,'center')
+      a.resultItems().forEach((name,i)=>this.option(name,363-i*5,171+i*32,181,i===a.index,i))
+      this.footer([['W S','Move'],['Enter','Select','ok'],['Esc','Main menu','back']])
+    }
+    discovery(a){
+      const g=a.game,at=g.scene.discoveredAt
+      if(at===undefined||g.tick<at||g.tick>=at+183)return false
+      const n=g.tick-at,c=this.c,count=stages.filter((_,i)=>a.sightings&(1<<i)).length
+      const alpha=Math.min(1,n/8,(183-n)/16)
+      c.save()
+      c.globalAlpha=alpha
+      c.translate(320,(a.mode===3?315:345)+(this.lowFX?0:6*(1-alpha)))
+      this.bar(-102,-9,199,18,ink+'f2',5)
+      this.bar(-102,-9,47,18,gold,5)
+      this.poly([-95,0,-91,-4,-87,0,-91,4],ink)
+      this.label('New',-71,0,9.6,ink,'center')
+      this.label(stages[g.stage].secret,7,0,9.5,cream,'center',105)
+      this.label(count+' / '+stages.length,80,0,9.4,gold,'center')
+      c.restore()
+      return true
+    }
+    draw(a){
+      this.begin(a.tick)
+      this.onPad=a.input.method==='pad'
+      this.debug=a.mode===3&&a.hitboxes
+      this.lowFX=a.lowFX
+      if(a.screen==='fight'||a.screen==='pause'){
+        this.fight(a.game,a.watching?['CPU 1','CPU 2']:['1P',a.mode===2?'2P':a.mode===3?'LAB':'CPU'])
+        if(a.mode===3)this.training(a)
+        if(a.screen==='pause')this.pause(a)
+        else{
+          this.zone(296,6,48,48,'pause')
+          if(!a.game.cinema&&!this.discovery(a)&&a.mode!==3){
+            this.bar(261,338,114,15,ink+'a9',5)
+            this.label(a.watching?'CPU MATCH':a.mode===1?'ARCADE     '+(a.round+1)+' / '+stages.length:stages[a.game.stage].name,320,345,9,cream,'center')
+          }
+        }
+      }else this[a.screen](a)
+    }
+  }
+  Object.assign(R,{Screens,modes,levels,dummies})
+})(globalThis.Riot)
