@@ -315,16 +315,17 @@
         this.bar(24,247,186,33,ink,12)
         this.big(u.name,41,263,21,cream)
         this.label(u.style,32,297,11,gold)
-        const entries=[u.command,...u.skills,u.hyper,'trinity']
-        const buttons=[B.right|B.hp,B.skill,B.right|B.skill,B.down|B.skill,B.left|B.skill,B.hyper,B.down|B.hyper]
         const names=['Forward + '+heavy,skill,'Forward + '+skill,'Down + '+skill,'Back + '+skill,hyper,'Down + '+hyper]
-        entries.forEach((id,j)=>{
-          const m=moves[id],y=99+j*26
+        R.guideMoves[u.id].forEach(({move:m,buttons},j)=>{
+          const y=99+j*26
           if(!(j%2))this.bar(230,y-12,381,25,ink+'94')
-          if(this.onPad)this.chord(chord(buttons[j],method),246,y,18)
+          if(j===a.guideRow)this.bar(227,y-12,4,25,gold)
+          if(this.onPad)this.chord(chord(buttons,method),246,y,18)
           else this.label(names[j],243,y,10.5,gold,'left',89)
           this.big(m.name,339,y,13.5,cream,'left',0,128)
-          this.text(effects[id]||('LV '+m.cost+'  /  '+m.hits+' hits'),474,y,11.5,aqua,'left','Condensed',0,0,134)
+          this.text(effects[m.id]||('LV '+m.cost+'  /  '+m.hits+' hits'),474,y,11.5,aqua,'left','Condensed',0,0,121)
+          this.poly([601,y-5,609,y,601,y+5],j===a.guideRow?gold:cream)
+          this.zone(227,y-12,390,25,'preview',j)
         })
         this.text('Quarter-circle forward + punch or kick also triggers the first two specials.',232,286,11,cream,'left','Condensed')
         this.text('Quarter-circle back + punch or kick triggers the other two. Inputs assume you face right.',232,302,11,cream,'left','Condensed',0,0,375)
@@ -405,7 +406,42 @@
         })
         this.label('Use the Style page for air options, medium strikes, direct tags and guard counters.',30,311,10,aqua)
       }
-      this.footer([['A D','Page'],...(i===1||i===2||i===4?[['W S','Fighter']]:[]),['Enter','Next page','ok'],['Esc','Return','back']])
+      this.footer([['A D','Page'],...(i===1||i===2||i===4?[['W S','Fighter']]:[]),
+        ...(i===1?[['R','Watch move','preview']]:[]),['Enter','Next page','ok'],['Esc','Return','back']])
+    }
+    preview(a){
+      const v=a.preview,g=v.game,u=fighters[v.id],{move,buttons,category}=v.entry
+      this.fight(v.view(),null)
+      this.rect(0,0,640,46,ink+'e0')
+      this.bar(-15,0,295,46,ink,11)
+      this.face(u.id,0,0,53,46)
+      this.bar(51,0,4,46,u.color,10)
+      this.label(u.name+'   /   '+category,72,11,10.4,u.color)
+      this.big(move.name,69,31,20,cream,'left',0,156)
+      this.chord(chord(buttons,this.scheme),234,24,21,93)
+      for(let i=0;i<fighters.length;i++){
+        const x=347+i*36
+        this.face(i,x,6,32,32)
+        if(i===u.id)this.rect(x,38,32,3,gold)
+        this.zone(x,3,34,41,'face',i)
+      }
+      this.zone(0,47,640,258,'ok')
+      for(const dir of [-1,1]){
+        const x=320+303*dir
+        this.bar(x-17,155,27,43,ink+'c5',7)
+        this.poly([x-4*dir,168,x+4*dir,176,x-4*dir,184],cream,3)
+        this.zone(x-18,132,36,88,dir<0?'left':'right')
+      }
+      const team=move.id==='trinity',t=g.teams[0]
+      this.rect(0,309,640,23,ink+'eb')
+      this.rect(0,309,640,1,u.color)
+      this.bar(-4,309,97,23,v.paused?gold:u.color,6)
+      this.big(v.paused?'Paused':'Playing',47,321,13,ink,'center')
+      this.label(team?v.team.map(id=>fighters[id].name).join(' + '):effects[move.id]||category,109,321,10.5,cream,'left',216)
+      this.label(t.best+(t.best===1?' hit':' hits')+'      '+v.damage+' dmg',462,321,11,gold,'right')
+      this.label('Frame   '+String(g.tick).padStart(3,'0'),623,321,11,cream,'right')
+      this.footer([['A D','Move'],['W S','Fighter'],['Enter',v.paused?'Play':'Pause','ok'],
+        ['C','Step','guide'],['R','Replay','random'],['Esc','Back','back']])
     }
     training(a){
       const g=a.game,t=g.teams[0],c=this.c,m=t.lastMove

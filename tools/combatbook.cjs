@@ -64,6 +64,54 @@ async function capture(){
       return [board.toDataURL(),p.c.canvas.toDataURL('image/webp',.96)].map(x=>x.split(',')[1])
     },shots)
     save('signatures.png',result[0]);save('orbit.webp',result[1])
+    // One stage texel per output pixel, with just enough room for a
+    // full-screen projectile and both fighters. Use the real guide inputs.
+    const specials=await page.evaluate(()=>{
+      const {PromptPaint,cream,gold,aqua,ink,fighters,chord,MovePreview}=Riot
+      const p=game.paint,board=document.createElement('canvas')
+      const w=432,h=237,caption=34,m=8,left=149,top=74
+      board.width=left+4*(w+m)+m;board.height=top+8*(h+caption+m)
+      const c=board.getContext('2d'),ui=new PromptPaint(c,p.img)
+      ui.scheme='ps4';ui.onPad=true
+      ui.rect(0,0,board.width,board.height,ink)
+      ui.bar(-28,9,410,53,'#fc4865',16)
+      ui.big('Pixel Parade',27,37,41,cream,'left',3)
+      ui.big('Rift Riot    /    All 32 specials',435,38,28,cream)
+      ui.label('PlayStation 4     /     Facing right     /     60 Hz',board.width-25,37,19,aqua,'right')
+      const ticks=[
+        [39,30,28,30],[36,29,39,30],[47,29,37,23],[40,35,31,34],
+        [36,29,40,23],[39,33,28,28],[44,37,34,27],[33,30,32,30]
+      ]
+      for(const {id,name,color,style} of fighters){
+        const y=top+id*(h+caption+m)
+        ui.rect(m,y,left-2*m,h+caption,'#18143a')
+        ui.face(id,m,y,left-2*m,147)
+        ui.rect(m,y+147,left-2*m,4,color)
+        ui.big(name,left/2,y+181,27,color,'center')
+        ui.label(style,left/2,y+207,12,cream,'center',left-24)
+        ui.label('0'+(id+1),left/2,y+244,14,gold,'center')
+        for(let j=0;j<4;j++){
+          const v=new MovePreview(id,j+1)
+          for(let n=0;n<ticks[id][j];n++)v.step()
+          const g=v.view()
+          p.renderer=g.stage===7?'gpu':'classic'
+          p.begin(g.tick);p.fight(g,null)
+          if(p.world.fallback)throw Error('WebGL 2 required for Orbit Break')
+          const x=left+j*(w+m)
+          const mid=(g.point(0).x+g.point(1).x)*.5
+          const l=Math.round(Riot.clamp(320+(mid-g.camera.x)*g.camera.zoom-w/2,0,640-w))
+          c.imageSmoothingEnabled=false
+          c.drawImage(p.c.canvas,2*l,2*(311-h),2*w,2*h,x,y,w,h)
+          ui.rect(x,y+h,w,caption,'#151235')
+          ui.bar(x,y+h,6,caption,color,9)
+          ui.big(v.entry.move.name,x+27,y+h+18,20,cream)
+          const keys=chord(v.entry.buttons,'ps4')
+          ui.chord(keys,x+w-17-ui.chordWidth(keys,21),y+h+17,21)
+        }
+      }
+      return board.toDataURL().split(',')[1]
+    })
+    save('specials.png',specials)
   }finally{await browser.close()}
 }
 capture().catch(e=>{console.error(e);process.exitCode=1})

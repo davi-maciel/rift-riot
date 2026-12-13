@@ -224,7 +224,7 @@ globalThis.Riot = {}
   shot('claw','Wind fang','claw',8.3,11,84,30,{lifetime:34})
   rush('fang','Wild pounce','claw',8.4,3,44,[4,46,9,26,4],{leap:4.2,guard:'high'})
   pillar('roar','Avalanche','claw',3,46,{inv:9,reach:122,high:172})
-  special('maul','Tiger suplex','claw',4,4,25,165,[0,46,27],{throw:true,reach:71,push:7,lift:9,knock:true})
+  special('maul','Tiger suplex','claw',4,4,25,165,[0,46,45,28],{throw:true,reach:71,push:7,lift:9,knock:true})
   shot('petal','Spirit bloom','petal',5.9,10,33,19,{volley:3,interval:5,spread:true})
   rush('fan','Fan dance','petal',7.6,3,39,[22,46,37,11,36])
   rise('bloom','Sky blossom','petal',3,42,[4,40,10,6])
@@ -763,8 +763,8 @@ globalThis.Riot = {}
       }
       if(age===0){
         if(m.warp){
+          this.effect(f.id===1?'frost':'phase',f.x,f.y+61,f.def.color,f.dir,17)
           f.x=clamp(o.x+f.dir*58,34,width-34);f.dir=o.x>=f.x?1:-1
-          this.effect('burst',f.x,f.y+61,f.def.color,f.dir,17)
         }
         if(m.rise)f.vy=m.rise
         if(!m.projectile){
@@ -781,7 +781,7 @@ globalThis.Riot = {}
           f.vx=f.dir*clamp(dist-stop,0,m.drive)
         }else f.vx=f.dir*(dist>64?Math.min(m.drive,dist-54):dist<0?m.drive:Math.min(m.drive,1.4))
         if(m.type==='blitz'&&a.confirmed&&(!a.group||!tcFlank(this,f,a))&&age%8===7&&o.x>100&&o.x<width-100){
-          this.effect('burst',f.x,f.y+62,f.def.color,f.dir,12)
+          this.effect('frost',f.x,f.y+62,f.def.color,f.dir,12)
           f.x=o.x+f.dir*64;f.dir*=-1;f.vx=0
         }
       }else if(age>=0&&!m.leap)f.vx*=.67
@@ -969,6 +969,9 @@ globalThis.Riot = {}
         if(m.bounce)v.bounce=true
       }
       if(m.throw){
+        // The side switch is resolved on contact. Remember the catch point
+        // for the overhead arc that plays during the seven ticks of hit stop.
+        a.toss={tick:this.tick,x:v.x,y:v.y}
         v.x=clamp(f.x-dir*46,32,width-32);v.dir=dir;v.vx*=-1
         f.dir=-dir;v.y=f.y+32;v.fall=true
         this.call(tc,m.name)
@@ -989,9 +992,14 @@ globalThis.Riot = {}
       if(p){tv.queue=[];tv.up=0}
       this.shake=Math.max(this.shake,(m.cost?4:m.throw?9:big?5:2))
       const rapid=(m.hits>1&&!isLast)||a.group&&linking
-      this.effect(m.type==='beam'?'scorch':'hit',x,y,m.rank>=5?f.def.color:'#ffaf17',dir,a.group?6:rapid?8:14,
-        a.group?linking?.47:.81:rapid?m.cost?.63:.84:big?1.28:.87)
-      if(isLast&&big&&!linking)this.effect('ring',x,y,'#fff8b7',dir,12,1.2)
+      if(m.throw){
+        this.effect('hit',x,y,f.def.color,dir,5,.69)
+        this.effect('release',v.x,v.y+63,f.def.color,-dir,17)
+      }else{
+        this.effect(m.type==='beam'?'scorch':'hit',x,y,m.rank>=5?f.def.color:'#ffaf17',dir,a.group?6:rapid?8:14,
+          a.group?linking?.47:.81:rapid?m.cost?.63:.84:big?1.28:.87)
+        if(isLast&&big&&!linking)this.effect('ring',x,y,'#fff8b7',dir,12,1.2)
+      }
       const impact=!isLast?'flurry':m.cost?'crash':m.throw?'throw':m.snap?'snap':m.launch?'launcher':
         m.spike?'spike':m.id.endsWith('k')&&m.rank<5?(big?'heavykick':'kick'):big?'heavy':'hit'
       this.sound(impact,v,{move:m.id,team:!!a.group,hit:info.count,combo:tc.combo,fatal:!live(v)})
@@ -1186,6 +1194,22 @@ globalThis.Riot = {}
     return Math.max(0,1+(beat(id,frame,side)-frames.length)/accent)
   }
   const idleTime=game=>game.frame+55-(game.intro||0)
+  function renderCast(game){
+    const cast=game.cast()
+    if(!game.freeze)return cast
+    for(const f of cast){
+      const grip=f.action?.toss
+      if(!grip)continue
+      const u=(game.tick-grip.tick)/7
+      if(u>=1)continue
+      const v=game.foe(f),k=.5-.5*Math.cos(Math.PI*u)
+      const x=grip.x+(v.x-grip.x)*k,y=grip.y+(v.y-grip.y)*u+75*Math.sin(Math.PI*u)
+      cast[cast.indexOf(v)]={...v,x,y,dir:u<.5?-v.dir:v.dir}
+      cast[cast.indexOf(f)]={...f,dir:u<.5?-f.dir:f.dir,
+        grip:{x:Math.abs(x-f.x),y:f.y-y,progress:u}}
+    }
+    return cast
+  }
   function pose(f,game){
     if(f.down)return f.down<5&&live(f)?4:30
     if(!live(f)||f.fall||f.stun)return f.y>0?13:f.hurt?12:29
@@ -1214,7 +1238,7 @@ globalThis.Riot = {}
     if(f.walk)return walkFirst+(Math.round(f.stride*walkCount)%walkCount)
     return idlePose(f.id,idleTime(game),f.side)
   }
-  Object.assign(R,{Match,Scene,pose,idlePose,idleAccent,idleTime,idleFirst,idleCount,walkFirst,walkCount,clamp,locked,attackbox,hurtbox,active,toward,width})
+  Object.assign(R,{Match,Scene,pose,renderCast,idlePose,idleAccent,idleTime,idleFirst,idleCount,walkFirst,walkCount,clamp,locked,attackbox,hurtbox,active,toward,width})
 })(globalThis.Riot)
 
 
@@ -1288,6 +1312,69 @@ globalThis.Riot = {}
     return n
   }
   Object.assign(R,{trials,progress})
+})(globalThis.Riot)
+
+</script>
+<script>
+// The move viewer uses a separate match. Only the starting positions, roster
+// and button presses are staged. Contacts and animation use the live rules.
+'use strict'
+;((R)=>{
+  const {Match,B,fighters,moves}=R
+  const buttons=[B.right|B.hp,B.skill,B.right|B.skill,B.down|B.skill,B.left|B.skill,B.hyper,B.down|B.hyper]
+  const categories=['Command','Special 1','Special 2','Special 3','Special 4','Hyper','Team hyper']
+  const guideMoves=fighters.map(f=>[f.command,...f.skills,f.hyper,'trinity'].map((key,i)=>({
+    move:moves[key],buttons:buttons[i],category:categories[i]
+  })))
+  const stages=[0,1,6,4,3,5,7,2]
+  // Projectiles need space to travel. The grab and counter require a
+  // nearby rival, while the targeted attacks can be shown at range.
+  const gaps=[
+    [106,290,138,88,94,213,80],
+    [105,300,139,139,210,125,80],
+    [94,246,123,159,69,115,80],
+    [91,263,124,88,108,119,80],
+    [110,245,141,109,69,116,80],
+    [102,235,121,90,80,213,80],
+    [121,211,230,82,190,213,80],
+    [111,305,160,83,124,213,80]
+  ]
+  class MovePreview{
+    constructor(id,row,roster=[]){
+      this.id=id;this.row=row;this.paused=false
+      const pool=new Set([id,...roster,...fighters.map((_,i)=>(i+id+1)%fighters.length)])
+      const ids=[...pool]
+      this.team=ids.slice(0,3)
+      this.config={p1:this.team,p2:ids.slice(3,6),stage:stages[id],seed:97+id,skip:true}
+      this.entry=guideMoves[id][row]
+      this.reset()
+    }
+    reset(){
+      const g=this.game=new Match(this.config),gap=gaps[this.id][this.row]
+      g.point(0).x=480-gap*.5;g.point(1).x=480+gap*.5
+      g.teams[0].meter=3
+      this.hold=0;this.damage=0
+    }
+    view(){
+      // In the viewer there is a control strip below the stage. Trade a
+      // little of the extra headroom above it for room below a planted foot.
+      const g=this.game,camera={...g.camera,y:-6+g.camera.y*.2}
+      return Object.assign(Object.create(g),{camera})
+    }
+    step(){
+      if(this.hold>=38){this.reset();this.looped=true}
+      const g=this.game,at=g.tick-15
+      const {buttons,move}=this.entry
+      g.step(at===0?buttons:0,move.counter&&at===2?B.hp:0)
+      this.damage=g.point(1).def.hp-g.point(1).hp
+      if(at>24&&!g.cinema&&!g.shots.length){
+        const cast=g.cast()
+        if(cast.length===2&&cast.every(f=>!f.action&&!f.y&&!f.stun&&!f.fall&&!f.down&&!f.lock))this.hold++
+      }
+      return g.sounds
+    }
+  }
+  Object.assign(R,{MovePreview,guideMoves})
 })(globalThis.Riot)
 
 </script>
@@ -1692,7 +1779,7 @@ globalThis.Riot = {}
       const x=floor.x-cam.x*cam.zoom,y=floor.y
       c.save()
       c.translate(wide?16:Math.round(x),wide?528:Math.round(y))
-      const cast=g.cast().sort((a,b)=>(a.role==='point')-(b.role==='point')||!!a.action-!!b.action)
+      const cast=R.renderCast(g).sort((a,b)=>(a.role==='point')-(b.role==='point')||!!a.action-!!b.action)
       for(const f of cast){
         const k=R.pose(f,g)
         if(g.stage===2||g.stage===0){
@@ -1716,7 +1803,7 @@ globalThis.Riot = {}
       display.drawImage(plane.canvas,0,0,640,360);display.restore()
       this.world.front()
       if(g.light&&!this.lowFX)this.rect(0,0,640,360,'rgba(255,251,214,'+g.light*.06+')')
-      this.hud(g,labels)
+      if(labels)this.hud(g,labels)
       if(g.intro){
         const ready=g.intro>35
         this.shout(ready?'Ready?':'Fight!',ready?stages[g.stage].name:'',ready?102-g.intro:35-g.intro,ready?aqua:gold)
@@ -1831,6 +1918,67 @@ globalThis.Riot = {}
       flare(c,x+d*cos(a),y+d*sin(a),1+sin(u*PI)*3,p[i%2+3])
     }
   }
+  // A taper on both ends keeps a swipe separate from a complete ring.
+  // Stamp the three bands in turn so the dark edge is always continuous.
+  function swipe(c,x,y,w,h,a,sweep,size,p){
+    const n=ceil(abs(sweep)*10)
+    for(const [k,weight] of [[0,1.24],[2,1],[4,.5]]){
+      let xx=x+w*cos(a),yy=y+h*sin(a)
+      for(let i=1;i<=n;i++){
+        const u=i/n,b=a+sweep*u,X=x+w*cos(b),Y=y+h*sin(b)
+        line(c,xx,yy,X,Y,size*weight*sin(PI*(u-.5/n)),p[k])
+        xx=X;yy=Y
+      }
+    }
+  }
+  function afterimage(c,t,q,p,ice){
+    if(ice){
+      // Fragments spread in the direction the mantis was facing, falling
+      // back to the floor as the new silhouette appears on the far side.
+      for(let i=0;i<11;i++){
+        const dx=hash(i+8)-.34,dy=hash(i+17)
+        const x=(51+t*92)*dx,y=49-85*dy+t*(83*t-53*dy)
+        const h=(14+dy*30)*q
+        shard(c,x,y,2+q*4,h,h*.56,p)
+        flare(c,x,y-h,2*q,p[5])
+      }
+    }else{
+      const w=32*q*q,h=70*min(1,1.7*q)
+      oval(c,0,0,w+2,h+2,p[0]);oval(c,0,0,w,h,p[1])
+      oval(c,0,0,w*.78,h*.94,'#0d0826')
+      for(let i=0;i<21;i++){
+        const a=i*2.4+t*3,r=.65*hash(i+3)
+        flare(c,w*r*cos(a),h*r*sin(a),i%4?1:2,p[2+i%3])
+      }
+      for(let i=0;i<3;i++){
+        const a=t*4+i*tau/3
+        swipe(c,0,0,w+7,h+4,a,1.63,4,p)
+        flare(c,(w+7)*cos(a),(h+4)*sin(a),4*q,p[5])
+      }
+    }
+  }
+  function pupil(c,x,y,k,t,p){
+    // Pointed lids close in from the corners. A little white glint travels
+    // across the iris as the pupil contracts with the second impact.
+    const r=round(39*k),h=round(16*k)
+    for(let i=-r;i<=r;i++){
+      const a=i/r,b=round(h*(1-a*a)),v=round(h*.26*a)
+      dot(c,x+i,y-b-v-6,1,b*2+10,p[0])
+      dot(c,x+i,y-b-v-3,1,b*2+5,p[2])
+      dot(c,x+i,y-b-v-1,1,b*2+2,p[0])
+      dot(c,x+i,y-b-v+1,1,b*2-1,abs(a)<.48?p[5]:p[4])
+    }
+    for(let i=-2;i<=2;i++){
+      const dx=i*r*.33,ey=y-h*(1-(dx/r)**2)-2-i*2
+      line(c,x+dx,ey,x+dx+i*6*k,ey-k*(14-abs(i)*2),4,p[0])
+      line(c,x+dx,ey,x+dx+i*5*k,ey-k*(11-abs(i)*2),2,p[3])
+    }
+    oval(c,x,y,h,h,p[0]);oval(c,x,y,h-2,h-2,p[2])
+    oval(c,x,y+3,h-5,h-5,p[3]);oval(c,x,y+5,h-8,h-7,p[4])
+    oval(c,x,y,(4+2*sin(t*.61))*k,h-2,ink)
+    flare(c,x+6*k,y-6*k,6*k,white)
+    glints(c,t,x,y,r*.95,p,5)
+  }
   Object.assign(Paint.prototype,{
     cel(row,t,x,y,w,h=w,opacity=1,flip=1){
       const c=this.c,k=(floor(t)%4+4)%4
@@ -1873,6 +2021,13 @@ globalThis.Riot = {}
           line(c,u*d,v*d,u*(d-length),v*(d-length),q*2,i%3?color:white)
           if(i%3===1)flare(c,u*d,v*d,q*3,white)
         }
+      }else if(kind==='release'){
+        if(age>=6){
+          this.cel(0,(age-6)/3,0,0,86,75)
+          oval(c,0,0,10+(age-6)*4,10+(age-6)*4,color,2)
+        }
+      }else if(kind==='phase'||kind==='frost'){
+        afterimage(c,t,q,palettes[kind==='frost'?1:6],kind==='frost')
       }else if(kind==='guard'){
         this.cel(1,t*4,-8,0,80*size,93*size,1,-1)
         if(age<6)oval(c,-5,0,11+age,16+age*3,'#cfffff',2)
@@ -2049,6 +2204,12 @@ globalThis.Riot = {}
         this.crest(3,age/3+2,x,-y-85,197,88,dir,.86)
         this.cel(11,age/2,x,-y-58,224,76)
       }
+      if(a.m.type==='pounce'&&!a.group){
+        // Launch the spirit above the pounce. The defender's reaction stays
+        // visible between this layer and the claw marks in the foreground.
+        const u=age/(a.m.active-1),arc=sin(PI*u)
+        this.crest(4,age/3,x+dir*(62+85*u),-102-46*arc-.43*y,171,171,dir)
+      }
       if(a.m.type==='vortex'){
         const cy=-112,r=round(95*min(1,(age+4)/8,(a.m.active-age)/6))
         oval(c,tx,cy,r,r,p[1])
@@ -2154,7 +2315,7 @@ globalThis.Riot = {}
           break
         case 'pounce':{
           const h=-59+f.y*.64
-          this.crest(4,t/3,89,h-17,group?131:168)
+          if(group)this.crest(4,t/3,89,h-17,131)
           this.cel(9,t/2,90,h+20,149,137,1,t%8<4?1:-1)
           for(let i=0;i<3;i++){
             const x=reach-i*23,y=h-75
@@ -2193,6 +2354,225 @@ globalThis.Riot = {}
       }
       c.restore()
     },
+    // Local coordinates follow the attacking fighter. Keep the contact point
+    // clear of the thickest part of a trail, particularly on rapid moves.
+    skillFX(f,t,p,x){
+      const c=this.c,a=f.action,{m}=a,u=(t+1)/m.active
+      switch(m.id){
+        case 'burn':{
+          const h=-74+13*sin(t*.53)
+          for(let i=0;i<11;i++){
+            const d=(i*19+t*8)%112
+            dot(c,9-d,h-19+hash(i)*37,6+hash(i+39)*17,1+i%3,p[2+i%3])
+          }
+          this.cel(4,t/2,36,h,136,69)
+          break
+        }
+        case 'rise':
+          this.cel(8,t/3,47,-92,131,180)
+          for(let i=0;i<3;i++){
+            const y=-24-54*i-22*u
+            swipe(c,4,y,55-i*8,19,PI*u+i*2,3.5,7,p)
+            flare(c,6+56*cos(t*.32+i*2),y-15,5,p[5])
+          }
+          break
+        case 'recoil':
+          for(let i=0;i<2;i++)swipe(c,18,-64,75-i*14,68-i*14,2.6+u*4.6+i*.91,3.06,10-i*4,p)
+          this.cel(4,t/2,53,-84+61*u,85,50)
+          break
+        case 'glide':
+          for(let i=0;i<6;i++){
+            const dx=49-(i*28+t*5)%160
+            shard(c,dx,0,7,14+hash(i)*24,-19,p)
+          }
+          this.cel(5,t/3,65,-17,98,63)
+          dot(c,-64,-2,146,2,p[4])
+          break
+        case 'geyser':
+          this.crest(1,t<5?t*.4:t<16?2:3,x,-83,132,202)
+          glints(c,t,x,-82,79,p,10)
+          break
+        case 'blink':{
+          const dir=t%10<5?1:-1
+          for(let i=0;i<3;i++){
+            const sx=14+i*24,h=-83+dir*(i*15-17),d=dir*(52-i*4)
+            for(let j=0;j<8;j++){
+              const m=1-j*.25
+              const dx=sx-29*m,dy=h+d*m,b=2+sin(j*.46)*5
+              line(c,dx,dy,dx+7,dy-d*.25,b+2,p[0])
+              line(c,dx,dy,dx+7,dy-d*.25,b,p[2+j%2])
+              line(c,dx,dy,dx+7,dy-d*.25,b*.51,p[4])
+              if(j%3===2)shard(c,dx+8,dy,2,11,3,p)
+            }
+            flare(c,sx+18,h-dir*31,8,p[5])
+          }
+          glints(c,t,51,-68,63,p)
+          break
+        }
+        case 'armor':
+          for(let i=0;i<3;i++){
+            const d=(t*7+i*32)%96
+            this.cel(3,(d/24),-50-d*.76,-84-d*.27,55+d*.32,27+d*.3,.94,-1)
+          }
+          for(let i=0;i<4;i++){
+            const dx=57+(i*12+t*4)%47
+            oval(c,dx,-104,11,19+i*2,p[i%2?0:3],3)
+            oval(c,dx,-104,9,17+i*2,p[i%2?4:5],1)
+          }
+          break
+        case 'quake':
+          for(let i=-5;i<=5;i++){
+            const k=fade((t+2-abs(i)*1.1)/5)*fade((m.active-t)/6)
+            if(!k)continue
+            const dx=i*36
+            shard(c,dx,0,17,k*(41+hash(i+11)*30),i*3,p)
+            dot(c,dx-12,-k*(65+hash(i)*20),7,6,p[3])
+          }
+          oval(c,0,0,193,8,p[3],2)
+          break
+        case 'press':{
+          const x=f.grip?.x??(a.toss?46:65),y=(f.grip?.y??(a.toss?-32:0))-60
+          const d=25+17*(f.grip?1-f.grip.progress:u)
+          // Two articulated fingers follow the rival across the shoulder.
+          for(const side of [-1,1]){
+            const dy=y+side*d
+            for(const [n,col] of [[12,p[0]],[9,p[1]],[6,p[2]],[2,p[3]]]){
+              line(c,43,-91,x-9,dy,n,col)
+              line(c,x-9,dy,x+16,dy,n,col)
+              line(c,x+16,dy,x+28,dy-12*side,n,col)
+            }
+            for(const dx of [x-9,x+16]){
+              oval(c,dx,dy,8,8,p[0]);oval(c,dx,dy,6,6,'#8991b6')
+              oval(c,dx,dy,4,4,ink);oval(c,dx,dy,3,3,p[4])
+              dot(c,dx-2,dy-2,3,2,white)
+            }
+            flare(c,x+28,dy-12*side,6,p[5])
+          }
+          break
+        }
+        case 'spin':
+          this.cel(11,t/3,8,-63,203,87)
+          for(let i=0;i<12;i++){
+            const angle=t*.34+i*PI/6,s=sin(angle),dx=94*cos(angle)
+            const h=4+abs(sin(i*3+t*.36))*14
+            dot(c,dx,-62+s*25-h,4,h*2,p[2+i%3])
+          }
+          break
+        case 'wheel':
+          for(let i=0;i<5;i++){
+            const b=t*.29+i*tau/5
+            swipe(c,17,-82,65,84,b,1,9,p)
+            flare(c,17+68*cos(b),-82+86*sin(b),7,p[4])
+          }
+          this.cel(11,t/2,47,-91,68,88)
+          break
+        case 'flip':
+          swipe(c,2,-67,85,94,-1.87+.62*u,2.18,11,p)
+          for(let i=0;i<3;i++)oval(c,78,-71+83*u-i*13,23+i*6,6+i*2,p[4-i],2)
+          break
+        case 'fang':
+          this.cel(9,t/2,62,-64,127,131,1,t%10<5?1:-1)
+          for(let i=0;i<3;i++)swipe(c,2,-71,93-i*12,59-i*5,-1.55+(t%5)*.22,1.83,4,p)
+          break
+        case 'roar':
+          for(let i=0;i<3;i++){
+            const d=30+((t+i*6)%16)*6
+            oval(c,0,-78,d,d*.75,p[i+2],2)
+          }
+          for(let i=-4;i<=4;i++){
+            const dx=i*26,h=27+10*cos(t*.57-i)
+            shard(c,dx,0,7,h,i*5,p)
+            flare(c,dx+i*4,-h-7-t%6,3,white)
+          }
+          this.cel(5,t/3,-3,-9,168,61)
+          break
+        case 'maul':
+          for(const side of [-1,1]){
+            for(let i=0;i<3;i++){
+              const xx=(f.grip?.x??(a.toss?46:65))+side*16
+              const h=(f.grip?.y??(a.toss?-32:0))-67
+              swipe(c,xx,h+i*9,36,51,side*1.1+u+(f.grip?.progress||0)*2,2.4,6,p)
+            }
+          }
+          break
+        case 'fan':{
+          const a=-1.48+.71*sin(.62*t)
+          for(let i=0;i<7;i++){
+            const dx=cos(a+.37*i),dy=sin(a+.37*i)
+            line(c,32,-63,32+52*dx,-63+52*dy,3,p[0])
+            line(c,32,-63,32+52*dx,-63+52*dy,1,p[4])
+            line(c,32+38*dx,-63+38*dy,32+74*dx,-63+74*dy,9,p[i%2?2:1])
+            paper(c,32+71*dx,-63+71*dy,14,t+i)
+          }
+          break
+        }
+        case 'bloom':
+          this.cel(10,t/3,47,-79,99,161)
+          for(let i=0;i<5;i++){
+            const a=i*2.52+t*.15
+            paper(c,9+49*cos(a),22-(i*33+t*5)%184,12+(i%2)*6,t+i*2,sin(a)>0?1:-1)
+          }
+          break
+        case 'ward':
+          if(a.reversal)this.cel(10,t/3,109,-74,174,158)
+          else{
+            oval(c,43,-73,16,66,p[3],3)
+            for(let i=0;i<5;i++)paper(c,43+20*cos(t*.12+i*1.26),-76+59*sin(t*.12+i*1.26),8,t+i)
+          }
+          break
+        case 'rift':{
+          // A watchful eye opens above the marked spot. Split the lightning
+          // around the body so the opponent's silhouette survives the strike.
+          const k=fade((t+3)/5)*fade((m.active-t)/6),y=-184*k
+          oval(c,x,-4,54,8,p[0]);oval(c,x,-4,54,8,p[3],2)
+          for(const s of [-1,1])bolt(c,x+s*39,-9,x+s*21,y+4,t+s*2,p,4)
+          pupil(c,x,y,k,t,p)
+          break
+        }
+        case 'abyss':
+          for(let i=0;i<4;i++){
+            const a=i*PI*.5+t*.23,r=98-12*sin(i*4+t*.29)
+            const dx=r*cos(a),dy=-97+r*sin(a)
+            swipe(c,0,-97,r,r,a-1.48,1.34,6,p)
+            this.crest(6,t/3+i,dx,dy,44)
+            flare(c,dx+6,dy-6,5,p[5])
+          }
+          this.cel(6,t/3,27,-62,60)
+          break
+        case 'warp':
+          for(const side of [-1,1]){
+            const xx=18+side*41
+            swipe(c,xx,-71,39,80,t*.27,4.68,7,p)
+            swipe(c,xx,-71,42,93,t*.27+PI,1.74,3,p)
+          }
+          break
+        case 'spark':
+          for(let i=0;i<7;i++){
+            const dx=-126+(i*33+t*10)%105,h=-89+i*9
+            dot(c,dx,h,19+(i*29)%34,i%2?2:3,p[i%3+2])
+          }
+          bolt(c,-61,-52,59,-76,t,p)
+          this.cel(7,t/2,63,-71,84,62)
+          break
+        case 'storm':
+          for(const s of [-1,1]){
+            const xx=8+s*49
+            bolt(c,xx,11,xx+31,-141,t+s*4,p,s<0?3:6)
+            flare(c,xx+31,-141,9,p[5])
+          }
+          this.cel(7,t/2,52,-128,95,77)
+          break
+        case 'zip':
+          for(let i=0;i<3;i++){
+            const h=-62+i*11
+            line(c,-62,h-45,64,h+14,5,p[0])
+            line(c,-62,h-45,64,h+14,3,p[2+i])
+          }
+          bolt(c,57,-59,93,-20,t,p,4)
+          swipe(c,34,-73,61,71,-1.31+u,2.15,7,p)
+          break
+      }
+    },
     moveFX(f,g){
       const a=f.action
       if(!a||a.t<=0)return
@@ -2211,48 +2591,19 @@ globalThis.Riot = {}
       else if(m.snap)this.cel(0,t/2,74,-70,95)
       else if(m.projectile){
         flare(c,60,-72,10-t,p[4]);glints(c,t,59,-70,19,p,3)
-      }else if(m.throw){
-        this.cel(m.id==='maul'?9:0,t,45,-75,81)
+      }else if(m.style)this.skillFX(f,t,p,x)
+      else if(m.throw){
+        this.cel(0,t,45,-75,81)
       }else if(m.rank<5&&m.id!==f.def.command){
         if(m.rank>=3){
           const low=m.high<64,kick=m.id.endsWith('k')
           this.cel([8,9,2,11,9,10,6,7][f.id],t/2,58,low?-22:m.launch?-104:-77,kick||m.launch?91:73,low?45:m.launch?125:68,.89)
         }
-      }else if(m.id==='quake'){
-        for(let i=-5;i<=5;i++){
-          const u=fade((t+2-abs(i)*1.1)/5)*fade((m.active-t)/6)
-          if(!u)continue
-          const dx=i*36
-          shard(c,dx,0,17,u*(41+hash(i+11)*30),i*3,p)
-          dot(c,dx-12,-u*(65+hash(i)*20),7,6,p[3])
-        }
-        oval(c,0,0,193,8,p[3],2)
-      }else if(m.id==='geyser'){
-        const u=t<5?t*.4:t<16?2:3
-        this.crest(1,u,x,-83,132,202)
-        glints(c,t,x,-82,79,p,10)
-      }else if(m.id==='rift'||m.id==='abyss'){
-        const dx=m.target?x:0
-        this.cel(6,t/3,dx,-92,174,219)
-        oval(c,dx,-4,59,7,p[3],2)
-        for(let i=-1;i<=1;i++)bolt(c,dx+i*35,-12,dx+i*26,-173,t+i,p,4)
-      }else if(m.id==='ward'){
-        if(a.reversal)this.cel(10,t/3,109,-74,174,158)
-        else{
-          oval(c,43,-73,16,66,p[3],3)
-          for(let i=0;i<5;i++)paper(c,43+20*cos(t*.12+i*1.26),-76+59*sin(t*.12+i*1.26),8,t+i)
-        }
-      }else if(m.id==='roar'){
-        for(let i=0;i<3;i++){
-          const d=30+((t+i*6)%16)*6
-          oval(c,0,-78,d,d*.75,p[i+2],2)
-        }
-        this.cel(9,t/3,45,-81,122)
       }else{
-        const low=m.high<64,h=low?-24:m.rise?-101:m.id==='flip'?-19:-76
-        const w=m.rise?147:m.rank===3?111:137
+        const low=m.high<64,h=low?-24:-76
+        const w=m.rank===3?111:137
         const row=[8,9,2,11,9,10,6,7][f.id]
-        this.cel(row,t/3,m.id==='spin'?14:56,h,m.id==='spin'?204:w,low?51:m.rise?176:117)
+        this.cel(row,t/3,56,h,w,low?51:117)
         if(f.id===7)bolt(c,-28,-24,86,h,t,p,4)
         if(f.id===1)for(let i=0;i<4;i++)shard(c,-47+i*22,0,7,15+((i+t)%5)*5,-11,p)
         if(f.id===5)for(let i=0;i<3;i++)paper(c,55+18*i,h+35*sin(t*.25+i*2),12,t+i)
@@ -6345,16 +6696,17 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
         this.bar(24,247,186,33,ink,12)
         this.big(u.name,41,263,21,cream)
         this.label(u.style,32,297,11,gold)
-        const entries=[u.command,...u.skills,u.hyper,'trinity']
-        const buttons=[B.right|B.hp,B.skill,B.right|B.skill,B.down|B.skill,B.left|B.skill,B.hyper,B.down|B.hyper]
         const names=['Forward + '+heavy,skill,'Forward + '+skill,'Down + '+skill,'Back + '+skill,hyper,'Down + '+hyper]
-        entries.forEach((id,j)=>{
-          const m=moves[id],y=99+j*26
+        R.guideMoves[u.id].forEach(({move:m,buttons},j)=>{
+          const y=99+j*26
           if(!(j%2))this.bar(230,y-12,381,25,ink+'94')
-          if(this.onPad)this.chord(chord(buttons[j],method),246,y,18)
+          if(j===a.guideRow)this.bar(227,y-12,4,25,gold)
+          if(this.onPad)this.chord(chord(buttons,method),246,y,18)
           else this.label(names[j],243,y,10.5,gold,'left',89)
           this.big(m.name,339,y,13.5,cream,'left',0,128)
-          this.text(effects[id]||('LV '+m.cost+'  /  '+m.hits+' hits'),474,y,11.5,aqua,'left','Condensed',0,0,134)
+          this.text(effects[m.id]||('LV '+m.cost+'  /  '+m.hits+' hits'),474,y,11.5,aqua,'left','Condensed',0,0,121)
+          this.poly([601,y-5,609,y,601,y+5],j===a.guideRow?gold:cream)
+          this.zone(227,y-12,390,25,'preview',j)
         })
         this.text('Quarter-circle forward + punch or kick also triggers the first two specials.',232,286,11,cream,'left','Condensed')
         this.text('Quarter-circle back + punch or kick triggers the other two. Inputs assume you face right.',232,302,11,cream,'left','Condensed',0,0,375)
@@ -6435,7 +6787,42 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
         })
         this.label('Use the Style page for air options, medium strikes, direct tags and guard counters.',30,311,10,aqua)
       }
-      this.footer([['A D','Page'],...(i===1||i===2||i===4?[['W S','Fighter']]:[]),['Enter','Next page','ok'],['Esc','Return','back']])
+      this.footer([['A D','Page'],...(i===1||i===2||i===4?[['W S','Fighter']]:[]),
+        ...(i===1?[['R','Watch move','preview']]:[]),['Enter','Next page','ok'],['Esc','Return','back']])
+    }
+    preview(a){
+      const v=a.preview,g=v.game,u=fighters[v.id],{move,buttons,category}=v.entry
+      this.fight(v.view(),null)
+      this.rect(0,0,640,46,ink+'e0')
+      this.bar(-15,0,295,46,ink,11)
+      this.face(u.id,0,0,53,46)
+      this.bar(51,0,4,46,u.color,10)
+      this.label(u.name+'   /   '+category,72,11,10.4,u.color)
+      this.big(move.name,69,31,20,cream,'left',0,156)
+      this.chord(chord(buttons,this.scheme),234,24,21,93)
+      for(let i=0;i<fighters.length;i++){
+        const x=347+i*36
+        this.face(i,x,6,32,32)
+        if(i===u.id)this.rect(x,38,32,3,gold)
+        this.zone(x,3,34,41,'face',i)
+      }
+      this.zone(0,47,640,258,'ok')
+      for(const dir of [-1,1]){
+        const x=320+303*dir
+        this.bar(x-17,155,27,43,ink+'c5',7)
+        this.poly([x-4*dir,168,x+4*dir,176,x-4*dir,184],cream,3)
+        this.zone(x-18,132,36,88,dir<0?'left':'right')
+      }
+      const team=move.id==='trinity',t=g.teams[0]
+      this.rect(0,309,640,23,ink+'eb')
+      this.rect(0,309,640,1,u.color)
+      this.bar(-4,309,97,23,v.paused?gold:u.color,6)
+      this.big(v.paused?'Paused':'Playing',47,321,13,ink,'center')
+      this.label(team?v.team.map(id=>fighters[id].name).join(' + '):effects[move.id]||category,109,321,10.5,cream,'left',216)
+      this.label(t.best+(t.best===1?' hit':' hits')+'      '+v.damage+' dmg',462,321,11,gold,'right')
+      this.label('Frame   '+String(g.tick).padStart(3,'0'),623,321,11,cream,'right')
+      this.footer([['A D','Move'],['W S','Fighter'],['Enter',v.paused?'Play':'Pause','ok'],
+        ['C','Step','guide'],['R','Replay','random'],['Esc','Back','back']])
     }
     training(a){
       const g=a.game,t=g.teams[0],c=this.c,m=t.lastMove
@@ -6911,7 +7298,18 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
     guide(page){
       this.lastScreen=this.screen;this.lastIndex=this.index;this.page=page
       this.guideId=this.screen==='select'?this.index:this.screen==='home'?0:this.game.point(0).id
+      this.guideRow=1
       this.go('guide')
+    }
+    previewMove(row=this.guideRow){
+      // Include the actual partners if the guide was opened from a fight or
+      // a half-completed draft. Never borrow the live match or its input log.
+      const ids=this.lastScreen==='select'?this.picks[this.side]:
+        this.lastScreen==='home'?[]:this.game.teams[0].units.map(f=>f.id)
+      this.guideRow=wrap(row,R.guideMoves[this.guideId].length)
+      this.preview=new R.MovePreview(this.guideId,this.guideRow,ids)
+      this.sound.cut()
+      if(this.screen!=='preview')this.go('preview')
     }
     begin(skip=false){
       const stage=(this.arena+this.round)%R.stages.length
@@ -7125,12 +7523,27 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
           if(key==='demo'&&this.mode===3)this.showDemo()
           break
         case 'guide':
+          if(this.page===1&&(key==='random'||key==='preview')){this.previewMove(index);break}
           if(dx||ok)this.page=wrap(this.page+(dx||1),5)
           if(dy&&(this.page===1||this.page===2||this.page===4))this.guideId=wrap(this.guideId+dy,8)
           if(key==='page')this.page=index
           if(key==='face')this.guideId=index
           if(back)this.go(this.lastScreen,this.lastIndex)
           break
+        case 'preview':{
+          const v=this.preview
+          if(back){
+            this.preview=null;this.sound.cut();this.go('guide')
+          }else if(dx||dy||key==='face'){
+            this.guideId=key==='face'?index:wrap(this.guideId+dy,R.fighters.length)
+            this.previewMove(this.guideRow+dx)
+          }else if(ok)v.paused=!v.paused
+          else if(key==='random')this.previewMove()
+          else if(key==='guide'){
+            v.paused=true;v.step()
+          }
+          break
+        }
         case 'pause':{
           const list=this.pauseItems()
           if(dy)this.index=wrap(this.index+dy,list.length)
@@ -7188,6 +7601,16 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
       this.tick++;this.elapsed++
       this.input.controllers()
       if(this.tick===this.introduce&&this.screen==='home')this.sound.play('title')
+      if(this.screen==='preview'){
+        // Audition a move once. Automatic loops and single stepping stay
+        // quiet until the player requests a replay or changes the selection.
+        const v=this.preview
+        if(!v.paused){
+          const cues=v.step()
+          if(!v.looped)for(const e of cues)this.sound.play(e)
+        }
+        return
+      }
       if(this.screen==='versus'&&this.elapsed>=89)this.go('fight')
       if(this.screen==='tour'){
         this.tourTick++

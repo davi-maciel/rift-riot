@@ -91,7 +91,18 @@
     guide(page){
       this.lastScreen=this.screen;this.lastIndex=this.index;this.page=page
       this.guideId=this.screen==='select'?this.index:this.screen==='home'?0:this.game.point(0).id
+      this.guideRow=1
       this.go('guide')
+    }
+    previewMove(row=this.guideRow){
+      // Include the actual partners if the guide was opened from a fight or
+      // a half-completed draft. Never borrow the live match or its input log.
+      const ids=this.lastScreen==='select'?this.picks[this.side]:
+        this.lastScreen==='home'?[]:this.game.teams[0].units.map(f=>f.id)
+      this.guideRow=wrap(row,R.guideMoves[this.guideId].length)
+      this.preview=new R.MovePreview(this.guideId,this.guideRow,ids)
+      this.sound.cut()
+      if(this.screen!=='preview')this.go('preview')
     }
     begin(skip=false){
       const stage=(this.arena+this.round)%R.stages.length
@@ -305,12 +316,27 @@
           if(key==='demo'&&this.mode===3)this.showDemo()
           break
         case 'guide':
+          if(this.page===1&&(key==='random'||key==='preview')){this.previewMove(index);break}
           if(dx||ok)this.page=wrap(this.page+(dx||1),5)
           if(dy&&(this.page===1||this.page===2||this.page===4))this.guideId=wrap(this.guideId+dy,8)
           if(key==='page')this.page=index
           if(key==='face')this.guideId=index
           if(back)this.go(this.lastScreen,this.lastIndex)
           break
+        case 'preview':{
+          const v=this.preview
+          if(back){
+            this.preview=null;this.sound.cut();this.go('guide')
+          }else if(dx||dy||key==='face'){
+            this.guideId=key==='face'?index:wrap(this.guideId+dy,R.fighters.length)
+            this.previewMove(this.guideRow+dx)
+          }else if(ok)v.paused=!v.paused
+          else if(key==='random')this.previewMove()
+          else if(key==='guide'){
+            v.paused=true;v.step()
+          }
+          break
+        }
         case 'pause':{
           const list=this.pauseItems()
           if(dy)this.index=wrap(this.index+dy,list.length)
@@ -368,6 +394,16 @@
       this.tick++;this.elapsed++
       this.input.controllers()
       if(this.tick===this.introduce&&this.screen==='home')this.sound.play('title')
+      if(this.screen==='preview'){
+        // Audition a move once. Automatic loops and single stepping stay
+        // quiet until the player requests a replay or changes the selection.
+        const v=this.preview
+        if(!v.paused){
+          const cues=v.step()
+          if(!v.looped)for(const e of cues)this.sound.play(e)
+        }
+        return
+      }
       if(this.screen==='versus'&&this.elapsed>=89)this.go('fight')
       if(this.screen==='tour'){
         this.tourTick++

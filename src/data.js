@@ -158,7 +158,7 @@ globalThis.Riot = {}
   shot('claw','Wind fang','claw',8.3,11,84,30,{lifetime:34})
   rush('fang','Wild pounce','claw',8.4,3,44,[4,46,9,26,4],{leap:4.2,guard:'high'})
   pillar('roar','Avalanche','claw',3,46,{inv:9,reach:122,high:172})
-  special('maul','Tiger suplex','claw',4,4,25,165,[0,46,27],{throw:true,reach:71,push:7,lift:9,knock:true})
+  special('maul','Tiger suplex','claw',4,4,25,165,[0,46,45,28],{throw:true,reach:71,push:7,lift:9,knock:true})
   shot('petal','Spirit bloom','petal',5.9,10,33,19,{volley:3,interval:5,spread:true})
   rush('fan','Fan dance','petal',7.6,3,39,[22,46,37,11,36])
   rise('bloom','Sky blossom','petal',3,42,[4,40,10,6])

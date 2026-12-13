@@ -4,6 +4,8 @@ A three-on-three arcade fighter with eight voiced fighters, eight evolving arena
 
 **[Download Rift Riot.html](Rift%20Riot.html)** and open it in a desktop browser to play offline. On GitHub, choose **Download raw file** on the file page. The single file includes all eight fighters, stages, voices and music. No install or server is required.
 
+**[Watch Pixel Parade](demos/Rift%20Riot%20v07%20-%20Pixel%20Parade.mp4)** for all 32 specials with PS4 inputs and slow motion at contact. Open the [lossless move sheet](docs/specials.png) for a closer look or [step through an attack in the game](#watch-a-move).
+
 **[Watch Full Spectrum](demos/Rift%20Riot%20v06%20-%20Full%20Spectrum.mp4)** for all eight signature hypers, three different team attacks, incoming assists, the super jump and a side-by-side look at Orbit Break. The game runs at 60 simulation ticks per second. The footage uses the game's music, voices and hit sounds.
 
 **Try it on a PS4 controller.** Press a button after connecting. Click **R3** on the title screen to pick PlayStation prompts. Use **R1** for a special, **R2** for your hyper, or **↓ + R2** for a team hyper. Each available fighter performs their own signature for one bar.
@@ -46,6 +48,23 @@ At arena select, press **Z** to customize assists. Use W and S to select a fight
 - **Training** offers regenerating health, refilling meter, input history, hitboxes and ten combo lessons per fighter. Press **T** to cycle challenges and **G** to watch or stop a slow demonstration. Tap the next gold input as the previous move lands. Correct steps light up blue. Press **R** to reset positions or Esc for dummy settings. Watching a demonstration preserves your personal best.
 - **Fighter guide** shows the controls, each character's moves and advanced techniques. Press C in a match to open the current fighter's moves. Use A and D to change pages, W and S to select a fighter on the Moves, Combos and Style pages. The Style page explains each fighter’s movement and tactics.
 - Press **V** at the main menu to watch a CPU match, **M** to mute audio or **F** for fullscreen. Sound starts on first interaction.
+
+## Watch a move
+
+From the title screen press **□ → Right → △** on a DualShock 4 or **C → D → R** on the keyboard. You can also open **Fighter guide → Moves** and click any row. The seven examples for each fighter cover their command attack, four specials, solo hyper and team hyper.
+
+| In the viewer | PlayStation 4 | Keyboard |
+|---|---|---|
+| Change move | Left / right | A / D |
+| Change fighter | Up / down | W / S |
+| Pause or play | ✕ | Enter |
+| Step forward one tick | □ | C |
+| Replay with sound | △ | R |
+| Back to the move list | ○ | Esc |
+
+Tap a portrait to switch fighters, an arrow to change moves or the middle of the action to pause. Playback runs at fight speed. The automatic loops and single steps stay quiet. **Frame** counts simulation ticks from the start of the example, including the 15 ticks before the input.
+
+Try **Hex → Rift Spike** to watch the eye open above the target, or **Brass → Vice Grip** to follow the catch and throw. For a team preview with your own partners, pause your fight and open **Fighter guide → Moves**. Select **Rift Riot** at the bottom of the list. The example runs in a separate match and leaves your fight, score and progress untouched.
 
 ## Sound Lab
 
@@ -140,8 +159,11 @@ Lessons 7 and 8 feature a command move and a special-to-hyper combo for the curr
 | [v04 · Second Wind](demos/Rift%20Riot%20v04%20-%20Second%20Wind.mp4) | All eight fourth chapters, with fight footage and clear views | 126.9 seconds with the new finale cues and different sections of the score |
 | [v05 · In the Groove](demos/Rift%20Riot%20v05%20-%20In%20the%20Groove.mp4) | Controller prompts, neutral stances and jump framing | 33.1 seconds with *Rift Riot!* |
 | [v06 · Full Spectrum](demos/Rift%20Riot%20v06%20-%20Full%20Spectrum.mp4) | New fighters, pixel effects, distinct team hypers and GPU stage | 95.35 seconds with eight stage themes and a victory cue |
+| [v07 · Pixel Parade](demos/Rift%20Riot%20v07%20-%20Pixel%20Parade.mp4) | 32 specials, PS4 inputs, hit counts and damage | 66.85 seconds with the eight stage themes, cast and impact sounds |
 
 The original [root video](Rift%20Riot%20-%20Gameplay.mp4) remains a byte-for-byte match for v02. Each new recording or remix receives a fresh number in `demos/`. Open [the archive](demos/index.html) to switch between recordings, jump to a scene or loop the same location in two versions. The second video starts muted. For v04, select **Finales** and then an arena to see the closing view.
+
+In **v07** select a fighter and use the four buttons under the video to jump to a special. **Loop move** repeats just that attack. The MP4 includes a chapter for every move. It uses the same inputs as the guide, with the stage clock running across each fighter's four takes. The video labels the half-speed stretches. Music keeps its tempo while the voices and effects follow the displayed action.
 
 The recorder appends a SHA-256 checksum to [the archive log](demos/SHA256SUMS) for each new movie. If you move an older video to another drive, its number stays reserved. To check every release on macOS, run `(cd demos && shasum -a 256 -c SHA256SUMS)` from the project directory. A moved file will be reported as missing until you put it back.
 
@@ -160,9 +182,10 @@ The browser game has no runtime dependencies. Use Node.js 22 or newer for the to
 - `npm run devices` checks virtual gamepads and touch input in three emulated phone sizes. Add `-- --portable` to check the standalone build.
 - `npm run soundcheck` checks audio decoding, loop lengths, the jukebox, mixer, browser storage and pause transitions. Add `-- --portable` to check the standalone game.
 - `npm run worldcheck` exercises the animated layers, camera limits, all 32 chapters, reduced motion and saved sightings. Add `-- --portable` to test the standalone build. `npm run stagebook` renders both illustrated stage guides from the built game.
-- `npm run pixelcheck` checks the sprite sheets and samples every special, hyper and team lead in both directions and at two zoom levels. Use `-- --portable` for the standalone file.
+- `npm run pixelcheck` checks the sprite sheets and samples every special, hyper and team lead in both directions and at two zoom levels. It also isolates the 32 special effects and checks the framing of all 56 guide examples. Use `-- --portable` for the standalone file.
 - `npm run orbitcheck` tests WebGL 2, context recovery and the fallback. Add `-- --portable --bench` to time both modes in the same browser. `-- --local` checks the extracted source over `file://`. Use a browser with WebGL 2 for these tests.
-- `npm run combatbook` captures the gallery and the split view from the current standalone build. It requires WebGL 2.
+- `npm run combatbook` captures both move galleries and the split view from the current standalone build. It requires WebGL 2.
+- `npm run demo -- --parade` records a new numbered *Pixel Parade*. Use Chrome with WebGL 2 for Orbit Break and install FFmpeg and FFprobe for video encoding.
 - With FFmpeg and FFprobe on the path, `npm run demo` records a new numbered *Second Wind*. Add `-- --spectrum` to render *Full Spectrum* in a WebGL 2 browser, `-- --groove` for *In the Groove*, `-- --living` for the *Living Arenas* edit, `-- --classic` for the 104-second layout or `-- --remix` to publish a new audio mix using a previous *Arcade Mix* picture. All edits use the current engine and audio. Existing MP4s are preserved.
 - `npm run demo -- --proof` captures one still per second. `npm run demo -- --listen` renders a stereo WAV. Set `CAPTURE_DIR` to redirect intermediate files. The recorder refreshes the archive on publication. `npm run library` reindexes the movies and fills missing posters. `npm run archivecheck` needs a browser with H.264 and AAC support.
 - See [AUDIO.md](AUDIO.md) for optional offline audio tools, [ART.md](ART.md) for the original artwork, [the stage art catalog](docs/stage-prompts.md) and [Full Spectrum art](docs/evolution-art.md) for source prompts and paths. Fonts include their Open Font License files in `assets/fonts`.

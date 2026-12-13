@@ -126,6 +126,68 @@ async function verify(){
     })
     assert.deepEqual(result,{samples:96,techniques:40,signatures:8})
     console.log('Pixel-aligned combat in both directions',result)
+    const guide=await page.evaluate(()=>{
+      // Look at the actual opaque outline of each cel, including the extended
+      // poses of throws. Cache by fighter and pose to avoid per-frame readback.
+      const canvas=document.createElement('canvas')
+      canvas.width=342;canvas.height=262
+      const c=canvas.getContext('2d',{willReadFrequently:true})
+      const p=new Riot.Paint(c,game.paint.img),bounds=new Map(),effects=new Set()
+      function outline(f,g){
+        const k=Riot.pose(f,g),key=f.id+'_'+k
+        if(bounds.has(key))return bounds.get(key)
+        c.clearRect(0,0,342,262)
+        p.sprite(f.id,k,154,222,1,f.def.scale)
+        const im=new Uint32Array(c.getImageData(0,0,342,262).data.buffer)
+        let min=Infinity,max=-Infinity
+        for(let i=0;i<im.length;i++)if(im[i]>>>24){
+          const y=Math.floor(i/342)-222
+          min=Math.min(min,y);max=Math.max(max,y)
+        }
+        if(min>max)throw Error('Missing outline for '+key)
+        bounds.set(key,[min,max])
+        return [min,max]
+      }
+      let examples=0
+      for(const {id} of Riot.fighters)for(let row=0;row<7;row++){
+        const v=new Riot.MovePreview(id,row),m=v.entry.move
+        let drew=false
+        while(!v.hold&&v.game.tick<290){
+          v.step()
+          const g=v.view(),cam=g.camera
+          // Leave four extra pixels for the moving deck, whose displacement
+          // is independent of the camera and of impact shake.
+          const deck=304+cam.y+Math.sin(g.tick*1.75)*g.shake*.75
+          const cast=Riot.renderCast(g)
+          for(const f of cast){
+            if(f.flight||f.role==='exit')continue
+            const [min,max]=outline(f,g)
+            if(deck+(min-f.y)*cam.zoom<55||deck+(max-f.y)*cam.zoom>305)
+              throw Error('Guide HUD overlaps '+f.def.name+' in '+m.name+' at '+g.tick)
+          }
+          const f=cast.find(f=>f.side===0)
+          if(drew||!m.style||m.cost||!Riot.active(f?.action))continue
+          // Isolate a single attack effect at a normalized origin, without
+          // the fighters or scenery. Two different moves must not match.
+          const shot=g.shots[0]
+          c.clearRect(0,0,342,262);c.save()
+          c.translate(171,229)
+          if(shot)p.shot({...shot,x:0,y:76,dir:1})
+          else p.moveFX({...f,x:0,y:0,dir:1,action:{...f.action,target:0}},g)
+          c.restore()
+          if(!c.getImageData(0,0,342,262).data.some(x=>x))throw Error('Missing art for '+m.name)
+          const pixels=canvas.toDataURL()
+          if(effects.has(pixels))throw Error('Repeated effect for '+m.name)
+          effects.add(pixels)
+          drew=true
+        }
+        if(!v.hold)throw Error('Guide example failed to settle '+m.id)
+        examples++
+      }
+      return {examples,effects:effects.size}
+    })
+    assert.deepEqual(guide,{examples:56,effects:32})
+    console.log('Guide framing and isolated special art',guide)
     // The check above reads a fixed capture surface. Also verify what a
     // player sees after the browser has composited a real, resizable tab.
     await page.goto(url)

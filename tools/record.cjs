@@ -15,8 +15,9 @@ const classic=process.argv.includes('--classic')||remix
 const living=process.argv.includes('--living')
 const groove=process.argv.includes('--groove')
 const spectrum=process.argv.includes('--spectrum')
-const tour=require(spectrum?'./spectrum.cjs':groove?'./groove.cjs':living?'./showcase.cjs':'./second.cjs')
-const release=classic?(remix?'Arcade Mix (remix)':'Arcade Mix'):spectrum?'Full Spectrum':groove?'In the Groove':living?'Living Arenas':'Second Wind'
+const parade=process.argv.includes('--parade')
+const tour=require(parade?'./parade.cjs':spectrum?'./spectrum.cjs':groove?'./groove.cjs':living?'./showcase.cjs':'./second.cjs')
+const release=classic?(remix?'Arcade Mix (remix)':'Arcade Mix'):parade?'Pixel Parade':spectrum?'Full Spectrum':groove?'In the Groove':living?'Living Arenas':'Second Wind'
 const frames=classic?6240:tour.frames,rate=48000,seconds=frames/60
 const root=path.resolve(__dirname,'..')
 const temp=path.resolve(process.env.CAPTURE_DIR||path.join(root,'build','capture'))
@@ -33,12 +34,19 @@ const review=path.join(stage,'mix.wav')
 function chapters(){
   const file=path.join(stage,'chapters.txt')
   const blocks=[';FFMETADATA1']
-  if(fights[0].start)blocks.push('[CHAPTER]','TIMEBASE=1/60','START=0','END='+fights[0].start,'title=Button prompts')
+  const add=(start,end,title)=>blocks.push('[CHAPTER]','TIMEBASE=1/60','START='+start,'END='+end,'title='+title)
+  if(parade)add(0,fights[0].play,release)
+  else if(fights[0].start)add(0,fights[0].start,'Button prompts')
   for(const ch of fights){
-    blocks.push('[CHAPTER]','TIMEBASE=1/60','START='+ch.start,'END='+ch.finish,
-      'title='+Riot.stages[ch.stage].name+' • '+(groove?'Rift Riot!':Riot.stages[ch.stage].track))
+    const arena=Riot.stages[ch.stage]
+    if(parade){
+      for(const s of ch.shots){
+        const name=Riot.guideMoves[s.id][s.row].move.name
+        add(s.start,s.end,[ch.name,name,arena.name].join(' • '))
+      }
+    }else add(ch.start,ch.finish,arena.name+' • '+(groove?'Rift Riot!':arena.track))
   }
-  blocks.push('[CHAPTER]','TIMEBASE=1/60','START='+fights.at(-1).finish,'END='+frames,'title=Rift Riot')
+  add(fights.at(-1).finish,frames,parade?'Move viewer controls':'Rift Riot')
   fs.writeFileSync(file,blocks.join('\n')+'\n')
   return ['-f','ffmetadata','-i',file,'-map_chapters','2']
 }
@@ -198,7 +206,7 @@ async function record(){
     // Keep the whole picture under 100 MB, including stereo sound.
     encoder=spawn('ffmpeg',['-loglevel','error','-n','-f','image2pipe','-c:v','mjpeg','-framerate','60','-i','pipe:0',
       '-an','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p,sidedata=mode=delete:type=ICC_PROFILE',
-      '-c:v','libx264','-preset','slow','-tune','animation','-b:v',spectrum?'7740k':groove?'10000k':classic?'7100k':living?'6120k':'5960k','-threads','6','-g','120',
+      '-c:v','libx264','-preset','slow','-tune','animation','-b:v',parade?'10150k':spectrum?'7740k':groove?'10000k':classic?'7100k':living?'6120k':'5960k','-threads','6','-g','120',
       '-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709',movie],{stdio:['pipe','ignore','inherit']})
     const finish=once(encoder,'close')
     let start=Date.now()

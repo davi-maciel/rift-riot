@@ -505,8 +505,8 @@
       }
       if(age===0){
         if(m.warp){
+          this.effect(f.id===1?'frost':'phase',f.x,f.y+61,f.def.color,f.dir,17)
           f.x=clamp(o.x+f.dir*58,34,width-34);f.dir=o.x>=f.x?1:-1
-          this.effect('burst',f.x,f.y+61,f.def.color,f.dir,17)
         }
         if(m.rise)f.vy=m.rise
         if(!m.projectile){
@@ -523,7 +523,7 @@
           f.vx=f.dir*clamp(dist-stop,0,m.drive)
         }else f.vx=f.dir*(dist>64?Math.min(m.drive,dist-54):dist<0?m.drive:Math.min(m.drive,1.4))
         if(m.type==='blitz'&&a.confirmed&&(!a.group||!tcFlank(this,f,a))&&age%8===7&&o.x>100&&o.x<width-100){
-          this.effect('burst',f.x,f.y+62,f.def.color,f.dir,12)
+          this.effect('frost',f.x,f.y+62,f.def.color,f.dir,12)
           f.x=o.x+f.dir*64;f.dir*=-1;f.vx=0
         }
       }else if(age>=0&&!m.leap)f.vx*=.67
@@ -711,6 +711,9 @@
         if(m.bounce)v.bounce=true
       }
       if(m.throw){
+        // The side switch is resolved on contact. Remember the catch point
+        // for the overhead arc that plays during the seven ticks of hit stop.
+        a.toss={tick:this.tick,x:v.x,y:v.y}
         v.x=clamp(f.x-dir*46,32,width-32);v.dir=dir;v.vx*=-1
         f.dir=-dir;v.y=f.y+32;v.fall=true
         this.call(tc,m.name)
@@ -731,9 +734,14 @@
       if(p){tv.queue=[];tv.up=0}
       this.shake=Math.max(this.shake,(m.cost?4:m.throw?9:big?5:2))
       const rapid=(m.hits>1&&!isLast)||a.group&&linking
-      this.effect(m.type==='beam'?'scorch':'hit',x,y,m.rank>=5?f.def.color:'#ffaf17',dir,a.group?6:rapid?8:14,
-        a.group?linking?.47:.81:rapid?m.cost?.63:.84:big?1.28:.87)
-      if(isLast&&big&&!linking)this.effect('ring',x,y,'#fff8b7',dir,12,1.2)
+      if(m.throw){
+        this.effect('hit',x,y,f.def.color,dir,5,.69)
+        this.effect('release',v.x,v.y+63,f.def.color,-dir,17)
+      }else{
+        this.effect(m.type==='beam'?'scorch':'hit',x,y,m.rank>=5?f.def.color:'#ffaf17',dir,a.group?6:rapid?8:14,
+          a.group?linking?.47:.81:rapid?m.cost?.63:.84:big?1.28:.87)
+        if(isLast&&big&&!linking)this.effect('ring',x,y,'#fff8b7',dir,12,1.2)
+      }
       const impact=!isLast?'flurry':m.cost?'crash':m.throw?'throw':m.snap?'snap':m.launch?'launcher':
         m.spike?'spike':m.id.endsWith('k')&&m.rank<5?(big?'heavykick':'kick'):big?'heavy':'hit'
       this.sound(impact,v,{move:m.id,team:!!a.group,hit:info.count,combo:tc.combo,fatal:!live(v)})
@@ -928,6 +936,22 @@
     return Math.max(0,1+(beat(id,frame,side)-frames.length)/accent)
   }
   const idleTime=game=>game.frame+55-(game.intro||0)
+  function renderCast(game){
+    const cast=game.cast()
+    if(!game.freeze)return cast
+    for(const f of cast){
+      const grip=f.action?.toss
+      if(!grip)continue
+      const u=(game.tick-grip.tick)/7
+      if(u>=1)continue
+      const v=game.foe(f),k=.5-.5*Math.cos(Math.PI*u)
+      const x=grip.x+(v.x-grip.x)*k,y=grip.y+(v.y-grip.y)*u+75*Math.sin(Math.PI*u)
+      cast[cast.indexOf(v)]={...v,x,y,dir:u<.5?-v.dir:v.dir}
+      cast[cast.indexOf(f)]={...f,dir:u<.5?-f.dir:f.dir,
+        grip:{x:Math.abs(x-f.x),y:f.y-y,progress:u}}
+    }
+    return cast
+  }
   function pose(f,game){
     if(f.down)return f.down<5&&live(f)?4:30
     if(!live(f)||f.fall||f.stun)return f.y>0?13:f.hurt?12:29
@@ -956,6 +980,6 @@
     if(f.walk)return walkFirst+(Math.round(f.stride*walkCount)%walkCount)
     return idlePose(f.id,idleTime(game),f.side)
   }
-  Object.assign(R,{Match,Scene,pose,idlePose,idleAccent,idleTime,idleFirst,idleCount,walkFirst,walkCount,clamp,locked,attackbox,hurtbox,active,toward,width})
+  Object.assign(R,{Match,Scene,pose,renderCast,idlePose,idleAccent,idleTime,idleFirst,idleCount,walkFirst,walkCount,clamp,locked,attackbox,hurtbox,active,toward,width})
 })(globalThis.Riot)
 

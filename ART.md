@@ -1,5 +1,7 @@
 # Rift Riot art
 
+[Pixel Parade](docs/specials.png) shows one frame from each of the 32 specials. The game draws them with the fighters on the same 640 × 360 grid. [The effects renderer](src/pixels.js) combines indexed cels with pixel shapes for the moving ice fragments, steam rings, folded paper, eye, swipes and lightning. [The gallery tool](tools/combatbook.cjs) captures the attacks directly from the [playable move viewer](src/preview.js).
+
 [Full Spectrum](docs/evolution-art.md) documents the current roster, signature effects, moving creatures, WebGL textures and cover. It includes all 45 new source files and the final prompts. Run `npm run art` to repack these assets.
 
 The built-in imagegen tool produced the original art for this game. All game art is included locally. The descriptions and generation prompts below document the original release. Kairo, Nyx and Volt have new designs in v06. Zuri and Akari now summon spirits. The original set used 35 source images, including 24 animation sheets, four stages, two portrait sets, the cover, the logo and three effects sheets.

@@ -17,6 +17,16 @@ The current pass covers the controls, animation, combat and stage requests. Chec
 - [x] Assist entry and exit. Bring partners in from outside the live viewport on either side and test wall positions and high jumps.
 - [x] Team hyper. Launch the actual signature attack of each fighter with its own timing, range, contact, effects, and sound.
 - [x] Pixel-art special effects. Make projectiles, trails, impact effects, beams, magic and supers match the sprite resolution and stepped palettes.
+- [x] Distinguish all 32 specials in motion. Animate the catch and release of a throw, show each teleport's departure and give the two void spells different silhouettes.
+- [x] Add a playable move viewer with real inputs, team previews, pause, replay and single-frame controls for keyboard, controller and touch.
+- [x] Publish Pixel Parade as a separate v07 recording. Include a chapter and a loop control for each special and preserve v01 through v06.
+
+## Pixel Parade verification
+
+- [Viewer tests](tests/preview.test.cjs) check all 56 examples, all 336 team orders and both sides of each throw. [Browser tests](tools/smoke.cjs) confirm that a preview leaves a paused fight and training progress unchanged.
+- [Pixel checks](tools/pixelcheck.cjs) isolate each special from the fighters and background and compare all 32 effects. They also check the visible outlines of the fighters against the guide controls.
+- [Recording tests](tests/parade.test.cjs) check the half-speed windows against actual contact frames. [Archive tests](tools/archivecheck.cjs) cover chapter selection, single-move loops and shared arena starts across v06 and v07.
+- The standalone M1 benchmark in Chrome 158 measured medians of 0.685 ms for Canvas and 0.917 ms for WebGL 2 per frame in 720p batches. The GPU option adds depth on Orbit Break. The timing gives no reason to replace the other stages. [Measurement method](STAGES.md#orbit-break-in-webgl-2).
 
 ## Full Spectrum verification
 

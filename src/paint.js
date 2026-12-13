@@ -296,7 +296,7 @@
       const x=floor.x-cam.x*cam.zoom,y=floor.y
       c.save()
       c.translate(wide?16:Math.round(x),wide?528:Math.round(y))
-      const cast=g.cast().sort((a,b)=>(a.role==='point')-(b.role==='point')||!!a.action-!!b.action)
+      const cast=R.renderCast(g).sort((a,b)=>(a.role==='point')-(b.role==='point')||!!a.action-!!b.action)
       for(const f of cast){
         const k=R.pose(f,g)
         if(g.stage===2||g.stage===0){
@@ -320,7 +320,7 @@
       display.drawImage(plane.canvas,0,0,640,360);display.restore()
       this.world.front()
       if(g.light&&!this.lowFX)this.rect(0,0,640,360,'rgba(255,251,214,'+g.light*.06+')')
-      this.hud(g,labels)
+      if(labels)this.hud(g,labels)
       if(g.intro){
         const ready=g.intro>35
         this.shout(ready?'Ready?':'Fight!',ready?stages[g.stage].name:'',ready?102-g.intro:35-g.intro,ready?aqua:gold)

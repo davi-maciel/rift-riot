@@ -15,10 +15,22 @@ function details(release,meta){
   const second=name.startsWith('Second Wind')
   const groove=name.startsWith('In the Groove')
   const spectrum=name.startsWith('Full Spectrum')
+  const parade=name.startsWith('Pixel Parade')
   const initial=version===1&&name.startsWith('Original')
   const classic=name.startsWith('Arcade Mix')
   let cues=[]
-  if(spectrum){
+  if(parade){
+    for(const ch of meta.chapters){
+      const [fighter,move,label]=(ch.tags?.title||'').split(' • ')
+      if(!label)continue
+      const time=+ch.start_time,end=+ch.end_time
+      if(cues.at(-1)?.fighter!==fighter)cues.push({label,fighter,time:time+.12,fight:time+.21,moves:[]})
+      const cue=cues.at(-1)
+      cue.moves.push({move,time:time+(cue.moves.length?0:.12),end})
+      cue.end=end
+    }
+    if(cues.length!==8||cues.some(cue=>cue.moves.length!==4))throw Error('Incomplete Pixel Parade chapters')
+  }else if(spectrum){
     const intros=[114,194,0,0,255,155,0,153]
     cues=meta.chapters.filter(ch=>ch.tags?.title?.includes(' • ')).map((ch,i)=>({
       label:ch.tags.title.split(' • ')[0],time:+ch.start_time+.15,
@@ -46,8 +58,8 @@ function details(release,meta){
     cues=(meta.chapters||[]).map(c=>({label:c.tags?.title||'Chapter',time:+c.start_time,fight:+c.start_time}))
   }
   const title=initial?'Original':name
-  const caption=spectrum?'Pixel specials, team hypers and a new view of Orbit Break':groove?'New stances, jump framing and PlayStation prompts':second?'Eight new scenes after the first knockout':tour?'Moving platforms, secrets and four new arenas':initial?'The first four arenas and eight fighters':classic?'New score, voices and combat sounds':'Gameplay recording'
-  const still=spectrum?8.52:groove?7.31:second?11.51:tour?111.51:classic?39.45:initial?8.7:1.1
+  const caption=parade?'All 32 specials with PS4 inputs and slow motion':spectrum?'Pixel specials, team hypers and a new view of Orbit Break':groove?'New stances, jump framing and PlayStation prompts':second?'Eight new scenes after the first knockout':tour?'Moving platforms, secrets and four new arenas':initial?'The first four arenas and eight fighters':classic?'New score, voices and combat sounds':'Gameplay recording'
+  const still=parade?6.54:spectrum?8.52:groove?7.31:second?11.51:tour?111.51:classic?39.45:initial?8.7:1.1
   return {title,caption,still,cues}
 }
 

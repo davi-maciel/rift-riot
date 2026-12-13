@@ -39,6 +39,12 @@ video{display:block;width:100%;aspect-ratio:16/9;background:#050514;box-shadow:0
 .meta{padding:13px 1px;font-size:13px;letter-spacing:.04em;color:#c8cbed;text-transform:uppercase}
 .meta a{color:var(--aqua);letter-spacing:0}
 .meta a:hover{color:white}
+#specials{display:flex;gap:8px}
+#moves{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#specials button{min-height:40px;font-size:14px;line-height:1.1;background:var(--panel);border-bottom:2px solid #474986;padding:5px 7px}
+#specials #loopMove{border:1px solid #595e98;padding:5px 12px}
+#specials button:hover{color:var(--aqua);background:#282755}
+#moves button[aria-current=true],#specials #loopMove[aria-pressed=true]{background:var(--gold);border-color:var(--red);color:var(--ink)}
 label,.twin aside{display:none}
 .twin .layout{display:block}
 .twin .theater{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:21px}
@@ -63,6 +69,8 @@ h3:before{content:"";display:inline-block;width:5px;height:14px;transform:skewX(
 #chapters button:hover,#chapters button[aria-current=true]{color:var(--gold);border-color:var(--gold)}
 #chapters button:hover:before,#chapters button[aria-current=true]:before{background:linear-gradient(95deg,#151035d9,#06041f65),var(--scene) center/cover}
 #chapters small{font:13px Tech,sans-serif;color:var(--aqua);margin-left:auto;background:#06041dd6;padding:2px 5px}
+#chapters b{font-weight:400;line-height:1.1;text-align:left}
+#chapters span{display:block;font:12px Tech,sans-serif;color:#c3cbec;margin-top:4px}
 #status{font:17px Narrow,sans-serif;color:#a1accf;margin:9px 0 0}
 @media(max-width:990px){
   .layout{grid-template-columns:minmax(0,1fr)}
@@ -86,6 +94,11 @@ h3:before{content:"";display:inline-block;width:5px;height:14px;transform:skewX(
   #both,#compare{font-size:12px;padding:8px}
   .twin .theater{grid-template-columns:1fr;gap:7px}
   .meta{font-size:11px}
+  #specials{gap:5px}
+  #moves{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #specials button,#specials #loopMove{font-size:12px;padding:4px}
+  #specials #loopMove{width:61px}
+  #chapters span{font-size:10px}
   #versions{gap:7px}
   .blurb{padding:9px 6px;gap:7px}
   .blurb b{font-size:16px}

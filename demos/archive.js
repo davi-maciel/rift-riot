@@ -13,12 +13,15 @@
   const menu=$('#versions'),jumps=$('#chapters'),status=$('#status')
   const loop=$('#loop'),mode=$('#jumpMode'),scenery=$('#scenery'),fightStart=$('#fightStart')
   const views=[one,two].map(root=>({root,video:root.querySelector('video'),select:root.querySelector('select')}))
+  const specials=$('#specials'),moves=$('#moves'),loopMove=$('#loopMove')
+  const player=views[0].video
   const scenes=['Sunset Line','Moonfall','Neon Ward','Titan Falls','Cloud Express','Hadal Lift','Furnace Rush','Orbit Break']
   if(!releases.length){
     $('main').textContent='Your first recording will appear here when you finish a demo.'
     return
   }
   let twin=false,markers=[],clean=false,repeat=null
+  let featured,moveLoop,frameCheck
   compare.hidden=releases.length<2
 
   function load(view,release){
@@ -45,7 +48,50 @@
       if(i===index)button.setAttribute('aria-current','true')
       else button.removeAttribute('aria-current')
     }
+    if(!specials.hidden){
+      const cue=markers[Math.max(0,index)][0]
+      if(cue!==featured){
+        featured=cue
+        for(const [i,button] of [...moves.children].entries()){
+          button.textContent=cue.moves[i].move
+          button.setAttribute('aria-label',cue.fighter+' '+cue.moves[i].move)
+        }
+      }
+      for(const [i,button] of [...moves.children].entries()){
+        const m=cue.moves[i]
+        if(at>=m.time-.01&&at<m.end-.01)button.setAttribute('aria-current','true')
+        else button.removeAttribute('aria-current')
+      }
+    }
   }
+  // These clips last only a measure. Check their actual presentation time
+  // at the end of a frame so a short throw can finish before looping.
+  function replayMove(at){
+    if(moveLoop&&!player.seeking&&!player.paused&&at>=moveLoop.end-.02)player.currentTime=moveLoop.time
+  }
+  function watchFrame(_,frame){
+    if(!moveLoop)return
+    replayMove(frame.mediaTime)
+    frameCheck=player.requestVideoFrameCallback(watchFrame)
+  }
+  function loopClip(clip){
+    moveLoop=clip
+    loopMove.setAttribute('aria-pressed',String(!!clip))
+    if(frameCheck!==undefined)player.cancelVideoFrameCallback(frameCheck)
+    frameCheck=clip?player.requestVideoFrameCallback?.(watchFrame):undefined
+  }
+  for(let i=0;i<4;i++){
+    const button=make('button')
+    button.onclick=()=>start([featured.moves[i]])
+    moves.append(button)
+  }
+  loopMove.onclick=()=>{
+    if(moveLoop){loopClip(null);return}
+    const at=player.currentTime
+    const clip=featured.moves.find(m=>m.time<=at&&at<m.end)||featured.moves[0]
+    loopClip(clip);start([clip])
+  }
+  if(!player.requestVideoFrameCallback)player.addEventListener('timeupdate',()=>replayMove(player.currentTime))
   function updatePlay(){
     both.textContent=views.some(v=>!v.video.paused)?'Pause both':'Play both'
   }
@@ -54,6 +100,7 @@
   }
   function start(cues){
     if(cues&&twin&&loop.getAttribute('aria-pressed')==='true')repeat=cues
+    if(cues&&moveLoop)loopClip(cues[0].moves?.[0]||cues[0])
     for(const [i,{video}] of views.entries()){
       if(i&&!twin)break
       if(cues)video.currentTime=twin?cues[i].fight:clean?cues[i].clean:cues[i].time
@@ -93,6 +140,9 @@
     twin=!!right
     pause()
     resetRepeat()
+    loopClip(null)
+    featured=null
+    specials.hidden=twin||!left.cues[0]?.moves
     document.body.classList.toggle('twin',twin)
     two.hidden=both.hidden=!twin
     compare.setAttribute('aria-pressed',String(twin))
@@ -110,13 +160,20 @@
     mode.hidden=twin||!markers.length||!markers.every(([row])=>Number.isFinite(row.clean))
     jumps.replaceChildren()
     for(const row of markers){
-      const item=row[0],idx=scenes.indexOf(item.label),button=make('button',item.label)
+      const item=row[0],idx=scenes.indexOf(item.label),button=make('button')
+      if(specials.hidden)button.textContent=item.label
+      else{
+        const name=make('b',item.fighter)
+        name.append(make('span',item.label))
+        button.append(name)
+      }
       if(idx!==-1)button.style.setProperty('--scene','url("../assets/stages/'+idx+'.webp")')
       if(!twin)button.append(make('small'))
       button.onclick=()=>start(row)
       jumps.append(button)
     }
-    $('#arenaTitle').textContent=markers.length?(twin?'Shared arenas':'Jump to arena'):(twin?'No shared arenas':'')
+    $('#arenaTitle').textContent=markers.length?(twin?'Shared arenas':specials.hidden?'Jump to arena':'Jump to fighter'):(twin?'No shared arenas':'')
+    jumps.setAttribute('aria-label',$('#arenaTitle').textContent)
     setJumpPoint(false)
     mark()
     updatePlay()

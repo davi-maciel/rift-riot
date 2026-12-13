@@ -37,6 +37,44 @@ async function check(){
     await page.evaluate(()=>document.fonts.ready)
     assert.equal(await page.locator('#versions button').count(),clips.length)
     await shot('library')
+    if(clips.some(r=>r.version===7&&r.name==='Pixel Parade')){
+      await page.click(button('v07'))
+      await meta()
+      assert.equal(await page.locator('#chapters button').count(),8)
+      assert.equal(await page.locator('#moves button').count(),4)
+      const list=await page.evaluate(()=>riotArchive.find(r=>r.version==='v07').cues)
+      assert.equal(new Set(list.flatMap(c=>c.moves.map(s=>s.move))).size,32)
+      for(const ch of list){
+        await page.click(cue(ch.fighter))
+        await page.waitForFunction(t=>{
+          const v=document.querySelector('video')
+          return !v.paused&&!v.seeking&&v.currentTime>=t-.01&&v.currentTime<t+1.2
+        },ch.time)
+        await page.waitForFunction(name=>document.querySelector('#moves button').textContent===name,ch.moves[0].move)
+        assert.deepEqual(await page.locator('#moves button').allTextContents(),ch.moves.map(m=>m.move))
+      }
+      await page.click('#moves button:has-text("Rail kick")')
+      await page.waitForFunction(()=>document.querySelector('video').currentTime>60.85)
+      await page.click('#loopMove')
+      await page.waitForFunction(()=>document.querySelector('video').currentTime>61.94)
+      await page.waitForFunction(()=>{
+        const v=document.querySelector('video')
+        return !v.paused&&v.currentTime>=60.8&&v.currentTime<61.5
+      })
+      await page.click('#loopMove')
+      await page.locator('#first video').evaluate(v=>v.pause())
+      await shot('parade')
+      await page.click('#compare')
+      await meta(true)
+      assert.equal(await active(),'v07 / v06')
+      assert.equal(await page.locator('#specials').isVisible(),false)
+      await page.click(cue('Orbit Break'))
+      await page.waitForFunction(()=>[...document.querySelectorAll('video')].every((v,i)=>
+        !v.paused&&!v.seeking&&Math.abs(v.currentTime-[48.58,76.04][i])<1.5))
+      await page.click('#both')
+      await page.click('#compare')
+      console.log('Verified 32 Pixel Parade markers, move looping and v07 / v06 synchronization')
+    }
     if(clips.some(r=>r.version===6&&r.name==='Full Spectrum')){
       await page.click(button('v06'))
       await meta()
