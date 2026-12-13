@@ -56,8 +56,10 @@
       ][s-4]
       const y=304+m.y+sin(tick*1.75)*shake*.75+lift
       this.floor={x,y,left:x-this.dx*m.zoom,zoom:m.zoom}
-      this.pan=this.dx*(low?.38:1)
-      this.air=min(54,m.y)+34*(1-m.zoom)
+      // Parallax follows the camera track, not the edge correction that
+      // keeps a zoomed-out fighting plane inside the arena.
+      this.pan=((m.track??m.x)-480)*(low?.38:1)
+      this.air=m.y*(low?.38:1)
       c.save();c.imageSmoothingEnabled=false
       this[stages[s]]()
       // Keep dark silhouettes distinct even in the sky and molten-metal sets.
@@ -112,9 +114,9 @@
     // Distant plates shift gently as the route advances. Keep a sufficient
     // margin on all sides, even during a jump at the very edge of the arena.
     vista(key,drift=0,dy=0,depth=.16,w=826,alpha=1){
-      const width=w+64*(this.z-1),h=width*.5
-      const x=clamp(drift,-(width-645)/2+abs(this.pan*depth),(width-645)/2-abs(this.pan*depth))
-      const m=this.map(width,depth,clamp(-14+dy+this.air*.17,362-h,-1),h,x)
+      const h=w*.5
+      const x=clamp(drift,-(w-645)/2+abs(this.pan*depth),(w-645)/2-abs(this.pan*depth))
+      const m=this.map(w,depth,clamp(-14+dy+this.air*.17,362-h,-1),h,x)
       this.plate(key,m,alpha)
       return m
     }
@@ -149,14 +151,20 @@
     }
     landMap(anchor){
       const {left,y,zoom}=this.floor
-      const w=988*zoom,h=436*min(1.015,.72+.28*zoom)
-      return {x:left-w/2,y:y-anchor*h/436,w,h,u:q=>left-w/2+w*q,v:q=>y-anchor*h/436+h*q,
+      const w=988*zoom,h=436*zoom
+      return {x:left-w/2,y:y-anchor*h/436,w,h,anchor,u:q=>left-w/2+w*q,v:q=>y-anchor*h/436+h*q,
         X:q=>left-w/2+q*w/872,Y:q=>y+(q-anchor)*h/436}
     }
     land(key,m,edge,alpha=1){
       const {c}=this,img=this.img[key],y=m.Y(edge)
       c.save();c.globalAlpha*=alpha
-      c.drawImage(img,0,img.height*edge/436,img.width,img.height*(436-edge)/436,m.x,y,m.w,max(m.y+m.h-y,362-y))
+      // The art below the contact line is shallow on two plates. Keep its
+      // perspective fixed, including during the lens's return after landing.
+      const seam=m.Y(m.anchor),sy=img.height/436
+      const below=max(436-m.anchor,58)*this.z
+      c.drawImage(img,0,edge*sy,img.width,(m.anchor-edge)*sy,m.x,y,m.w,seam-y+.3)
+      c.drawImage(img,0,m.anchor*sy,img.width,(436-m.anchor)*sy,m.x,seam,m.w,below)
+      if(seam+below<361)c.drawImage(img,0,img.height-2,img.width,2,m.x,seam+below-.5,m.w,362-seam-below)
       c.restore()
     }
     // Desaturated shafts of light. These four-sided beams translate and

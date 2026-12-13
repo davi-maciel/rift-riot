@@ -9,14 +9,27 @@
   keyBit[0].ShiftLeft=keyBit[1].ShiftRight=B.a1|B.a2
   const menuKeys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'up',KeyA:'left',KeyD:'right',
     KeyS:'down',KeyW:'up',Enter:'ok',Space:'ok',KeyJ:'ok',KeyK:'back',Digit1:'ok',Digit2:'back',
-    Escape:'back',Backspace:'back',KeyV:'watch',KeyB:'tour',KeyR:'random',KeyC:'guide',KeyF:'fullscreen',KeyM:'mute',KeyZ:'assists',KeyN:'studio'}
+    Escape:'back',Backspace:'back',KeyV:'watch',KeyB:'tour',KeyR:'random',KeyC:'guide',KeyF:'fullscreen',KeyM:'mute',KeyZ:'assists',KeyN:'studio',KeyP:'prompts'}
   const gameKeys={KeyM:'mute',KeyF:'fullscreen',Escape:'pause',KeyP:'pause',KeyR:'reset',KeyT:'trial',KeyG:'demo',KeyC:'guide'}
   const standard=[14,15,12,13,2,0,3,1,5,7,4,6,11,10]
+  const promptModes=['auto','ps4','xbox','keyboard']
+  const isPad=method=>method==='ps4'||method==='xbox'
+  // Browsers sometimes report a vendor number instead of the product name.
+  // Only the layout is kept. Device identifiers never go into storage.
+  function padLayout(id=''){
+    return /dual\s*(?:shock|sense)|playstation|\bps[345]\b|\b054c\b|sony.*controller|^wireless controller$/i.test(id)?'ps4':'xbox'
+  }
   const codeOf=e=>e.code.replace(/^Numpad(\d)$/,'Digit$1').replace('NumpadEnter','Enter')
   class Input{
     constructor(a,canvas){
       this.a=a;this.canvas=canvas;this.reset()
-      this.method=matchMedia('(pointer:coarse)').matches?'touch':'keyboard'
+      this.last=this.fallback=matchMedia('(pointer:coarse)').matches?'touch':'keyboard'
+      this.layouts=[]
+      this.prompts='auto'
+      try{
+        const saved=localStorage.getItem('riot.prompts')
+        if(promptModes.includes(saved))this.prompts=saved
+      }catch{}
       this.padOld=[];this.pad=[0,0];this.touch={}
       this.touchRoot=document.querySelector('#touch')
       this.buildTouch()
@@ -27,7 +40,7 @@
         if(!cmd&&!keyBit[0][code]&&!keyBit[1][code])return
         e.preventDefault()
         if(e.repeat&&!(a.screen==='studio'&&a.index<5&&(cmd==='left'||cmd==='right')))return
-        this.method='keyboard'
+        this.last='keyboard'
         a.unlock()
         if(cmd)a.command(cmd)
         else for(let p=0;p<2;p++){
@@ -75,7 +88,7 @@
       })
       canvas.addEventListener('pointerdown',e=>{
         e.preventDefault();a.unlock()
-        this.method=e.pointerType==='touch'?'touch':'keyboard'
+        if(e.pointerType==='touch')this.last='touch'
         const z=zone(e)
         if(z?.action==='fader'){
           canvas.setPointerCapture(e.pointerId)
@@ -86,6 +99,13 @@
           a.command('seek',(x-z.x)/z.w)
         }else if(z)a.command(z.action,z.index)
       })
+    }
+    get method(){return this.resolve(this.prompts)}
+    resolve(choice){return choice==='auto'?this.last:choice}
+    choosePrompts(choice){
+      if(!promptModes.includes(choice))return
+      this.prompts=choice
+      try{localStorage.setItem('riot.prompts',choice)}catch{}
     }
     reset(){
       this.slider=null;this.held=[0,0];this.taps=[0,0];this.touch={};this.moving=new Set()
@@ -113,7 +133,7 @@
         if(el?.dataset.id==='pause'&&e.type==='pointerdown')return this.a.command('pause')
         const id=e.pointerId
         if(e.type==='pointerdown'){
-          this.method='touch'
+          this.last='touch'
           if(stick.contains(el))this.moving.add(id)
           if(root.hasPointerCapture(id)===false&&e.isTrusted)root.setPointerCapture(id)
         }else if(!(id in this.touch))return
@@ -143,8 +163,12 @@
       for(const el of this.virtual)el.classList.toggle('on',!!(bits&B[el.dataset.id]))
     }
     controllers(){
-      const players=Array.from(navigator.getGamepads?.()||[]).filter(Boolean).slice(0,2)
+      const players=Array.from(navigator.getGamepads?.()||[]).filter(p=>p&&p.connected!==false).slice(0,2)
       const a=this.a
+      const layouts=players.map(p=>padLayout(p.id))
+      if(!this.layouts.length&&layouts.length)this.last=layouts[0]
+      if(isPad(this.last)&&!layouts.includes(this.last))this.last=layouts[0]||this.fallback
+      this.layouts=layouts
       this.pad=[0,0]
       players.forEach((pad,i)=>{
         const side=players.length===1&&(a.mode===2||a.mode===3&&a.dummy===5)?1:i
@@ -163,13 +187,14 @@
         this.blockPad[i]=(this.blockPad[i]||0)&bits
         this.pad[side]=bits&~this.blockPad[i]&16383
         if(!press)return
-        if(!side||a.screen!=='fight')this.method='pad'
+        if(!side||a.screen!=='fight')this.last=layouts[i]
         a.unlock()
         if(a.screen==='fight'){
           if(press&32768)a.command('pause')
           if(press&65536)a.command('reset')
         }else{
-          if(press&65536)a.command('studio')
+          if(press&B.dash&&['home','pause','prompts'].includes(a.screen))a.command('prompts')
+          else if(press&65536)a.command('studio')
           else if(press&B.grab)a.command('mute')
           else if(press&32768)a.command(a.screen==='pause'?'back':'ok')
           else if(press&B.lk)a.command('ok')
@@ -191,5 +216,5 @@
       return b
     }
   }
-  R.Input=Input
+  Object.assign(R,{Input,padLayout,isPad,promptModes})
 })(globalThis.Riot)

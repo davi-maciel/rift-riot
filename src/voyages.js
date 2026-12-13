@@ -220,8 +220,7 @@
       const {p,c,t,pan,age,change:q,finale,egg}=this
       const deep=smooth(.32,.68,q)
       if(q<.68){
-        const m=this.map(913,.14,-min(86,4.68*t)+this.air*.1-1)
-        m.y=min(-1,m.y)
+        const m=this.map(913,.14,min(-1,-min(86,4.68*t)+this.air*.1-1))
         this.plate('stage5',m)
         for(let i=0;i<11;i++){
           const x=-81+hash(i+8)*884+sin(t*.7+i)*24

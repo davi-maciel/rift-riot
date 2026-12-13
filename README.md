@@ -2,7 +2,9 @@
 
 A three-on-three arcade fighter with eight voiced fighters, eight evolving arenas and twelve original pieces of jazz, funk, Latin dance music and breakbeat.
 
-**[Download Rift Riot.html](Rift%20Riot.html)** and open it in a desktop browser to play offline. On GitHub, choose **Download raw file** on the file page. The single 67 MiB file includes all eight fighters, stages, voices and music. No install or server is required.
+**[Download Rift Riot.html](Rift%20Riot.html)** and open it in a desktop browser to play offline. On GitHub, choose **Download raw file** on the file page. The single file includes all eight fighters, stages, voices and music. No install or server is required.
+
+**[Watch In the Groove](demos/Rift%20Riot%20v05%20-%20In%20the%20Groove.mp4)** for the controller prompts, eight new stances and the jump camera in motion.
 
 For the source, videos and soundtracks, choose **Code → Download ZIP** and extract the archive. Open `index.html` for the source game or `demos/index.html` to compare the recordings.
 
@@ -63,7 +65,9 @@ Press **N** at the main menu or while paused. On a gamepad, press **Select**. Yo
 
 Player 2 can use the number row or a numpad. In local versus a single connected gamepad controls Player 2. Two pads map to Players 1 and 2. In menus use A to confirm, B to go back, X for the guide or rival team, and Y for auto-pick or assist setup. Start opens training options. Select resets positions.
 
-**PS4 controllers** use the browser's standard gamepad layout. Connect a DualShock 4 over USB or Bluetooth, focus the game and press ✕ to confirm. The in-game labels X, A, Y and B correspond to □, ✕, △ and ○. Use R1 for specials, R2 for hypers, L1 and L2 for assists, and Options to pause. Hold down while calling an assist to tag.
+**Button prompts** are on the lower right of the title and pause screens. Press **P**, click the right stick (**R3**) or select the button on screen. Choose **PlayStation 4**, **Xbox**, **Keyboard** or **Automatic**. Automatic follows the last device used. A fixed choice stays visible even when you use another device. The game remembers the setting when browser storage is available.
+
+**DualShock 4** uses the browser's standard gamepad layout. Connect by USB or Bluetooth, focus the game and press a button. Use ✕ to confirm, ○ to go back, □ for the guide and △ to auto-pick. In combat, □ and ✕ are light punch and kick. △ and ○ are heavy punch and kick. Use R1 for specials, R2 for hypers, L1 and L2 for assists, R3 to dash, L3 to throw and Options to pause. Hold down while calling an assist to tag. Share opens Sound Lab on the title and pause screens and resets positions in training.
 
 Touch devices show a virtual controller during combat. Slide your thumb around the direction pad for diagonals and quarter circles. Try holding down with one thumb and tapping A1 with the other to tag. In training you can tap Reset, Next Combo or Watch under the timer. Landscape gives the most room.
 

@@ -116,7 +116,7 @@ test('seeded 3v3 CPU bouts end and preserve invariants',()=>{
         assert.equal(t.units.filter(f=>f.role==='point').length,1)
         for(const f of t.units){
           const sprite=pose(f,m)
-          assert.ok(sprite>=0&&sprite<48)
+          assert.ok(Number.isInteger(sprite)&&sprite>=0&&sprite<Riot.idleFirst+Riot.idleCount)
           assert.ok(Number.isFinite(f.x+f.y)&&f.y>=0&&f.hp>=0&&f.hp<=f.def.hp)
         }
       }

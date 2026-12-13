@@ -13,10 +13,15 @@ function details(release,meta){
   const {name,version}=release
   const tour=name.startsWith('Living Arenas')
   const second=name.startsWith('Second Wind')
+  const groove=name.startsWith('In the Groove')
   const initial=version===1&&name.startsWith('Original')
   const classic=name.startsWith('Arcade Mix')
   let cues=[]
-  if(tour||second){
+  if(groove){
+    cues=meta.chapters.filter(ch=>ch.tags?.title?.includes(' • ')).map(ch=>({
+      label:ch.tags.title.split(' • ')[0],time:+ch.start_time+.15,fight:+ch.start_time+.3,end:+ch.end_time
+    }))
+  }else if(tour||second){
     // Chapter starts live in the finished movie. Intro and cut lengths are
     // fixed for each released edit, independent of future game timing changes.
     cues=meta.chapters.filter(ch=>ch.tags?.title?.includes(' • ')).map(ch=>{
@@ -34,8 +39,8 @@ function details(release,meta){
     cues=(meta.chapters||[]).map(c=>({label:c.tags?.title||'Chapter',time:+c.start_time,fight:+c.start_time}))
   }
   const title=initial?'Original':name
-  const caption=second?'Eight new scenes after the first knockout':tour?'Moving platforms, secrets and four new arenas':initial?'The first four arenas and eight fighters':classic?'New score, voices and combat sounds':'Gameplay recording'
-  const still=second?11.51:tour?111.51:classic?39.45:initial?8.7:1.1
+  const caption=groove?'New stances, jump framing and PlayStation prompts':second?'Eight new scenes after the first knockout':tour?'Moving platforms, secrets and four new arenas':initial?'The first four arenas and eight fighters':classic?'New score, voices and combat sounds':'Gameplay recording'
+  const still=groove?7.31:second?11.51:tour?111.51:classic?39.45:initial?8.7:1.1
   return {title,caption,still,cues}
 }
 

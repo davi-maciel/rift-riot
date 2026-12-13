@@ -94,7 +94,8 @@ function install({fights,frames}){
     const g=a.game,m=stages[ch.stage],n=frame-ch.clean
     const u=smooth(0,73,n)
     const dx=36*Math.sin(n/79+ch.stage)
-    const look={x:camera.x+(480+dx-camera.x)*u,zoom:camera.zoom+(1-camera.zoom)*u,y:camera.y*(1-u)}
+    const look={x:camera.x+(480+dx-camera.x)*u,track:camera.track+(480+dx-camera.track)*u,
+      zoom:camera.zoom+(1-camera.zoom)*u,y:camera.y*(1-u)}
     const quiet=Object.create(g)
     Object.assign(quiet,{camera:look,shake:0})
     p.backdrop(quiet);p.world.front()

@@ -13,8 +13,9 @@ const listen=process.argv.includes('--listen')
 const remix=process.argv.includes('--remix')
 const classic=process.argv.includes('--classic')||remix
 const living=process.argv.includes('--living')
-const tour=require(living?'./showcase.cjs':'./second.cjs')
-const release=classic?(remix?'Arcade Mix (remix)':'Arcade Mix'):living?'Living Arenas':'Second Wind'
+const groove=process.argv.includes('--groove')
+const tour=require(groove?'./groove.cjs':living?'./showcase.cjs':'./second.cjs')
+const release=classic?(remix?'Arcade Mix (remix)':'Arcade Mix'):groove?'In the Groove':living?'Living Arenas':'Second Wind'
 const frames=classic?6240:tour.frames,rate=48000,seconds=frames/60
 const root=path.resolve(__dirname,'..')
 const temp=path.resolve(process.env.CAPTURE_DIR||path.join(root,'build','capture'))
@@ -31,9 +32,10 @@ const review=path.join(stage,'mix.wav')
 function chapters(){
   const file=path.join(stage,'chapters.txt')
   const blocks=[';FFMETADATA1']
+  if(fights[0].start)blocks.push('[CHAPTER]','TIMEBASE=1/60','START=0','END='+fights[0].start,'title=Button prompts')
   for(const ch of fights){
     blocks.push('[CHAPTER]','TIMEBASE=1/60','START='+ch.start,'END='+ch.finish,
-      'title='+Riot.stages[ch.stage].name+' • '+Riot.stages[ch.stage].track)
+      'title='+Riot.stages[ch.stage].name+' • '+(groove?'Rift Riot!':Riot.stages[ch.stage].track))
   }
   blocks.push('[CHAPTER]','TIMEBASE=1/60','START='+fights.at(-1).finish,'END='+frames,'title=Rift Riot')
   fs.writeFileSync(file,blocks.join('\n')+'\n')
@@ -193,7 +195,7 @@ async function record(){
     // Keep the whole picture under 100 MB, including stereo sound.
     encoder=spawn('ffmpeg',['-loglevel','error','-n','-f','image2pipe','-c:v','mjpeg','-framerate','60','-i','pipe:0',
       '-an','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p,sidedata=mode=delete:type=ICC_PROFILE',
-      '-c:v','libx264','-preset','slow','-tune','animation','-b:v',classic?'7100k':living?'6120k':'5960k','-threads','6','-g','120',
+      '-c:v','libx264','-preset','slow','-tune','animation','-b:v',groove?'10000k':classic?'7100k':living?'6120k':'5960k','-threads','6','-g','120',
       '-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709',movie],{stdio:['pipe','ignore','inherit']})
     const finish=once(encoder,'close')
     let start=Date.now()

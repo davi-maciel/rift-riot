@@ -261,7 +261,7 @@
         }
       }
       if(egg>.45&&egg<11.5)this.serpent(egg-.45)
-      const w=911+(this.z-1)*160,h=367+(this.z-1)*52
+      const w=911,h=367
       const gate=this.map(w,.54,f.Y(320)-318*h/436,h,9)
       c.drawImage(this.mask('torii','stage1',torii),gate.x,gate.y,gate.w,gate.h)
       if(age>16){
@@ -294,7 +294,7 @@
     neon(){
       const {p,c,age,t,egg,finale,pan}=this
       const f=this.landMap(382),m=this.vista('blocks',0,-19,.2,814)
-      const sw=918+(this.z-1)*158,h=385+35*(this.z-1)
+      const sw=918,h=385
       const row=this.map(sw,.76,f.Y(338)-338*h/436,h)
       const alarm=smooth(14,18.5,age)
       const outage=smooth(13,14.5,age)*smooth(17.6,15.9,age)
@@ -408,7 +408,7 @@
       const shore=m.v(.685)
       this.surface(this.img.ravine,m,300,385,f.Y(332))
       const wake=sin(q*PI)
-      const size=313+28*q+54*(this.z-1)
+      const size=313+28*q
       // Pivot the whole articulated neck out of the water. The water plane
       // clips it, and receives a separate, compressed reflection.
       const x=130-pan*.48+63*q,y=shore+122-68*q+sin(t*1.85)*1.7*q

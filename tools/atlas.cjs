@@ -16,42 +16,14 @@ const midpoint = [
   .50,.50,.50,.50, .50,.48,.50,.38, .27,.33,.37,.50, .33,.46,.50,.50,
   .5,.5,.5,.5, .45,.35,.45,.5, .5,.5,.45,.45, .45,.5,.5,.5
 ]
-function groups(data,w,h) {
-  const pixels = w*h, label = new Int32Array(pixels), stack = new Int32Array(pixels)
-  const regions = []
-  for(let i=0;i<pixels;++i) {
-    if (label[i] || data[i*4+3]<112) continue
-    const id=regions.length+1
-    let n=1, left=w, top=h, right=0, bottom=0, count=0
-    stack[0]=i; label[i]=id
-    while(n){
-      const p=stack[--n], x=p%w, y=p/w|0
-      count++
-      if(x<left)left=x
-      if(x>right)right=x
-      if(y<top)top=y
-      if(y>bottom)bottom=y
-      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
-        const q=p+dy*w+dx
-        if(x+dx>=0&&x+dx<w&&q>=0&&q<pixels&&!label[q]&&data[q*4+3]>=112){
-          label[q]=id; stack[n++]=q
-        }
-      }
-    }
-    regions.push({id,left,top,width:right-left+1,height:bottom-top+1,count})
-  }
-  const main=regions.sort((a,b)=>b.count-a.count).slice(0,16).sort((a,b)=>a.top+a.height*.55-b.top-b.height*.55)
-  const sorted=[]
-  for(let y=0;y<4;y++)sorted.push(...main.slice(y*4,y*4+4).sort((a,b)=>a.left-b.left))
-  return {sorted,label}
-}
+const silhouettes = require('./silhouettes.cjs')
 async function pack(name){
   const items=[]
   for(let row=0;row<3;row++){
     const file=join(dir,name+row+'.png')
     if(!fs.existsSync(file))continue
     const {data,info}=await sharp(file).ensureAlpha().raw().toBuffer({resolveWithObject:true})
-    const {sorted,label}=groups(data,info.width,info.height)
+    const {sorted,label}=silhouettes(data,info.width,info.height,4)
     const summary=[]
     for(let i=0;i<16;i++){
       const k=row*16+i, box=sorted[i]

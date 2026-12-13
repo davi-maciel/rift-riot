@@ -129,8 +129,77 @@ const exercise=async()=>{
       return {mixer,effects,tour,mode:game.mode,moved,special,paused,lead,screen:game.screen}
     })
     assert.deepEqual(pads,{mixer:true,effects:true,tour:true,mode:2,moved:true,special:true,paused:true,lead:'lp',screen:'fight'})
+    await page.setViewportSize({width:1280,height:720})
+    const connect=async()=>{
+      await page.reload()
+      await page.waitForFunction(()=>!!window.game)
+      await page.evaluate(()=>{
+        window.pad={id:'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)',
+          axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false})),connected:true}
+        Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]})
+      })
+      await step()
+    }
+    const press=async(...buttons)=>{
+      for(const n of buttons){
+        await page.evaluate(n=>{pad.buttons[n].pressed=true;game.update();pad.buttons[n].pressed=false},n)
+        await step()
+      }
+    }
+    const menu=()=>page.evaluate(()=>[game.screen,game.index,game.input.prompts,game.input.method])
+    const icons=()=>page.evaluate(()=>{
+      const p=game.paint,keys=[],glyph=p.glyph
+      p.glyph=function(key,...rest){keys.push(key);glyph.call(this,key,...rest)}
+      try{p.draw(game)}finally{p.glyph=glyph}
+      return keys
+    })
+    await connect()
+    assert.deepEqual(await menu(),['home',0,'auto','ps4'])
+    await press(11,13) // right stick, down
+    assert.deepEqual(await menu(),['prompts',1,'auto','ps4'])
+    await save('ps4-picker')
+    await press(0) // Cross
+    await page.keyboard.press('ArrowDown')
+    assert.deepEqual(await menu(),['home',1,'ps4','ps4'])
+    await zone('prompts');await zone('choice',1)
+    assert.deepEqual(await menu(),['home',1,'ps4','ps4'])
+    await connect()
+    await page.evaluate(()=>{pad.connected=false})
+    await step()
+    assert.deepEqual(await menu(),['home',0,'ps4','ps4'])
+    assert.deepEqual(await icons(),['R3','vertical','cross','L1','R1','Share','L3','expand'])
+    await save('ps4-title')
+    await page.keyboard.press('p')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Escape')
+    assert.deepEqual(await menu(),['home',0,'ps4','ps4'])
+    await page.evaluate(()=>{pad.connected=true})
+    await press(2,15,15) // Square, then two pages right
+    const comboKeys=await icons()
+    assert.ok(['square','cross','triangle','circle','R1','R2','L1','R3'].every(k=>comboKeys.includes(k)))
+    await save('ps4-combos')
+    await press(1,12,12,0,0,0,0,0) // Circle, Training, three fighters, arena
+    assert.equal(await page.evaluate(()=>game.screen),'fight')
+    await press(11)
+    assert.ok(await page.evaluate(()=>game.screen==='fight'&&game.game.point(0).dash>0))
+    await press(8) // Share resets the training positions
+    assert.equal(await page.evaluate(()=>game.game.point(0).dash),0)
+    await press(9,13)
+    const pausedAt=await page.evaluate(()=>game.game.tick)
+    await press(11,13,0)
+    assert.deepEqual(await menu(),['pause',1,'xbox','xbox'])
+    assert.equal(await page.evaluate(()=>game.game.tick),pausedAt)
+    await press(11,12,12,0)
+    assert.deepEqual(await menu(),['pause',1,'auto','ps4'])
+    await page.evaluate(()=>{pad.id='Xbox Wireless Controller'})
+    await step()
+    assert.deepEqual(await menu(),['pause',1,'auto','xbox'])
+    await page.keyboard.press('ArrowUp')
+    assert.deepEqual(await menu(),['pause',0,'auto','keyboard'])
+    await press(1)
+    assert.equal(await page.evaluate(()=>game.screen),'fight')
     assert.deepEqual(errors,[])
-    console.log('Verified Stage Tour, the Sound Lab, touch menus, buttons and multi-touch tags in three mobile layouts, plus gamepad drafting, movement, attacks, pause and player assignment.')
+    console.log('Verified touch, drafting, attacks, two player assignment, simulated dual-stick pads, prompt icons, switching, persistence, pause, R3 and Share.')
   }finally{await browser.close()}
 }
 exercise().catch(err=>{console.error(err);process.exitCode=1})

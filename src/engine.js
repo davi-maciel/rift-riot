@@ -4,7 +4,13 @@
   const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
   const toward=(f,side=1)=>f.dir*side>0?B.right:B.left
   const signX=bits=>Number(!!(bits&B.right))-Number(!!(bits&B.left))
-  const gravity=.5, width=960
+  const gravity=.5, width=960, ceiling=252
+  // Ease toward the projected apex, using the 119px open landing cel plus
+  // a small margin. Don't feed discrete cel changes back into the camera.
+  function headroom(f){
+    const rise=Math.max(0,f.vy),n=Math.min(9,rise/gravity)
+    return Math.min(ceiling,f.y+n*(rise-gravity*n*.5))+122*f.def.scale
+  }
   const live=(f)=>f.hp>0
   function member(id,side,x,assist){
     const def=fighters[id]
@@ -95,7 +101,7 @@
       this.freeze=0;this.cinema=null;this.ko=0;this.winner=null;this.done=false
       this.shots=[];this.fx=[];this.sounds=[]
       this.shake=0;this.light=0;this.first=true
-      this.camera={x:480,y:0,zoom:1}
+      this.camera={x:480,track:480,y:0,zoom:1}
     }
     random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296}
     point(side){return this.teams[side].units[0]}
@@ -400,7 +406,7 @@
       const float=f.action?.m.cost&&f.action.t<f.action.m.start+f.action.m.active
       if(!float&&!f.dash&&(f.y>0||f.vy>0||f.fall)){
         f.y+=f.vy;f.vy-=gravity
-        if(f.y>=252){f.y=252;f.vy=Math.min(0,f.vy)}
+        if(f.y>=ceiling){f.y=ceiling;f.vy=Math.min(0,f.vy)}
         if(f.y<=0){
           f.y=f.vy=f.airdash=f.jumps=f.airchain=0
           this.effect('dust',f.x,0,'#fff1dd',-f.dir,15,f.fall?1.65:.75)
@@ -575,13 +581,21 @@
     }
     follow(){
       const a=this.point(0),b=this.point(1),cam=this.camera
-      const top=Math.max(a.y+a.def.height,b.y+b.def.height)
-      const zoom=clamp(254/(top+3),.745,1.02)
-      cam.zoom+=(zoom-cam.zoom)*.15
+      const top=Math.max(headroom(a),headroom(b))
+      const rise=clamp((top-185)/72,0,1)
+      // 304 px to the deck + 19 px of travel - 63 px of HUD and 4 px
+      // of breathing room. At full extension the lens fits the whole arena.
+      const fit=256,zoom=clamp(fit/top,640/width,1)
+      // Both targets come from the same height. Feeding the last frame's
+      // zoom into the lift made the camera reverse before a jump peaked.
+      const lift=19*rise*rise*(3-2*rise)+Math.max(0,top*zoom-fit)
+      cam.zoom+=(zoom-cam.zoom)*(zoom<cam.zoom?.19:.105)
+      cam.y+=clamp((lift-cam.y)*(lift>cam.y?.19:.13),-1.6,1.6)
+      // Follow horizontal motion independently. At a wall a wider lens
+      // must show more of the arena, but that isn't a sideways camera pan.
+      cam.track+=(clamp((a.x+b.x)/2,320,width-320)-cam.track)*.17
       const half=320/cam.zoom
-      const cx=clamp((a.x+b.x)/2,half,width-half)
-      cam.x=clamp(cam.x+(cx-cam.x)*.17,half,width-half)
-      cam.y+=(Math.max(0,top*cam.zoom-248)-cam.y)*.2
+      cam.x=clamp(cam.track,half,width-half)
     }
     upkeep(t){
       if(t.tagLock)t.tagLock--
@@ -691,6 +705,32 @@
     }
   }
 
+  // Dwell in 60 Hz ticks. Take two breaths, add the last row's signature
+  // gesture to the second one, then settle. No game RNG or wall clock.
+  const idleFirst=48,idleCount=9
+  const rhythms=[
+    [17,10,10,16,10,12, 9,17,9], // Kairo beckons
+    [14,10,9,13,9,11, 10,14,10], // Nyx's scarf catches the wind
+    [19,13,12,17,12,15, 11,17,12], // Brass resets a piston
+    [14,9,10,14,10,12, 9,13,9], // Zuri shifts through her ginga
+    [18,11,12,16,11,13, 10,16,11], // Rook flexes his claws
+    [19,14,12,19,13,16, 13,18,13], // Akari turns her palm
+    [18,13,12,18,12,12, 13,13,11], // Hex levitates
+    [13,9,9,12,9,11, 9,11,9]      // Volt nods to the beat
+  ].map(holds=>{
+    const cycle=holds.flatMap((duration,index)=>Array(duration).fill(idleFirst+index))
+    const accent=holds.slice(6).reduce((n,t)=>n+t,0)
+    return {frames:cycle.slice(0,-accent).concat(cycle),accent}
+  })
+  const beat=(id,frame,side)=>(frame+id*13+side*47)%rhythms[id].frames.length
+  function idlePose(id,frame,side=0){
+    return rhythms[id].frames[beat(id,frame,side)]
+  }
+  function idleAccent(id,frame,side=0){
+    const {frames,accent}=rhythms[id]
+    return Math.max(0,1+(beat(id,frame,side)-frames.length)/accent)
+  }
+  const idleTime=game=>game.frame+55-(game.intro||0)
   function pose(f,game){
     const n=game.frame+f.id*3
     if(f.down)return f.down<5&&live(f)?4:30
@@ -712,11 +752,13 @@
       return f.y?6:f.crouch?4:19
     }
     if(f.dash)return f.vx*f.dir<0?6:[21,2,21,2][Math.floor(f.dash/3)]
-    if(f.y)return f.airdash?6:f.jumps>=2&&f.vy>2?27:f.vy>0?5:6
+    // Open out of the rising tuck as the arc slows. A double jump unrolls
+    // directly into the landing pose instead of kicking off a second time.
+    if(f.y)return f.airdash?6:f.jumps>=2?(f.vy>2?27:6):f.vy>5?5:6
     if(f.crouch||f.lock)return 4
     if(f.walk)return [32,33,34,35][Math.floor(n/5)%4]
-    return [0,19,16,19,0,17,18,17][Math.floor(n/6)%8]
+    return idlePose(f.id,idleTime(game),f.side)
   }
-  Object.assign(R,{Match,Scene,pose,clamp,locked,attackbox,hurtbox,active,toward,width})
+  Object.assign(R,{Match,Scene,pose,idlePose,idleAccent,idleTime,idleFirst,idleCount,clamp,locked,attackbox,hurtbox,active,toward,width})
 })(globalThis.Riot)
 

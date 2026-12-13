@@ -3,7 +3,7 @@ const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path')
 const {highlights}=require('../tools/reel.cjs')
-for(const f of ['banks','cues','sound','paint','screens','studio'])require('../src/'+f+'.js')
+for(const f of ['banks','cues','sound','paint','input','prompts','screens','studio'])require('../src/'+f+'.js')
 const {banks,tracks,Match,fighters,moves,Deck,CueSheet,padding}=Riot
 const directory=path.resolve(__dirname,'../assets/audio')
 const asset=name=>JSON.parse(fs.readFileSync(path.join(directory,name)))

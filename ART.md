@@ -2,6 +2,8 @@
 
 The built-in imagegen tool produced the original art for this game. All game art is included locally. The portrait and sprite identities share the descriptions below. The original set used 35 source images, including 24 animation sheets, four stages, two portrait sets, the cover, the logo and three effects sheets.
 
+[In the Groove](docs/stances.md) adds 72 original neutral poses with a separate rhythm for each fighter. Run `npm run stances` to rebuild these from the archived sources.
+
 See [the illustrated stage guide](STAGES.md) for the animated sets. [The stage art catalog](docs/stage-prompts.md) lists the 24 additional source sheets, two earlier concepts, reference images, final prompts and packaged textures.
 
 ## Files

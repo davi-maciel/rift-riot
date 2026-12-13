@@ -47,7 +47,7 @@
       }else if(screen==='fight'&&before==='pause'){
         this.sound.play('resume')
       }
-      this.sound.dim(screen==='pause'||screen==='guide')
+      this.sound.dim(screen==='pause'||screen==='guide'||screen==='prompts'&&this.promptReturn.screen==='pause')
     }
     menu(){
       this.game=null;this.demo=null;this.watching=false;this.round=0
@@ -167,6 +167,12 @@
         else document.documentElement.requestFullscreen?.().catch(()=>{})
         return
       }
+      if(key==='prompts'&&(this.screen==='home'||this.screen==='pause')){
+        this.promptReturn={screen:this.screen,index:this.index}
+        this.go('prompts',R.promptModes.indexOf(this.input.prompts))
+        this.sound.play('select')
+        return
+      }
       if(key==='tour'&&(this.screen==='home'||this.screen==='stage')){
         this.returnTo={screen:this.screen,index:this.index}
         this.sound.cut();this.go('tour',this.screen==='stage'?this.index:0)
@@ -187,6 +193,14 @@
       if(back)this.sound.play('back')
       if(ok&&this.screen!=='select')this.sound.play('select')
       switch(this.screen){
+        case 'prompts':
+          if(dx||dy)this.index=wrap(this.index+dx+dy,R.promptModes.length)
+          if(ok)this.input.choosePrompts(R.promptModes[this.index])
+          if(ok||back||key==='prompts'){
+            this.go(this.promptReturn.screen,this.promptReturn.index)
+            this.promptReturn=null
+          }
+          break
         case 'home':
           if(dx||dy)this.index=wrap(this.index+dx+dy,modes.length)
           if(key==='watch')this.watch()

@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "build": "node tools/build.cjs",
+    "stances": "node tools/stances.cjs",
     "start": "node tools/serve.cjs",
     "test": "node --test tests/*.test.cjs",
     "balance": "node tools/balance.cjs",

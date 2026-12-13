@@ -1,20 +1,14 @@
 'use strict'
 ;((R)=>{
-  const {Paint,ink,cream,gold,aqua,pink,teams,hash,fade,clamp,stages,fighters,moves,B,trials}=R
+  const {PromptPaint,controls,commands,chord,ink,cream,gold,aqua,pink,teams,hash,fade,clamp,stages,fighters,moves,B,trials}=R
   const modes=['Quick fight','Arcade','Local versus','Training','Fighter guide']
   const desc=['One battle against the CPU','Win eight battles to clear the circuit','Two players on this device','Practice combos with endless health','Controls, move lists and combo routes']
   const levels=['Rookie','Normal','Expert','Master']
   const dummies=['Stand','Block','Low guard','Jump','CPU','Player 2']
   const guides=['Controls','Moves','Combos','Advanced']
-  const padLabels=['X','A','Y','B','RB','RT','LB','LT','R3','L3']
-  const commands=['Light punch','Light kick','Heavy punch','Heavy kick','Special','Hyper','Assist 1','Assist 2','Dash','Throw']
-  const keyLabels=['J','K','U','I','L','O','Q','E','Space','H']
-  const p2Labels=['1','2','4','5','3','6','7','9','0','8']
-  const touchLabels=['LP','LK','HP','HK','SP','HYP','A1','A2','Dash','TH']
-  const controls=method=>method==='pad'?padLabels:method==='touch'?touchLabels:keyLabels
   function lessonInput({label,buttons},method,facing=1){
     if(method==='keyboard'&&facing===1)return label
-    const keys=controls(method)
+    const keys=controls[method]
     const directions=method==='keyboard'?['A','D','W','S']:['←','→','↑','↓']
     if(facing<0)[directions[0],directions[1]]=[directions[1],directions[0]]
     return [...directions,...keys].filter((_,i)=>buttons&(1<<i)).join('+')
@@ -36,7 +30,7 @@
     return [arrow&&{D:'↓',U:'↑',L:'←',R:'→',DL:'↙',DR:'↘',UL:'↖',UR:'↗'}[arrow],
       ...R.keys.slice(4).filter(k=>b&B[k]).map(k=>({skill:'S',hyper:'H',grab:'TH',dash:'DS'}[k]||k.toUpperCase()))].filter(Boolean).join(' ')
   }
-  class Screens extends Paint{
+  class Screens extends PromptPaint{
     menuBG(color='#263ec9'){
       const c=this.c
       this.rect(0,0,640,360,this.grad(0,25,590,340,ink,'#10174c',color))
@@ -53,23 +47,6 @@
       this.big(title,22,25,21.7,cream)
       this.label(right,615,24,11.5,cream,'right')
       for(let i=0;i<3;i++)this.bar(289+i*6,11,4,27,i===0?gold:aqua,10)
-    }
-    key(text,x,y,w=25,color=cream){
-      this.bar(x,y-7,w,14,color,3)
-      this.label(text,x+1+w*.5,y+.5,9,ink,'center',w-2)
-    }
-    footer(items){
-      this.rect(0,332,640,28,'#07071bf7')
-      let x=14
-      for(const [binding,caption,act] of items){
-        const key=this.onPad?({Enter:'A',Esc:'B',R:'Y',B:'RB',V:'LB',N:'Select',M:'L3',C:'X',Z:'Y','W S':'↑ ↓','A D':'← →',WASD:'D-pad'}[binding]||binding):binding
-        const w=Math.max(key.length*6.2+8,18)
-        this.key(key,x,346,w)
-        this.label(caption,x+w+7,346,9.5,'#e4e6f6')
-        const length=w+caption.length*6+23
-        if(act)this.zone(x-5,333,length,26,act)
-        x+=length
-      }
     }
     option(name,x,y,w,active,index,h=25,col=gold){
       const c=this.c,dx=active?5:0
@@ -97,16 +74,20 @@
       this.label('3  ON  3     /     TAG TEAM ARCADE',112,155,9.6,cream,'center')
       for(let i=0;i<modes.length;i++)this.option(modes[i],26-i*2,169+i*27,146,a.index===i,i,23)
       this.text(desc[a.index],19,315,11.5,'#fff','left','Condensed',0,2)
+      this.promptShortcut(a)
       this.footer([['W S','Move'],['Enter','Select','ok'],['V','Watch CPU','watch'],['B','Tour','tour'],['N','Sound lab','studio'],['M',a.sound.mute?'Sound off':'Sound on','mute'],['F','Full screen','fullscreen']])
     }
     select(a){
       const c=this.c,side=a.side,u=fighters[a.index],team=a.picks[side],color=teams[side],t=this.now
       this.menuBG()
       c.save()
-      this.poly([0,0,238,0,133,333,0,333],color)
-      this.poly([0,0,232,0,127,333,0,333],ink);c.clip()
-      this.face(u.id,-56,0,330,330,!!side)
-      this.rect(0,178,216,160,this.grad(0,178,0,315,'#06051a00','#06051aee'))
+      // Keep a square above the nameplate. Start the deep diagonal below
+      // eye level, well clear of the face even on the wide silhouettes.
+      this.poly([0,31,223,31,203,173,135,333,0,333],color)
+      this.poly([0,31,217,31,197,173,129,333,0,333],ink);c.clip()
+      this.face(u.id,-2,33,220,220,!!side)
+      this.rect(0,175,220,79,this.grad(0,175,0,252,'#08082100','#080821a0',ink))
+      for(let i=0;i<8;i++)this.bar(6+i*24,252,1,80,color+'21',35)
       c.restore()
       this.big(u.name,16,244,41,cream,'left',5,151)
       this.label(u.style,15,270,12,color)
@@ -127,8 +108,9 @@
         this.zone(x+2,y,68,76,'pick',i)
       }
       this.circle(579,228,55,'#05032191',0,.15)
-      const pose=[0,19,16,19,0,17,18,17][Math.floor(t/6)%8]
-      this.sprite(u.id,pose,578,227,-1,.81*u.scale)
+      const previewScale=Math.min(.81*u.scale,54/[53,68,72,59,85,57,67,49][u.id])
+      this.sprite(u.id,R.idlePose(u.id,t,side),579,227,-1,previewScale)
+      this.gesture(u.id,t,side,579,227,-1,previewScale)
       this.label('HP   '+u.hp,576,246,11,cream,'center')
       for(let i=0;i<3;i++){
         const x=179+i*105
@@ -264,8 +246,8 @@
     }
     guide(a){
       const c=this.c,i=a.page,u=fighters[a.guideId],method=a.input.method
-      const scheme=method==='pad'?'Gamepad':method==='touch'?'Touch':'Player 1 keys'
-      const [,,heavy,,skill,hyper,first,second,dash,grab]=controls(method)
+      const scheme=method==='keyboard'?'Player 1 keys':R.promptNames[method]
+      const [,,heavy,,skill,hyper,first,second,dash,grab]=controls[method]
       this.menuBG()
       this.header('Fighter guide',guides[i]+'    /    0'+(i+1))
       guides.forEach((name,k)=>{
@@ -282,13 +264,23 @@
         }
       }
       if(i===0){
-        const heads=['Input','P1','P2','Pad']
-        const cols=[35,153,207,267]
-        heads.forEach((s,j)=>this.label(s,cols[j],87,10,aqua))
+        this.label('Input',35,87,10,aqua)
+        if(method==='keyboard'){
+          this.label('Player 1',185,87,10,aqua,'center')
+          this.label('Player 2',267,87,10,aqua,'center')
+        }else this.label(scheme,222,87,10,aqua,'center')
         ;['Movement',...commands].forEach((s,j)=>{
           const y=104+j*19
           if(!(j%2))this.rect(29,y-9,285,18,ink+'99')
-          ;[s,...(j===0?['WASD','Arrows','D-pad']:[keyLabels[j-1],p2Labels[j-1],padLabels[j-1]])].forEach((v,k)=>this.label(v,cols[k],y,10.5,k===1?gold:cream))
+          this.label(s,35,y,10.5,cream)
+          if(method==='keyboard'){
+            this.label(j?controls.keyboard[j-1]:'WASD',185,y,10.5,gold,'center')
+            this.label(j?controls.second[j-1]:'Arrows',267,y,10.5,cream,'center')
+          }else if(j)this.glyph(controls[method][j-1],222,y,16.8)
+          else{
+            this.glyph('dpad',this.onPad?175:222,y)
+            if(this.onPad)this.label('or left stick',193,y,10.5,cream)
+          }
         })
         const hints=[
           ['Guard','Hold back. Add down for low attacks.'],
@@ -309,25 +301,33 @@
         this.big(u.name,41,263,21,cream)
         this.label(u.style,32,297,11,gold)
         const entries=[u.command,...u.skills,u.hyper,'trinity']
+        const buttons=[B.right|B.hp,B.skill,B.right|B.skill,B.down|B.skill,B.left|B.skill,B.hyper,B.down|B.hyper]
         const names=['Forward + '+heavy,skill,'Forward + '+skill,'Down + '+skill,'Back + '+skill,hyper,'Down + '+hyper]
         entries.forEach((id,j)=>{
           const m=moves[id],y=99+j*26
           if(!(j%2))this.bar(230,y-12,381,25,ink+'94')
-          this.label(names[j],243,y,10.5,gold,'left',89)
+          if(this.onPad)this.chord(chord(buttons[j],method),246,y,18)
+          else this.label(names[j],243,y,10.5,gold,'left',89)
           this.big(m.name,339,y,13.5,cream,'left',0,128)
           this.text(effects[id]||('LV '+m.cost+'  /  '+m.hits+' hits'),474,y,11.5,aqua,'left','Condensed',0,0,134)
         })
         this.text('Quarter-circle forward + punch or kick also triggers the first two specials.',232,286,11,cream,'left','Condensed')
-        this.text('Quarter-circle back + punch or kick triggers the other two.  '+scheme+' shown.',232,302,11,cream,'left','Condensed')
+        this.text('Quarter-circle back + punch or kick triggers the other two. Inputs assume you face right.',232,302,11,cream,'left','Condensed',0,0,375)
       }else if(i===2){
-        this.label(u.name+'   /   '+scheme+' facing right',33,88,10.5,aqua)
+        this.label(u.name+'   /   '+scheme+'   /   Facing right',33,88,10.5,aqua)
         this.label('Press + inputs together',602,88,10.5,cream,'right')
         trials[u.id].forEach(({name,steps,key},j)=>{
           const y=107+19*j
           this.bar(27,y-8.5,579,17,ink+'bd')
           this.label(String(j+1).padStart(2,'0'),40,y,10,aqua)
           this.big(name,65,y,11.8,j===6||j===7?aqua:cream,'left',0,157)
-          this.label(steps.map(s=>lessonInput(s,method)).join('   '),235,y,11.2,gold,'left',309)
+          if(this.onPad){
+            let x=235
+            steps.forEach(({buttons},i)=>{
+              if(i)this.poly([x-10,y-2.3,x-7,y,x-10,y+2.3],'#959ecd',1.1)
+              x=this.chord(chord(buttons,method),x,y,15.3)+16
+            })
+          }else this.label(steps.map(s=>lessonInput(s,method)).join('   '),235,y,11.2,gold,'left',309)
           if(a.cleared[key])this.label('Clear!',590,y,10,aqua,'right')
         })
         this.text('Press the next attack on impact. For a relay, switch while your first hyper is hitting.',31,300,11.8,cream,'left','Condensed')
@@ -343,14 +343,23 @@
           ['Burst',first+' + '+second+' while hit','Spend two bars to break a combo outside of an enemy hyper.'],
           ['Red health','Down + '+first+' or '+second,'Send a hurt fighter to the bench to recover the red part of their life.']
         ]
+        const pair=B.a1|B.a2
+        const buttons=[0,B.grab,B.up|B.grab,B.dash,pair,pair,B.down|B.a1]
         tech.forEach(([name,btn,how],j)=>{
           const y=101+j*29
           this.bar(23,y-12,586,25,ink+'aa',6)
           this.big(name,35,y,12.5,cream)
-          this.label(btn,138,y,10.5,gold,'left',99)
+          if(this.onPad){
+            if(j===0){
+              this.glyph('down',146,y)
+              this.label('then',162,y,9,aqua)
+              this.glyph('up',203,y)
+            }else this.chord(chord(buttons[j],method),138,y,16)
+          }else this.label(btn,138,y,10.5,gold,'left',99)
           this.text(how,244,y,11.5,cream,'left','Condensed',0,0,356)
         })
-        this.label('Use left Shift for P1, right Shift for P2, or press both assists together.',30,311,10,aqua)
+        this.label(method==='keyboard'?'Use left Shift for P1, right Shift for P2, or press both assists together.':
+          'Use either assist to tag. Press both together for a snapback or burst.',30,311,10,aqua)
       }
       this.footer([['A D','Page'],...(i===1||i===2?[['W S','Fighter']]:[]),['Enter','Next page','ok'],['Esc','Return','back']])
     }
@@ -364,27 +373,43 @@
       const end=a.demo?'Demo':clear?'Clear!':dummies[a.dummy]
       this.label((trial.index+1)+'/10   '+trial.name+'   /   '+end,320,333,9.5,a.demo?gold:clear?aqua:cream,'center',228)
       const count=R.progress(t,trial)
-      const labels=trial.steps.map(s=>lessonInput(s,a.input.method,g.point(0).dir))
-      const widths=labels.map(label=>Math.max(17,7*label.length+7))
+      const facing=g.point(0).dir
+      const labels=trial.steps.map(s=>this.onPad?chord(s.buttons,this.scheme,facing):lessonInput(s,this.scheme,facing))
+      const widths=labels.map(label=>this.onPad?this.chordWidth(label,13.4)+9:Math.max(17,7*label.length+7))
       const length=widths.reduce((sum,w)=>sum+w,0)+4*(widths.length-1)
       let x=320-length/2
       trial.steps.forEach(({at},i)=>{
         const lit=a.demo&&g.tick-25>=at&&g.tick-25<at+7
         const col=lit?cream:i<count?aqua:i===count?gold:'#302e61'
-        this.bar(x,341,widths[i],14,col,3)
-        this.label(labels[i],x+widths[i]/2+1.5,348.5,10.5,i<=count||lit?ink:cream,'center',widths[i]-3)
+        if(this.onPad){
+          this.bar(x,340,widths[i],17,i===count?'#644718':'#242248',3)
+          this.bar(x,356,widths[i],2,col,1)
+          this.chord(labels[i],x+6,348,13.4)
+        }else{
+          this.bar(x,341,widths[i],14,col,3)
+          this.label(labels[i],x+widths[i]/2+1.5,348.5,10.5,i<=count||lit?ink:cream,'center',widths[i]-3)
+        }
         x+=widths[i]+4
       })
       if(a.showInputs){
         t.inputLog.forEach((e,i)=>{
           this.bar(9,150+15*i,60,13,ink+'af',3)
-          this.text(notation(e.b),14,156+15*i,9.5,cream,'left','Tech',0,0,53)
+          if(this.onPad)this.chord(chord(e.b,this.scheme),14,156.5+15*i,12.4,53)
+          else this.text(notation(e.b),14,156+15*i,9.5,cream,'left','Tech',0,0,53)
         })
       }
       if(a.screen==='fight'){
         this.bar(200,86,234,16,ink+'d9',6)
-        const labels=a.input.method==='keyboard'?['R  Reset','T  Next combo',a.demo?'G  Stop':'G  Watch']:
-          a.input.method==='pad'?['Select  Reset','Start  Options',a.demo?'Demo':'Training']:['Reset','Next combo',a.demo?'Stop':'Watch']
+        if(this.onPad){
+          this.glyph(R.share(this.scheme),232,94,13)
+          this.label('Reset',258,94,9,aqua)
+          this.zone(209,85,84,19,'reset')
+          this.glyph(R.options(this.scheme),329,94,13)
+          this.label('Training menu',358,94,9,gold,'left',72)
+          this.zone(301,85,135,19,'pause')
+          return
+        }
+        const labels=this.scheme==='keyboard'?['R  Reset','T  Next combo',a.demo?'G  Stop':'G  Watch']:['Reset','Next combo',a.demo?'Stop':'Watch']
         labels.forEach((txt,i)=>{
           const x=[234,320,406][i]
           this.label(txt,x,94,9,i===2?gold:aqua,'center')
@@ -399,6 +424,7 @@
       const y=182-list.length*gap/2
       this.big('Pause',320,y-28,30,cream,'center',4)
       list.forEach((name,i)=>this.option(name,217,y+i*gap,191,i===a.index,i,gap-4))
+      this.promptShortcut(a)
       this.footer([['W S','Move'],['Enter','Select','ok'],['Esc','Resume','back'],['N','Sound lab','studio'],['M',a.sound.mute?'Sound off':'Sound on','mute'],['F','Full screen','fullscreen']])
     }
     result(a){
@@ -441,7 +467,16 @@
     }
     draw(a){
       this.begin(a.tick)
-      this.onPad=a.input.method==='pad'
+      this.scheme=a.input.method
+      this.onPad=R.isPad(this.scheme)
+      this.assistLabels=[null,null]
+      if(!a.watching){
+        const local=a.mode===2||a.mode===3&&a.dummy===5
+        const layouts=a.input.layouts
+        const active=a.input.prompts==='auto'?layouts:[this.scheme,this.scheme]
+        if(!local||layouts.length!==1)this.assistLabels[0]=controls[active[0]]
+        if(local)this.assistLabels[1]=controls[active[1]||active[0]]
+      }
       this.debug=a.mode===3&&a.hitboxes
       this.lowFX=a.lowFX
       if(a.screen==='fight'||a.screen==='pause'){

@@ -60,10 +60,11 @@ async function check(){
         const pan=diff(start,sample(g))
         for(const low of [false,true]){
           p.lowFX=low
-          for(const [dx,zoom,y] of [[-157,1,0],[157,1,0],[49,.745,44],[-49,.745,90]]){
+          for(const [dx,zoom,y,track=dx] of [[-160,1,0],[160,1,0],[49,.745,44],[-49,.745,90],
+            [0,2/3,24,-160],[0,2/3,24,160],[0,.82,6,0]]){
             for(const t of [0,Riot.crossing[id],Riot.crossing[id]+1.2,39,50.31,54.47]){
               const g=Riot.viewStage(id,t,t,4.41)
-              g.camera={x:480+dx,y,zoom};g.shake=9
+              g.camera={x:480+dx,track:480+track,y,zoom};g.shake=9
               sample(g)
             }
           }

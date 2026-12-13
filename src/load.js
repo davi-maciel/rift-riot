@@ -8,6 +8,7 @@
   R.fighters.forEach(({name},i)=>{
     paths['face'+i]='fighters/face'+i+'.webp'
     paths['sprite'+i]='fighters/'+name.toLowerCase()+'.png'
+    paths['stance'+i]='stances/'+name.toLowerCase()+'.png'
   })
   function colorize(img,color,filter){
     const canvas=document.createElement('canvas')
@@ -39,10 +40,12 @@
       document.querySelector('#loader i').style.width=(++n/items.length*100)+'%'
     }))
     R.fighters.forEach((f,i)=>{
-      const img=images['sprite'+i]
-      images['white'+i]=colorize(img,'#fff')
-      images['echo'+i]=colorize(img,f.color)
-      images['alt'+i]=colorize(img,null,'hue-rotate(147deg)')
+      for(const sheet of ['sprite','stance']){
+        const img=images[sheet+i]
+        images['white'+sheet+i]=colorize(img,'#fff')
+        images['echo'+sheet+i]=colorize(img,f.color)
+        images['alt'+sheet+i]=colorize(img,null,'hue-rotate(147deg)')
+      }
     })
     return images
   }

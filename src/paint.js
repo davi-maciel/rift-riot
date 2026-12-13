@@ -4,6 +4,7 @@
   const teams=[aqua,pink]
   const {fighters,clamp,stages}=R
   const tau=2*Math.PI
+  const floatHeight=[5,6,8,9,8,6,5,4,4]
   const hash=i=>{const v=Math.sin(i*127.1+311.7)*43758.5453123;return v-Math.floor(v)}
   const mix=(a,b,t)=>a+(b-a)*t
   const fade=(v)=>clamp(v,0,1)
@@ -69,8 +70,63 @@
       const c=this.c
       c.save();c.translate(Math.round(x),Math.round(y));c.scale(scale*dir,scale)
       c.globalAlpha*=alpha;c.imageSmoothingEnabled=false
-      const img=tint?this.img[tint+id]:this.img['sprite'+id]
-      c.drawImage(img,pose%8*256,Math.floor(pose/8)*192,256,192,-110,-181,256,192)
+      const idle=pose>=R.idleFirst
+      const img=this.img[(tint||'')+(idle?'stance':'sprite')+id]
+      if(idle){
+        const k=pose-R.idleFirst
+        const hover=id===6?floatHeight[k]:0
+        c.drawImage(img,k%3*184,Math.floor(k/3)*164,184,164,-92,-158-hover,184,164)
+      }else c.drawImage(img,pose%8*256,Math.floor(pose/8)*192,256,192,-110,-181,256,192)
+      c.restore()
+    }
+    // Brief accents on the last row of each stance. Keep the effects small
+    // and attached to the artwork so they can't read as incoming attacks.
+    gesture(id,frame,side,x,y,dir,scale){
+      if(this.lowFX)return
+      const u=R.idleAccent(id,frame,side)
+      if(!u)return
+      const c=this.c,a=u*tau,k=Math.sin(a*.5)
+      c.save();c.translate(Math.round(x),Math.round(y));c.scale(dir*scale,scale)
+      c.globalAlpha*=k
+      const shine=(sx,sy,size,col)=>{
+        this.glow(sx,sy,size*1.7,col+'ae')
+        this.poly([sx-size,sy,sx-1,sy-1,sx,sy-size,sx+1,sy-1,sx+size,sy,sx+1,sy+1,sx,sy+size,sx-1,sy+1],cream)
+      }
+      if(id===0){
+        this.glow(36,-101,14,'#ff5917c9')
+        for(let i=0;i<4;i++){
+          const t=(u+i*.27)%1
+          this.rect(Math.round(36+Math.sin(i*3+t*6)*5),Math.round(-99-t*20),1.6,3.4-2*t,i%2?'#ffd54f':'#ff8730')
+        }
+      }else if(id===1){
+        for(let i=0;i<3;i++)shine(-42-12*i-u*13,-63+Math.sin(a+i*3)*5,2+2*k,aqua)
+      }else if(id===2){
+        this.glow(20,-85,13,'#37eaffb0')
+        for(let i=0;i<5;i++){
+          const t=fade((u-i*.09)*1.5)
+          if(t===0||t===1)continue
+          c.globalAlpha=.37*Math.sin(Math.PI*t)
+          this.circle(-29-t*25+4*Math.sin(i*9),-113-26*t,3+t*6,'#d7faff',0,.66)
+        }
+      }else if(id===3)shine(17,-103,6*k,gold)
+      else if(id===4){
+        shine(73,-91,7*k,'#a4d5ff')
+        if(u>.3)shine(78,-80,5*Math.sin((u-.3)*Math.PI/.7),'#a4d5ff')
+      }else if(id===5){
+        c.translate(42+15*u,-140+21*u);c.rotate(a*1.3)
+        this.poly([-5,0,0,-2,4,-1,3,1,-1,2],pink)
+        this.poly([-5,0,0,-2,4,-1],cream)
+      }else if(id===6){
+        c.translate(29,-120-floatHeight[R.idlePose(id,frame,side)-R.idleFirst])
+        this.glow(0,0,15,'#f945ffae')
+        this.circle(0,0,9*k,'#ff8ef8',1,.37,-a*.5)
+        shine(5*Math.cos(a),3*Math.sin(a),4*k,'#f98fff')
+      }else{
+        for(let i=0;i<5;i++){
+          const h=Math.round(2+Math.abs(Math.sin(2*a+i))*(10-2*Math.abs(i-2)))
+          this.rect(-43+4*i,-123-h,2,h,i%2?'#baff22':'#16fcd2')
+        }
+      }
       c.restore()
     }
     backdrop(g){
@@ -288,7 +344,8 @@
         }
       }
       if(f.inv&&f.inv>2&&g.tick%4<2)this.sprite(f.id,k,f.x,-f.y-1,f.dir,scale*1.025,.76,'white')
-      this.sprite(f.id,k,f.x,-f.y,f.dir,scale,alpha,f.side&&f.id===g.point(0).id?'alt':'sprite')
+      this.sprite(f.id,k,f.x,-f.y,f.dir,scale,alpha,f.side&&f.id===g.point(0).id?'alt':null)
+      if(k>=R.idleFirst)this.gesture(f.id,R.idleTime(g),f.side,f.x,-f.y,f.dir,scale)
       if(f.flash>0)this.sprite(f.id,k,f.x,-f.y,f.dir,scale,Math.min(.61,f.flash*.12),'white')
       if(f.role==='assist'){
         const x=f.x,y=-f.y-f.def.height-10
@@ -351,7 +408,7 @@
       for(let i=1;i<=2;i++){
         const u=t.units[i],l=69+(i-1)*102
         this.label(u.hp?u.def.name:'K.O.',x(l+28),49.2,8.5,u.hp?cream:'#d68086',align)
-        this.label('A'+i,x(l+92),49.2,7.7,u.hp>0&&!u.cool&&!t.assistLock?col:'#847c96',side?'left':'right')
+        this.label(this.assistLabels?.[side]?.[5+i]||'A'+i,x(l+92),49.2,7.7,u.hp>0&&!u.cool&&!t.assistLock?col:'#847c96',side?'left':'right')
       }
       this.big(lv,x(26),333,30,lv>=3?gold:cream,'center',4)
       this.label(lv===5?'MAX':'HYPER',x(170),337,8.5,cream,align)
@@ -432,7 +489,7 @@
         const k=R.pose(f,g)
         if(g.stage===2||g.stage===0){
           c.save();c.scale(1,-.5)
-          this.sprite(f.id,k,f.x,-f.y,f.dir,f.def.scale,g.stage===2?.34:.16)
+          this.sprite(f.id,k,f.x,-f.y,f.dir,f.def.scale,g.stage===2?.34:.16,f.side&&f.id===g.point(0).id?'alt':null)
           c.restore()
         }
         const w=(f.down?80:56)*f.def.scale-f.y*.084
