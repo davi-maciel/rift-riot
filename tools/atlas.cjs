@@ -3,7 +3,8 @@
 const sharp = require('sharp')
 const fs = require('node:fs')
 const { join } = require('node:path')
-const dir = process.argv[2]
+const dir = process.argv[2]||'art/evolution/fighters'
+const spirit = process.argv[3]==='spirits'
 const roster = ['kairo','nyx','brass','zuri','rook','akari','hex','volt']
 const tile = 256, tall = 192, origin = 110, ground = 181
 const poseHeights = [
@@ -19,7 +20,7 @@ const midpoint = [
 const silhouettes = require('./silhouettes.cjs')
 async function pack(name){
   const items=[]
-  for(let row=0;row<3;row++){
+  for(let row=0;row<(spirit?1:3);row++){
     const file=join(dir,name+row+'.png')
     if(!fs.existsSync(file))continue
     const {data,info}=await sharp(file).ensureAlpha().raw().toBuffer({resolveWithObject:true})
@@ -48,8 +49,9 @@ async function pack(name){
     console.log(name,row,summary.join(' '))
   }
   if(!items.length)return
+  if(items.length!==(spirit?16:48))throw Error("Incomplete atlas for "+name)
   const bg={r:0,g:0,b:0,alpha:0}
-  await sharp({create:{width:tile*8,height:tall*6,channels:4,background:bg}}).composite(items)
-    .png({palette:true,colours:256,dither:0,effort:7}).toFile('assets/fighters/'+name+'.png')
+  await sharp({create:{width:tile*8,height:tall*(spirit?2:6),channels:4,background:bg}}).composite(items)
+    .png({palette:true,colours:256,dither:0,effort:7}).toFile(join('assets',spirit?'spirits':'fighters',name+'.png'))
 }
 ;(async()=>{for(const n of roster)await pack(n)})()

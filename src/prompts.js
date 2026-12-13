@@ -22,7 +22,7 @@
   function binding(key,method){
     if(!R.isPad(method))return key
     const [lp,lk,hp,hk,skill,,a1,,dash,grab]=controls[method]
-    return {Enter:lk,Esc:hk,C:lp,R:hp,Z:hp,B:skill,V:a1,N:share(method),M:grab,P:dash,
+    return {Enter:lk,Esc:hk,C:lp,R:hp,Z:hp,B:skill,V:a1,G:controls[method][7],N:share(method),M:grab,P:dash,
       'W S':'vertical','A D':'horizontal',WASD:'dpad',F:'expand'}[key]
   }
   function chord(bits,method,dir=1){

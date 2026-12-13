@@ -12,7 +12,7 @@ test('the demo replays cover every stage and signature hyper and finish on a rea
     assert.ok(clip.sequence.length>=length)
     for(let j=0;j<length;j++){
       m.step(...clip.sequence[j])
-      for(const f of m.cast())if(f.action?.m.cost&&f.action.confirmed)supers.add(f.action.m.id)
+      for(const f of m.cast())if(f.action?.m.cost&&f.action.confirmed){supers.add(f.action.m.id);if(f.action.group)supers.add('trinity')}
     }
   }
   assert.deepEqual([...arenas],[0,1,2,3])

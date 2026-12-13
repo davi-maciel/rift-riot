@@ -37,6 +37,31 @@ async function check(){
     await page.evaluate(()=>document.fonts.ready)
     assert.equal(await page.locator('#versions button').count(),clips.length)
     await shot('library')
+    if(clips.some(r=>r.version===6&&r.name==='Full Spectrum')){
+      await page.click(button('v06'))
+      await meta()
+      assert.equal(await active(),'v06')
+      assert.equal(await page.locator('#chapters button').count(),8)
+      assert.equal(await page.locator(cue('Orbit Break')+' small').textContent(),'1:13')
+      await page.click(cue('Orbit Break'))
+      await page.waitForFunction(()=>{
+        const v=document.querySelector('video')
+        return !v.paused&&!v.seeking&&v.currentTime>73.5&&v.currentTime<76
+      })
+      await page.locator('#first video').evaluate(v=>v.pause())
+      await shot('orbit')
+      await page.click('#compare')
+      await meta(true)
+      assert.equal(await active(),'v06 / v05')
+      assert.equal(await page.locator('#chapters button').count(),4)
+      await page.click(cue('Moonfall'))
+      await page.waitForFunction(()=>[...document.querySelectorAll('video')].every((v,i)=>
+        !v.paused&&!v.seeking&&Math.abs(v.currentTime-[16.79,25.13][i])<1.5))
+      await page.click('#both')
+      await shot('spectrum')
+      await page.click('#compare')
+      console.log('Verified Full Spectrum GPU chapter and matched v05 / v06 fight starts')
+    }
     if(clips.some(r=>r.version===4)){
       await page.click(button('v04'))
       await meta()

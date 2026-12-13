@@ -1,6 +1,6 @@
 // Treat each contiguous opaque figure as a cel, even when it crosses
 // a grid line. Return row-major bounding boxes and a per-pixel label.
-module.exports = function silhouettes(data,w,h,grid) {
+module.exports = function silhouettes(data,w,h,grid,rows=grid) {
   const pixels = w*h, label = new Int32Array(pixels), stack = new Int32Array(pixels)
   const regions = []
   for(let i=0;i<pixels;++i) {
@@ -24,8 +24,8 @@ module.exports = function silhouettes(data,w,h,grid) {
     }
     regions.push({id,left,top,width:right-left+1,height:bottom-top+1,count})
   }
-  const main=regions.sort((a,b)=>b.count-a.count).slice(0,grid*grid).sort((a,b)=>a.top+a.height*.55-b.top-b.height*.55)
+  const main=regions.sort((a,b)=>b.count-a.count).slice(0,grid*rows).sort((a,b)=>a.top+a.height*.55-b.top-b.height*.55)
   const sorted=[]
-  for(let y=0;y<grid;y++)sorted.push(...main.slice(y*grid,(y+1)*grid).sort((a,b)=>a.left-b.left))
+  for(let y=0;y<rows;y++)sorted.push(...main.slice(y*grid,(y+1)*grid).sort((a,b)=>a.left-b.left))
   return {sorted,label}
 }

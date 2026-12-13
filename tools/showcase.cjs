@@ -6,14 +6,14 @@ require('../src/bot.js')
 const {Match,Bot,crossing}=globalThis.Riot
 // stage, rhythm, measures, teams, seed
 const cards=[
-  [4,136,10,[0,3,5],[1,2,4],97],
-  [5,114,8,[3,5,7],[6,4,1],93],
-  [6,144,10,[2,7,0],[4,5,3],35],
-  [0,126,6,[7,2,5],[0,3,1],279],
-  [1,109,6,[5,1,4],[6,0,7],55],
-  [2,162,8,[4,0,5],[7,6,2],378],
-  [3,152,8,[4,6,3],[3,5,0],618],
-  [7,174,14,[1,0,7],[5,6,2],81]
+  [4,136,10,[0,3,5],[1,2,4],18],
+  [5,114,8,[3,5,7],[6,4,1],36],
+  [6,144,10,[2,7,0],[4,5,3],22],
+  [0,126,6,[7,2,5],[0,3,1],29],
+  [1,109,6,[5,1,4],[6,0,7],21],
+  [2,162,8,[4,0,5],[7,6,2],38],
+  [3,152,8,[4,6,3],[3,5,0],35],
+  [7,174,14,[1,0,7],[5,6,2],14]
 ]
 const intro=126,credits=249
 const chapters=[]
@@ -53,7 +53,7 @@ function match(ch,seed=ch.seed,decider=false){
   return {...config,sequence,first,fin,won:g.winner,combo:Math.max(...g.teams.map(t=>t.best))}
 }
 function clips(){
-  return chapters.map(ch=>({...ch,game:match(ch),decider:ch.stage===7?match(ch,13,true):null}))
+  return chapters.map(ch=>({...ch,game:match(ch),decider:ch.stage===7?match(ch,1,true):null}))
 }
 module.exports={match,clips,chapters,frames}
 

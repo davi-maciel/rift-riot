@@ -167,23 +167,41 @@ const exercise=async()=>{
     await page.evaluate(()=>{pad.connected=false})
     await step()
     assert.deepEqual(await menu(),['home',0,'ps4','ps4'])
-    assert.deepEqual(await icons(),['R3','vertical','cross','L1','R1','Share','L3','expand'])
+    assert.deepEqual(await icons(),['L2','R3','vertical','cross','L1','R1','Share','L3','expand'])
     await save('ps4-title')
     await page.keyboard.press('p')
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Escape')
     assert.deepEqual(await menu(),['home',0,'ps4','ps4'])
     await page.evaluate(()=>{pad.connected=true})
+    await press(6) // L2 opens Orbit Break. In the arena this is assist 2.
+    assert.deepEqual(await page.evaluate(()=>[game.screen,game.index,game.renderer]),['tour',7,'gpu'])
+    await press(6)
+    assert.equal(await page.evaluate(()=>game.renderer),'split')
+    await press(6,1)
+    assert.equal(await page.evaluate(()=>game.renderer),'classic')
     await press(2,15,15) // Square, then two pages right
     const comboKeys=await icons()
     assert.ok(['square','cross','triangle','circle','R1','R2','L1','R3'].every(k=>comboKeys.includes(k)))
     await save('ps4-combos')
+    await press(15,15)
+    const styles=await icons()
+    assert.ok(['square','cross','triangle','circle','L1','L2','down','R2'].every(k=>styles.includes(k)))
+    await save('ps4-style')
     await press(1,12,12,0,0,0,0,0) // Circle, Training, three fighters, arena
     assert.equal(await page.evaluate(()=>game.screen),'fight')
     await press(11)
     assert.ok(await page.evaluate(()=>game.screen==='fight'&&game.game.point(0).dash>0))
     await press(8) // Share resets the training positions
     assert.equal(await page.evaluate(()=>game.game.point(0).dash),0)
+    await page.evaluate(()=>{
+      for(const i of [13,7])pad.buttons[i].pressed=true
+      game.update()
+      for(const i of [13,7])pad.buttons[i].pressed=false
+    })
+    await step()
+    assert.deepEqual(await page.evaluate(()=>game.game.teams[0].units.map(u=>u.action?.m.id)),['nova','zero','piston'])
+    await press(8)
     await press(9,13)
     const pausedAt=await page.evaluate(()=>game.game.tick)
     await press(11,13,0)

@@ -121,18 +121,22 @@
       this.tile('windmill',isleX,205+sin(.9*t)*5,128,0,.88)
       if(q<.6){
         this.tile('zeppelin',mod(346+37*t-pan*.26,996)-108,140+14*cos(t*.87),117,.056*sin(.73*t))
-        this.tile('gulls',mod(416+56*t-pan*.34,910)-77,76+21*sin(t*.74),53,.06*sin(t*2.1))
+        this.gulls(mod(416+56*t-pan*.34,910)-77,76+21*sin(t*.74))
       }
       this.clouds(257,6,197,54,.47,.73)
       if(q>.48&&this.reveal<1){
         const swim=mod(this.travel,24),x=swim*83-182,y=143+33*cos(.61*swim)
         const w=174+35*finale
-        this.tile('skywhale',x,y,w,-.14*sin(.61*swim),smooth(.48,.72,q))
+        this.swim('skywhale',x,y,w,-.14*sin(.61*swim),smooth(.48,.72,q),t*.385)
         for(let i=0;i<25;i++){
           const k=mod(t*1.55+hash(i),1),xx=x-w*.47-k*110
           p.circle(xx,y-5+sin(t*3+i)*24-19*k,.24+(1-k)*1.42,'#fffbba')
         }
-        if(finale>.4)this.tile('skywhale',x-145,y+32*cos(swim),83,-.1*sin(.78*swim),finale)
+        // The calf joins on the first crossing, trailing the adult by
+        // almost two seconds with its own, faster fluke beat.
+        const calf=smooth(.69,.93,q)
+        if(calf)this.swim('skywhale',x-138-15*cos(t*.71),171+35*cos(.61*swim-.83),89,
+          -.18*sin(.61*swim-.83),calf,t*.57+.21)
       }
       // The cab passes through an entire cloud bank, concealing the horizon
       // change while maintaining the cables and platforms in front.
@@ -258,7 +262,7 @@
       if(q<.58){
         const swim=mod(t+2.65,22)
         const x=-137+swim*59-pan*.43,y=109+sin(t*.85)*15
-        this.tile('shark',x,y,181,.093*cos(t*.83),.93*(1-smooth(.3,.58,q)))
+        this.swim('shark',x,y,181,.093*cos(t*.83),.93*(1-smooth(.3,.58,q)),t*.6)
       }
       // Broken colonnades sit on successive outcrops of the trench walls.
       for(let i=0;i<4;i++){
@@ -602,6 +606,11 @@
       }
       if(this.late)this.singularity()
       this.orbitLift()
+      this.rescue()
+      this.deck()
+    },
+    rescue(){
+      const {egg,p,t}=this,warp=this.warp()
       // The pilot drifts into view. A saucer braking overhead collects the
       // castaway, then banks away. This small story is gated by seven hits.
       if(egg<12){
@@ -621,7 +630,6 @@
         p.rect(x-11,y-4,25,2,'#b2fcff')
         p.glow(x,y-4,24+16*warp,'#37e9ffad')
       }
-      this.deck()
     }
   })
 })(globalThis.Riot)

@@ -16,25 +16,34 @@
     const def=fighters[id]
     return {def,id,side,x,assist:assist||def.assist,dir:side?-1:1,hp:def.hp,red:def.hp,trail:def.hp,cool:0,
       role:'bench',y:0,vx:0,vy:0,action:null,stun:0,block:0,fall:false,down:0,
-      flash:0,inv:0,walk:0,crouch:false,jumps:0,airdash:0,dash:0,enter:0,invThrow:0,
-      shadow:[],hurt:0,lock:0,bounce:false,exit:0,jab:0,airchain:0,grounded:0}
+      flash:0,inv:0,walk:0,stride:0,planted:true,stepAt:-60,crouch:false,jumps:0,superJump:false,wallSpring:false,ice:0,airdash:0,dash:0,enter:0,flight:null,invThrow:0,
+      shadow:[],hurt:0,lock:0,bounce:false,exit:0,home:0}
   }
   function team(ids,side,assists){
     const units=ids.map(id=>member(id,side,side?606:354,assists?.[side]?.[id]))
     units[0].role='point'
     return {units,side,meter:1,buttons:0,old:0,queue:[],history:[],combo:0,airHits:0,damage:0,best:0,
       recent:0,readout:0,comboTime:0,call:'',callTime:0,tagLock:0,assistLock:0,
-      lastMove:null,route:[],lead:ids[0],up:0,inputLog:[],throwAt:-100,resetUsed:false}
+      lastMove:null,route:[],lead:ids[0],up:0,downAt:-100,high:false,inputLog:[],throwAt:-100,resetUsed:false}
   }
   function makeAction(m){
     return {m,t:0,hit:false,confirmed:false,armor:m.armor||0,contacts:new Map(),target:null}
   }
   function locked(f){return f.stun||f.block||f.down||f.enter||f.lock||f.fall||!live(f)}
   function active(a){return a&&a.t>=a.m.start&&a.t<a.m.start+a.m.active}
+  function tcFlank(game,f,a){
+    return game.teams[f.side].units.some(u=>u!==f&&u.action?.group===a.group&&
+      (u.action.m.drive||Math.abs(u.x-game.foe(f).x-f.dir*64)<76))
+  }
   function standing(f){return f.y<=0 && f.vy<=0}
   function visible(f){return f.role!=='bench'}
   function hurtbox(f){
     let h=f.def.height*(f.crouch?.58:f.y>0?.84:.92)
+    // The mantis and frog tuck much lower than their attack silhouettes.
+    if(!f.y&&!f.action&&!f.down&&!f.stun&&!f.crouch&&!f.dash&&!f.block){
+      if(f.id===1)h=105
+      if(f.id===7)h=f.walk?120:110
+    }
     if(f.down)h=25
     return {x:f.x,y:f.y+h/2,w:21*f.def.scale,h:h/2}
   }
@@ -44,7 +53,7 @@
     if(m.projectile||m.counter&&!a.reversal)return
     const reach=(m.reach+(f.def.scale-1)*(m.throw?10:58))
     let left=-8,right=reach,lo=f.y+m.low,hi=f.y+m.high
-    if(m.type==='beam'||m.type==='team'){left=0;right=700}
+    if(m.type==='beam'){left=0;right=700}
     if(m.target)return {x:a.target,y:hi/2,w:m.type?84:50,h:hi/2}
     if(m.pillar||m.type==='spin')left=-right
     return {x:f.x+f.dir*(left+right)/2,y:(lo+hi)/2,w:(right-left)/2,h:(hi-lo)/2}
@@ -134,16 +143,25 @@
       if(!last||input!==last.input)hist.push({input,at:this.frame})
       t.history=hist
       const add=(key,ttl=9)=>t.queue.push({key,b,ttl})
-      if(press&B.up)t.up=10
+      if(standing(f)&&down&&!this.cinema&&!locked(f))t.downAt=this.frame
+      if(press&B.up){
+        t.up=10;t.high=standing(f)&&!down&&this.frame-t.downAt<=8
+      }
+      // Chords coexist with the single-button actions on a pad or touch UI.
+      if((press&(B.lp|B.hp))&&(b&B.lp)&&(b&B.hp)){
+        t.queue=t.queue.filter(q=>q.key!=='lp'&&q.key!=='hp')
+        add('dash',7);return
+      }
+      if((press&(B.lp|B.lk))===(B.lp|B.lk)){add('tag1');return}
+      if((press&(B.hp|B.hk))===(B.hp|B.hk)){add('tag2');return}
       if(dir&&dir!==old&&hist.slice(-3,-2).some(e=>e.input===input&&this.frame-e.at<12)&&!down&&last?.input===0)add('dash',5)
       if(press&B.dash)add('dash',6)
       if(press&(B.a1|B.a2)){
         if((b&B.a1)&&(b&B.a2)){
           t.queue=t.queue.filter(q=>q.key!=='a1'&&q.key!=='a2')
-          add('both')
+          add(down&&!f.stun?'hyper':'both')
         }else add(press&B.a1?'a1':'a2')
       }
-      const two=!!((b&B.lp)&&(b&B.lk)&&((press&B.lp)&&(press&B.lk)||this.tick-(t.inputLog[1]?.at??0)<3))
       // Accept a rolled direction or a short keyboard gap. A stale crouch,
       // reversal or long neutral pause must not turn a normal into a special.
       const side=dir*f.dir
@@ -157,7 +175,7 @@
         }
       }
       if(press&B.hyper)add('hyper',13)
-      else if(press&B.grab||two&&(press&(B.lp|B.lk))){add('grab');t.throwAt=this.frame}
+      else if(press&B.grab){add('grab');t.throwAt=this.frame}
       else if(press&B.skill)add('skill',11)
       else for(const key of ['hp','hk','lp','lk']){
         if(!(press&B[key]))continue
@@ -173,30 +191,31 @@
       const {key,b}=req,def=f.def,low=b&B.down
       if(key==='grab')return f.y>0?moves.airgrab:moves.grab
       if(key==='both')return moves.snap
-      if(key==='hyper')return moves[low?'trinity':def.hyper]
+      if(key==='hyper')return moves[low&&this.teams[f.side].units.filter(live).length>1?'trinity':def.hyper]
       if(key==='skill')return moves[def.skills[low?2:b&toward(f)?1:b&toward(f,-1)?3:0]]
       if(key==='hp'&&b&toward(f)&&!low&&!f.y)return moves[def.command]
       if(key[0]==='q')return moves[def.skills[['qfP','qfK','qbP','qbK'].indexOf(key)]]
-      return moves[(f.y>0?'a':low?'c':'')+key]
+      const prefix=f.y>0?'a':low?'c':''
+      const medium=f.action?.hit&&f.action.m.id===prefix+key&&(key==='lp'||key==='lk')
+      return def.normals[prefix+(medium?'m'+key[1]:key)]
     }
     canStart(t,f,m){
-      if(!m||locked(f)||m.cost&&t.meter<m.cost)return false
+      if(!m||locked(f)||m.cost&&t.meter<(m.id==='trinity'?t.units.filter(live).length:m.cost))return false
       if((m.throw&&!m.airThrow||m.pillar||m.leap||m.counter)&&f.y>0)return false
       if(m.snap&&(t.meter<1||!this.teams[1-t.side].units.slice(1).some(u=>live(u)&&u.role==='bench')))return false
-      if(m.cost===3&&t.units.some(u=>!live(u)||u.role==='assist'))return false
+      if(m.cost===3&&t.units.some(u=>live(u)&&u!==f&&u.role!=='bench'))return false
       const a=f.action
       if(!a)return true
       if(!a.hit||m.throw||a.m.throw)return false
+      if(a.m.id==='spin'&&m.id==='wheel'&&a.confirmed)return true
       if(m.rank===6)return a.m.rank<6
       if(m.rank===5)return a.m.rank<5
-      if(a.m.rank===1&&m.rank===1&&f.jab<2)return true
       return m.rank>a.m.rank&&a.m.rank<5
     }
     start(f,m){
       const t=this.teams[f.side],o=this.foe(f)
       const a=f.action=makeAction(m)
-      f.walk=0;f.dash=0;f.crouch=/^c[lh][pk]$/.test(m.id)||m.id==='cmd1'||m.id==='glide'
-      f.jab=m.rank===1?f.jab+1:0
+      f.walk=0;f.dash=0;f.crouch=/^c[lmh][pk]$/.test(m.id)||m.id==='cmd1'||m.id==='glide'
       if(f.y>0){f.vx*=.55; f.vy=Math.max(f.vy,-2)}
       else f.vx=0
       if(m.leap)f.vy=m.leap
@@ -209,16 +228,57 @@
       }
       if(f.role==='point'&&m.id!=='tag')this.sound('attack',f,{move:m.id})
       if(m.cost){
-        this.meter(t,-m.cost)
+        this.meter(t,-(m.id==='trinity'?t.units.filter(live).length:m.cost))
         this.cinema={side:f.side,id:f.id,m,left:m.cost===3?57:36}
         this.sound(m.cost===3?'team':'hyper',f)
         this.light=5
         f.vy=0;f.vx=0
+        if(m.cost===3)this.ensemble(t,f)
       }else if(m.rank===5&&f.role==='point'&&m.id!=='tag')this.call(t,m.name,43)
+    }
+    // One cinematic and one purchase. Every participant then runs the very
+    // same action, collision and sound code as a solo signature.
+    ensemble(t,lead){
+      const group={listed:false},o=this.foe(lead)
+      const liveTeam=t.units.filter(live),distance=Math.abs(lead.x-o.x)
+      const melee=liveTeam.filter(f=>moves[f.def.hyper].drive)
+      const ranged=liveTeam.filter(f=>!moves[f.def.hyper].drive)
+      // Use the far side only when there really is room for the pincer.
+      // A distant opponent can still evade a short-ranged teammate.
+      const near=lead.dir===1?o.x-32:width-32-o.x
+      const far=width-64-near,split=distance<208&&far>=148
+      const flank=split?(melee.length>1?melee.at(-1):ranged.length>1?ranged.at(-1):undefined):null
+      // When trapped against our own wall there is no room behind us.
+      // Enter both partners from the open side and fan out by attack type.
+      const reverse=f=>f!==lead&&split&&(near<182||f===flank)
+      liveTeam.forEach((f,slot)=>{
+        const m=moves[f.def.hyper],a=makeAction(m),close=m.drive>0
+        const opposite=reverse(f),line=(close?melee:ranged).filter(u=>reverse(u)===opposite)
+        const lane=line.indexOf(f)
+        if(slot){
+          const dir=opposite?-lead.dir:lead.dir
+          const gap=close?106+38*lane:165+84*lane
+          const offset=opposite?Math.min(gap,far-23):Math.max(distance+slot*38,gap)
+          const x=clamp(o.x-dir*offset,32,width-32)
+          const height=close?[0,58,110][lane]:lane*55
+          const y=Math.min(ceiling,lead.y+height)
+          Object.assign(f,{role:'partner',dir,x,y,walk:0,crouch:false,vx:0,vy:0})
+        }else if(!close&&melee.length&&near>=182&&distance<165){
+          a.space=clamp(o.x-f.dir*173,32,width-32)
+        }
+        f.action=a;f.inv=Math.max(f.inv,m.inv+slot*9)
+        a.group=group;a.slot=slot;a.t=-slot*9;f.home=slot?f.dir:0
+        // Two allies can strike from one side without hiding each other.
+        // Leave room for the tiger's 68-pixel pounce above the low attacker.
+        a.stop=close?[81,123,76][lane]:0
+        if(m.target)a.target=f.x+f.dir*clamp((o.x-f.x)*f.dir,45,m.target)
+      })
+      t.assistLock=96
     }
     jump(t,f,chase=false){
       const fromFloor=standing(f)
-      const high=fromFloor&&(chase||t.history.some(i=>i.input>=4&&this.frame-i.at<9))
+      const high=fromFloor&&(chase||t.high)
+      const spring=!fromFloor&&f.id===4
       f.dir=this.foe(f).x>=f.x?1:-1
       if(chase){
         const o=this.foe(f)
@@ -226,35 +286,74 @@
         f.vy=Math.max(9,o.vy+1.6+o.y*.026)
         this.call(t,'Air chase!')
       }else{
-        f.vy=high?14:fromFloor?11.2:9
-        f.vx=signX(t.buttons)*(high?5.5:4)
+        f.vy=high?15.1:fromFloor?10:spring?11:f.id===7?8.4:9
+        f.vx=spring?(f.x<width/2?7:-7):signX(t.buttons)*(high?5.75:4)
+        if(high)this.call(t,'Super jump!',31)
+        if(spring){this.call(t,'Wall spring!',27);f.wallSpring=true}
       }
-      f.jumps++;f.action=null;f.crouch=false;f.walk=0;f.dash=0;t.up=0
+      f.superJump=high;f.jumps++;f.action=null;f.crouch=false;f.walk=0;f.dash=0
+      t.up=0;t.high=false;t.downAt=-100
+      if(high)this.effect('lift',f.x,f.y,f.def.color,f.dir,20,1.35)
       this.sound('jump',f,{high,air:!fromFloor})
       this.effect('dust',f.x,f.y,'#fff6e0',-f.dir,17,high?1.6:1)
     }
     partner(t,slot,tag){
       const f=t.units[0],u=t.units[slot],a=f.action
-      if(!u||!live(u)||u.cool>0||u.role!=='bench'||locked(f)||t.units.some(o=>o.role==='assist'))return false
+      if(!u||!live(u)||u.cool>0||u.role!=='bench'||locked(f)||t.units.some(o=>o.role==='assist'||o.role==='partner'))return false
       if(tag){
         if(t.tagLock)return false
-        const relay=a?.m.cost===1&&a.confirmed&&t.meter>=1
+        const relay=a?.m.cost===1&&!a.group&&a.confirmed&&t.meter>=1
         if(a&&!a.confirmed||a?.m.cost&&!relay||f.y>0&&!a)return false
         f.role='exit';f.exit=16;f.action=null;f.inv=16;f.cool=170
         t.units[slot]=f;t.units[0]=u;t.tagLock=142
-        Object.assign(u,{role:'point',x:clamp(f.x-f.dir*(relay?10:63),32,width-32),y:f.y,dir:f.dir,vy:0,vx:0,inv:relay?15:8,jumps:f.jumps})
+        Object.assign(u,{role:'point',x:clamp(f.x-f.dir*(relay?10:63),32,width-32),y:f.y,dir:f.dir,vy:0,vx:0,inv:relay?15:8,jumps:f.jumps,superJump:f.superJump})
         this.start(u,moves[relay?u.def.hyper:'tag'])
         t.up=0;this.call(t,relay?'Hyper relay!':'Switch!')
       }else{
         if(t.assistLock||a?.m.cost)return false
-        const x=clamp(f.x-f.dir*64,30,width-30)
-        Object.assign(u,{role:'assist',x,y:0,vx:0,vy:0,inv:6,dir:f.dir,enter:7})
+        // The camera can see beyond either wall during a high jump. Travel
+        // through that space before the arena's normal collision clamps apply.
+        const x=this.wing(u,f.dir),end=clamp(f.x+f.dir*18,32,width-32)
+        const n=clamp(Math.round(Math.abs(x-end)/23),12,26)
+        Object.assign(u,{role:'assist',x,y:42,vx:0,vy:0,inv:n,dir:f.dir,enter:n+1,
+          flight:{from:x,to:end,age:-1,n}})
+        u.home=f.dir
         t.assistLock=70
         this.call(t,u.def.name+' assist!')
       }
       this.sound(tag?'tag':'assist',u,{relay:!!u.action?.m.cost})
-      this.effect('dust',u.x,u.y,u.def.color,u.dir,14)
+      if(tag)this.effect('dust',u.x,u.y,u.def.color,u.dir,14)
       return true
+    }
+    wing(f,dir){
+      const {x,zoom}=this.camera
+      return x-dir*(348/zoom+147*f.def.scale)
+    }
+    leave(f){
+      const dir=f.home||f.dir,to=this.wing(f,dir)
+      const n=clamp(Math.round(Math.abs(f.x-to)/26),12,27)
+      Object.assign(f,{role:'exit',flight:{from:f.x,y:f.y,age:0,n},dir,exit:n,inv:n,vx:0,vy:0,action:null})
+      this.effect('dust',f.x,f.y,f.def.color,-dir,14)
+    }
+    transit(f){
+      const path=f.flight,leaving=f.role==='exit'
+      // The first rendered frame is still entirely off screen. The return
+      // path follows the live edge if the camera widens during the hop.
+      const u=Math.min(1,++path.age/path.n),arc=4*u*(1-u)
+      if(leaving){
+        f.x=path.from+(this.wing(f,f.dir)-path.from)*u
+        f.y=path.y+48*u+57*arc
+        if(--f.exit===0)this.retreat(f)
+      }else{
+        f.x=path.from+(path.to-path.from)*u
+        f.y=42*(1-u)+arc*(95-f.def.scale*34)
+        f.inv=2
+        if(--f.enter===0){
+          f.flight=null;f.inv=0;f.dir=this.foe(f).x>=f.x?1:-1
+          this.start(f,moves[f.assist])
+          this.effect('dust',f.x,0,f.def.color,-f.dir,16,1.12)
+        }
+      }
     }
     control(t){
       let f=t.units[0]
@@ -278,15 +377,27 @@
         this.effect('guard',f.x+f.dir*36,f.y+72,'#7dfeff',f.dir,18,2)
         return
       }
+      // A blocked strike can be answered by switching straight into the
+      // chosen partner's support move. A failed counter costs nothing.
+      if(f.block&&t.meter>=1&&!t.tagLock&&!f.y){
+        const req=t.queue.find(q=>q.key==='a1'||q.key==='a2'),slot=Number(req?.key[1]),u=t.units[slot]
+        if(u&&live(u)&&!u.cool&&u.role==='bench'&&!t.units.some(v=>v.role==='assist'||v.role==='partner')){
+          this.meter(t,-1);this.leave(f);f.block=0;f.cool=170
+          t.units[slot]=f;t.units[0]=u;t.tagLock=142;t.up=0;t.queue=[]
+          Object.assign(u,{role:'point',x:f.x,y:0,dir:f.dir,inv:14})
+          this.start(u,moves[u.assist])
+          this.sound('tag',u);this.call(t,'Guard counter!');return
+        }
+      }
       if(locked(f))return
       if(!a&&!f.dash)f.dir=f.x<=this.foe(f).x?1:-1
-      if(a?.m.launch&&a.confirmed&&(t.up||t.buttons&B.up)){
+      if(a?.m.launch&&a.confirmed&&a.t<a.m.start+12&&t.up){
         this.jump(t,f,true);return
       }
       for(let i=0;i<t.queue.length;i++){
         const req=t.queue[i]
-        if(req.key==='a1'||req.key==='a2'){
-          if(this.partner(t,Number(req.key[1]),!!(req.b&B.down))){
+        if(/^(a|tag)[12]$/.test(req.key)){
+          if(this.partner(t,Number(req.key.at(-1)),req.key.startsWith('tag')||!!(req.b&B.down))){
             t.queue.splice(i,1);return
           }
           continue
@@ -294,14 +405,21 @@
         if(req.key==='dash'){
           // Spend one bar to link another series, once per combo.
           if(a?.confirmed&&a.m.rank<=5&&!a.m.throw&&!a.m.snap&&!t.resetUsed&&t.meter>=1){
-            this.meter(t,-1);t.resetUsed=true;f.action=null;f.jab=0;f.dash=7
+            this.meter(t,-1);t.resetUsed=true;f.action=null;f.dash=7
             f.vx=(signX(req.b)||f.dir)*6.6;f.vy=0
             this.effect('ring',f.x,f.y+60,f.def.color,f.dir,18,2.2)
             this.call(t,'Rush cancel!');this.sound('cancel',f);t.queue.splice(i,1);return
           }
-          if(!a&&!f.dash&&(!f.y||!f.airdash)){
-            if(f.y>0)f.airdash=1
-            f.dash=11;f.vx=(signX(req.b)||f.dir)*(f.def.speed+5.4);f.vy=0;f.crouch=false
+          if(!a&&!f.dash&&(!f.y||f.airdash<f.def.dashes)){
+            const airborne=f.y>0,steer=airborne&&f.def.glide
+            const vertical=steer?Number(!!(req.b&B.up))-Number(!!(req.b&B.down)):0
+            const horizontal=signX(req.b)||(vertical?0:f.dir)
+            const speed=(f.def.speed+5.4)*(horizontal&&vertical?.707:1)
+            if(airborne){f.airdash++;t.up=0}
+            f.dash=airborne&&f.id===2?7:11
+            f.vx=horizontal*speed;f.vy=vertical*speed
+            if(airborne&&f.id===0&&req.b&B.down)f.vy=-6
+            f.crouch=false;f.walk=0
             this.effect('dust',f.x,f.y,'#fff',-Math.sign(f.vx))
             this.sound('dash',f,{air:!!f.y});t.queue.splice(i,1);return
           }
@@ -309,30 +427,78 @@
         }
         const m=this.resolve(f,req)
         if(this.canStart(t,f,m)){
-          t.queue.splice(i,1);this.start(f,m);return
+          t.queue.splice(i,1);this.start(f,m)
+          if(m.snap)f.action.slot=req.b&toward(f,-1)?2:1
+          return
         }
       }
       if(a)return
-      if(t.up&&f.jumps<2&&f.y<180){this.jump(t,f);return}
+      if(t.up&&!f.dash){
+        const wall=f.id===4&&!f.wallSpring&&(f.x<52||f.x>width-52)
+        if(standing(f)||f.jumps>0&&!f.superJump&&f.y<181&&(f.jumps<f.def.jumps||wall)){
+          this.jump(t,f);return
+        }
+        // An extra tap cannot relaunch a super jump when it touches down.
+        if(f.superJump)t.up=0
+      }
       if(f.dash)return
       f.crouch=!f.y&&!!(t.buttons&B.down)
       if(!f.y){
         f.walk=f.crouch||t.guardOnly?0:dir
         f.vx=f.walk*f.def.speed*(dir===f.dir?1:.81)
-        if(f.walk&&(this.frame+f.id*3)%10===4)this.sound('step',f)
-        f.jab=0
-      }else if(dir)f.vx=clamp(f.vx+.26*dir,-5,5)
+      }else{
+        const cap=f.superJump?6.35:5
+        if(dir)f.vx=clamp(f.vx+(f.superJump?.39:.22)*dir,-cap,cap)
+        if(f.id===2&&(t.buttons&B.down)&&f.vy<0)f.vy=Math.max(-14,f.vy-1.75)
+        if((f.def.glide||f.id===5)&&t.buttons&B.up&&f.vy<0)f.vy=Math.max(f.vy,f.id===6?-1.35:-2.45)
+      }
+    }
+    travel(f,before){
+      const dx=(f.x-before)*f.dir
+      if(!f.walk||f.action||f.y||f.dash||Math.abs(dx)<.02||Math.sign(dx)!==f.walk*f.dir){
+        f.walk=0;f.planted=true;return
+      }
+      const phase=f.stride
+      const next=phase+dx/(f.def.stride*f.def.scale)
+      f.stride=(next%1+1)%1
+      // Contact cels are 0 and 4 in either direction. Do not retrigger a
+      // footstep by rapidly changing direction on the same heel plant.
+      const heel=Math.round(f.stride*walkCount)%4===0
+      const beforeHeel=Math.round(phase*walkCount)%4===0
+      if(!f.def.glide&&heel&&(f.planted||!beforeHeel)&&this.frame-f.stepAt>7){
+        this.sound('step',f);f.stepAt=this.frame
+      }
+      f.planted=false
     }
     fire(f,a){
       const m=a.m
       const shot={...makeAction(m),f,dir:f.dir,x:f.x+f.dir*52,y:f.y+(m.style==='disc'?62:69),
         life:m.lifetime||123,age:0,dead:false,vx:m.speed*f.dir,source:a,w:m.radius,h:m.radius}
+      if(m.skip){shot.vy=-3.4;shot.gravity=.23}
+      if(m.spread)shot.vy=[0,1.2,-1.2][(a.t-m.start)/m.interval]||0
       this.shots.push(shot)
       this.sound('technique',f,{move:m.id,volley:Math.max(0,(a.t-m.start)/m.interval)})
     }
     act(f){
       const a=f.action,m=a.m,age=++a.t-m.start,o=this.foe(f)
-      if(a.t>=m.total){f.action=null;f.vx*=.35;f.jab=0;return}
+      if(a.space!==undefined&&age<0)f.x+=(a.space-f.x)/-age
+      if(a.group&&a.slot&&m.drive&&age<0){
+        // Close the gap during the wind-up, maintaining distinct lanes for
+        // partners that need to make physical contact.
+        f.vx=f.dir*clamp((o.x-f.x)*f.dir-a.stop,0,m.drive)
+      }
+      if(a.t<0)return
+      if(age>=0&&age<m.active){
+        if(m.type==='thunder')a.target+=clamp(o.x-a.target,-3,3)
+        if(m.type==='vortex'&&!o.inv&&!o.down&&Math.abs(o.x-a.target)<180){
+          o.x+=clamp((a.target-o.x)*.09,-4,4)
+        }
+        if(m.type==='pounce'){
+          if(age===0)a.base=f.y
+          f.y=Math.min(ceiling,a.base+68*Math.sin(Math.PI*age/(m.active-1)))
+        }
+      }
+      if(a.t>=m.total){f.action=null;f.vx*=.35;return}
       if(age<0){
         if(m.step||m.retreat)f.vx=f.dir*(m.step||-m.retreat)
         if(m.rank>=5&&!m.throw&&a.t%3===0)this.effect('charge',f.x+f.dir*4,f.y+65,f.def.color,f.dir,10)
@@ -344,7 +510,7 @@
         }
         if(m.rise)f.vy=m.rise
         if(!m.projectile){
-          if(m.style||m.id===f.def.command)this.sound('technique',f,{move:m.id})
+          if(m.style||m.id===f.def.command)this.sound('technique',f,{move:m.id,group:!!a.group})
           else this.sound(m.rank>=3?'swingHeavy':'swing',f,{kick:m.id.endsWith('k')})
         }
         if(m.rank>=5)this.effect('dust',f.x,f.y,f.def.color,-f.dir,15,1.35)
@@ -352,15 +518,18 @@
       if(m.projectile&&age>=0&&age%m.interval===0&&age/m.interval<(m.volley||1))this.fire(f,a)
       if(active(a)&&m.drive){
         const dist=(o.x-f.x)*f.dir
-        f.vx=f.dir*(dist>64?Math.min(m.drive,dist-54):dist<0?m.drive:Math.min(m.drive,1.4))
-        if(m.type==='blitz'&&a.confirmed&&age%8===7&&o.x>100&&o.x<width-100){
+        if(a.group){
+          const stop=a.stop
+          f.vx=f.dir*clamp(dist-stop,0,m.drive)
+        }else f.vx=f.dir*(dist>64?Math.min(m.drive,dist-54):dist<0?m.drive:Math.min(m.drive,1.4))
+        if(m.type==='blitz'&&a.confirmed&&(!a.group||!tcFlank(this,f,a))&&age%8===7&&o.x>100&&o.x<width-100){
           this.effect('burst',f.x,f.y+62,f.def.color,f.dir,12)
-          f.x=o.x+f.dir*64;f.dir*=-1
+          f.x=o.x+f.dir*64;f.dir*=-1;f.vx=0
         }
       }else if(age>=0&&!m.leap)f.vx*=.67
       if(m.cost&&age>=0&&age<m.active&&age%4===0){
         this.shake=Math.max(this.shake,2)
-        this.effect('ring',f.x+f.dir*60,f.y+70,f.def.color,f.dir,15,1.6)
+
       }
     }
     retreat(f){
@@ -368,14 +537,11 @@
       Object.assign(f,member(f.id,f.side,f.x,f.assist),saved)
     }
     advance(f){
-      if(f.role==='exit'){
-        f.x-=f.dir*9;f.y+=5;f.inv=9
-        if(--f.exit<=0)this.retreat(f)
-        return
-      }
-      for(const key of ['flash','inv','invThrow','lock'])if(f[key]>0)f[key]--
+      if(f.flight){this.transit(f);return}
+      if(f.role==='exit'){this.leave(f);return}
+      for(const key of ['flash','inv','invThrow','lock','ice'])if(f[key]>0)f[key]--
       if(f.down>0){
-        if(f.role==='assist'&&!live(f)&&f.down<=140){this.retreat(f);return}
+        if((f.role==='assist'||f.role==='partner')&&!live(f)&&f.down<=140){this.retreat(f);return}
         if(--f.down===0&&live(f)){
           f.inv=10;f.invThrow=18;f.lock=4;f.stun=0;f.fall=false
           this.effect('dust',f.x,0,'#fff',-f.dir)
@@ -388,11 +554,11 @@
         f.vx*=f.y>0?.973:.81
       }else if(f.enter){
         f.vx=f.dir*5
-        if(--f.enter===0&&f.role==='assist')this.start(f,moves[f.assist])
+        f.enter--
       }else if(f.action)this.act(f)
       else if(f.dash){if(--f.dash===0)f.vx*=.35}
-      else if(f.role==='assist'&&standing(f)){
-        f.role='exit';f.exit=16;return
+      else if((f.role==='assist'||f.role==='partner')&&standing(f)){
+        this.leave(f);return
       }
       f.x+=f.vx
       if(f.x<32||f.x>width-32){
@@ -404,11 +570,12 @@
         f.x=clamp(f.x,32,width-32)
       }
       const float=f.action?.m.cost&&f.action.t<f.action.m.start+f.action.m.active
-      if(!float&&!f.dash&&(f.y>0||f.vy>0||f.fall)){
-        f.y+=f.vy;f.vy-=gravity
+      if(!float&&(f.y>0||f.vy>0||f.fall)){
+        f.y+=f.vy;if(!f.dash)f.vy-=gravity
         if(f.y>=ceiling){f.y=ceiling;f.vy=Math.min(0,f.vy)}
         if(f.y<=0){
-          f.y=f.vy=f.airdash=f.jumps=f.airchain=0
+          f.y=f.vy=f.airdash=f.jumps=f.dash=0
+          f.superJump=f.wallSpring=false
           this.effect('dust',f.x,0,'#fff1dd',-f.dir,15,f.fall?1.65:.75)
           if(f.fall||!live(f)){
             f.down=live(f)?23:160;f.stun=0;f.fall=f.bounce=false
@@ -424,6 +591,11 @@
     moveShots(){
       for(const s of this.shots){
         s.x+=s.vx;s.age++;s.t++
+        if(s.vy!==undefined){
+          s.y+=s.vy;s.vy-=s.gravity||0
+          if(s.m.skip&&s.y<s.h){s.y=s.h;s.vy=4.2}
+          if(s.y<0)s.dead=true
+        }
         if(s.m.returning&&s.age===35){s.vx*=-1;s.dir*=-1;s.contacts.clear()}
         if(--s.life<=0||s.x<0||s.x>width||s.m.returning&&s.age>76)s.dead=true
         if(s.age%2===0)this.effect('trail',s.x,s.y,s.f.def.color,s.dir,12,s.w/21)
@@ -438,7 +610,7 @@
       const m=a.m,tc=this.teams[f.side],tv=this.teams[v.side]
       const info=a.contacts.get(v)||{count:0,last:-100}
       if(info.count>=m.hits||a.t-info.last<m.interval)return
-      if(!live(v)||v.inv||v.down||v.role==='exit')return
+      if(!live(v)||v.inv||v.down||v.role==='exit'||v.flight)return
       if(m.throw&&(v.stun||v.block||v.invThrow||!!v.y!==!!m.airThrow||v.role!=='point'))return
       info.count++;info.last=a.t;a.contacts.set(v,info)
       const isLast=info.count===m.hits, dir=shot?a.dir:f.dir
@@ -466,7 +638,7 @@
       }
       a.hit=true
       if(shot)a.source.hit=true
-      this.freeze=Math.max(this.freeze,m.cost?2:guarded?4:m.hits>1?3:big?7:4)
+      this.freeze=Math.max(this.freeze,a.group?1:m.cost?2:guarded?4:m.hits>1?3:big?7:4)
       if(guarded){
         v.block=big?15:10;v.invThrow=17;v.crouch=crouch;v.vx=dir*(m.hits>1?2:5)
         if(m.rank>=5)v.hp=Math.max(1,v.hp-Math.floor(m.damage*.15))
@@ -483,14 +655,16 @@
       a.confirmed=true
       if(shot)a.source.confirmed=true
       const scale=Math.max(m.cost?.52:.31,1-.059*tc.combo)
-      const damage=Math.round(m.damage*scale*f.def.power*(f.role==='assist'?.76:1))
+      const damage=Math.round(m.damage*scale*f.def.power*(a.group?.72:f.role==='assist'?.76:1))
       if(p){
         // Count the first confirmed hit of each move, including projectiles.
         // Whiffs, guards and subsequent hits of a flurry don't advance a lesson.
         const source=shot?a.source:a
         if(!tc.combo){tc.route=[];tc.airHits=0;tc.lead=tc.units[0].id}
         if(f.y>0&&m.rank<5)tc.airHits++
-        if(!source.listed&&f.role==='point'){
+        if(a.group&&!a.group.listed){
+          tc.route.push('trinity');a.group.listed=true
+        }else if(!a.group&&!source.listed&&f.role==='point'){
           tc.route.push(m.id)
           source.listed=true
         }
@@ -500,6 +674,7 @@
         if(tc.combo===6)this.call(tc,'Excellent!')
         if(tc.combo===12)this.call(tc,'Unreal!')
       }
+      v.ice=m.iceLock?17:0
       const danger=p&&!this.training&&v.hp>v.def.hp*.22
       v.hp=Math.max(this.training?1:0,v.hp-damage)
       if(danger&&v.hp>0&&v.hp<=v.def.hp*.22&&tv.units.filter(live).length===1)
@@ -507,10 +682,21 @@
       v.red=Math.max(v.hp,v.red-damage*.55)
       if(!v.hp)v.red=0
       v.action=null;v.stun=Math.max(9,m.stun-Math.max(0,tc.combo-6));v.block=v.walk=v.dash=v.enter=0
-      v.hurt=tc.combo%2;v.flash=big?5:3;v.crouch=false
+      v.hurt=tc.combo%2;v.flash=a.group||m.cost&&!isLast?2:big?5:3;v.crouch=false
       v.dir=-dir
       const air=f.y>0&&m.rank<5
-      if(!isLast){
+      // A partner's final hit should not eject the target from a teammate's
+      // ongoing attack. Only the last connecting finisher gets the launch.
+      const linking=a.group&&tc.units.some(u=>{
+        const b=u.action
+        return b!==a&&b?.group===a.group&&b.t<b.m.start+b.m.active&&
+          (b.contacts.get(v)?.count||0)<b.m.hits
+      })
+      if(m.iceLock){
+        v.vy=0;v.vx=0;v.stun=27
+      }else if(a.group&&(!isLast||linking)){
+        v.vy=v.y>0?.8:0;v.vx=dir*.19;v.stun=Math.max(17,v.stun);v.fall=v.bounce=false
+      }else if(!isLast){
         v.vy=m.rise?f.vy+.8:v.y>0?1.3:0
         v.vx=dir*(m.drive?.95:.42)
         if(m.drive&&v.y>0)v.vy=1.65
@@ -531,7 +717,7 @@
       }
       if(!live(v)){v.fall=true;v.vy=8;v.vx=dir*7;v.stun=90;this.freeze=13}
       else if(m.snap&&p){
-        const idx=tv.units.findIndex((u,j)=>j>0&&live(u)&&u.role==='bench')
+        const idx=[a.slot||1,a.slot===2?1:2].find(j=>live(tv.units[j])&&tv.units[j].role==='bench')
         if(idx>0){
           const next=tv.units[idx]
           tv.units[0]=next;tv.units[idx]=v
@@ -544,11 +730,13 @@
       this.meter(tv,damage/315)
       if(p){tv.queue=[];tv.up=0}
       this.shake=Math.max(this.shake,(m.cost?4:m.throw?9:big?5:2))
-      this.effect('hit',x,y,m.rank>=5?f.def.color:'#ffaf17',dir,14,big?1.28:.87)
-      if(isLast&&big)this.effect('ring',x,y,'#fff8b7',dir,12,1.2)
+      const rapid=(m.hits>1&&!isLast)||a.group&&linking
+      this.effect(m.type==='beam'?'scorch':'hit',x,y,m.rank>=5?f.def.color:'#ffaf17',dir,a.group?6:rapid?8:14,
+        a.group?linking?.47:.81:rapid?m.cost?.63:.84:big?1.28:.87)
+      if(isLast&&big&&!linking)this.effect('ring',x,y,'#fff8b7',dir,12,1.2)
       const impact=!isLast?'flurry':m.cost?'crash':m.throw?'throw':m.snap?'snap':m.launch?'launcher':
         m.spike?'spike':m.id.endsWith('k')&&m.rank<5?(big?'heavykick':'kick'):big?'heavy':'hit'
-      this.sound(impact,v,{move:m.id,hit:info.count,combo:tc.combo,fatal:!live(v)})
+      this.sound(impact,v,{move:m.id,team:!!a.group,hit:info.count,combo:tc.combo,fatal:!live(v)})
       if(!live(v))this.sound('defeated',v)
       else if(info.count===1||isLast&&m.hits>2)this.sound('hurt',v,{heavy:big,rapid:!isLast,point:p})
     }
@@ -593,7 +781,13 @@
       cam.y+=clamp((lift-cam.y)*(lift>cam.y?.19:.13),-1.6,1.6)
       // Follow horizontal motion independently. At a wall a wider lens
       // must show more of the arena, but that isn't a sideways camera pan.
-      cam.track+=(clamp((a.x+b.x)/2,320,width-320)-cam.track)*.17
+      let center=(a.x+b.x)/2
+      if(a.action?.group||b.action?.group){
+        const xs=this.cast().filter(u=>u.role==='partner'||u.role==='point').map(u=>u.x)
+        const l=Math.min(...xs),r=Math.max(...xs)
+        center=r-l<484?clamp(center,r-242,l+242):(l+r)/2
+      }
+      cam.track+=(clamp(center,320,width-320)-cam.track)*.17
       const half=320/cam.zoom
       cam.x=clamp(cam.track,half,width-half)
     }
@@ -655,7 +849,7 @@
         for(const u of t.units)this.retreat(u)
         Object.assign(f,{role:'point',x,y:idx?165:0,cool:0,inv:idx?19:0,jumps:idx?1:0})
         t.tagLock=25;t.assistLock=10;t.up=t.combo=t.damage=t.comboTime=t.callTime=0;t.queue=[];t.history=[]
-        t.resetUsed=false;t.route=[];t.lead=f.id
+        t.resetUsed=t.high=false;t.downAt=-100;t.route=[];t.lead=f.id
         t.units.slice(1).forEach(u=>u.cool=0)
         if(idx){this.call(t,'Next up!');this.sound('tag',f,{incoming:true,last:t.units.filter(live).length===1})}
       }
@@ -694,29 +888,32 @@
         this.control(t)
       }
       if(this.cinema)return
+      const starts=this.teams.map(t=>t.units[0].x)
       for(const f of this.cast()){
-        const trail=f.dash||f.action?.m.drive||f.action?.m.cost||f.action?.m.rise
+        const trail=f.superJump&&f.vy>3||f.dash||f.action?.m.drive||f.action?.m.cost||f.action?.m.rise
         if(trail&&this.frame%2===0)f.shadow.unshift({x:f.x,y:f.y,dir:f.dir,pose:pose(f,this)})
         if(!trail||f.shadow.length>4)f.shadow.pop()
         this.advance(f)
       }
-      this.separate();this.moveShots();this.collisions();this.follow()
+      this.separate()
+      for(let side=0;side<2;side++)this.travel(this.point(side),starts[side])
+      this.moveShots();this.collisions();this.follow()
       this.checkKO()
     }
   }
 
   // Dwell in 60 Hz ticks. Take two breaths, add the last row's signature
   // gesture to the second one, then settle. No game RNG or wall clock.
-  const idleFirst=48,idleCount=9
+  const idleFirst=48,idleCount=9,walkFirst=idleFirst+idleCount,walkCount=8
   const rhythms=[
-    [17,10,10,16,10,12, 9,17,9], // Kairo beckons
-    [14,10,9,13,9,11, 10,14,10], // Nyx's scarf catches the wind
+    [17,10,10,16,10,12, 9,17,9], // Kairo stokes an ember
+    [14,10,9,13,9,11, 10,14,10], // Nyx fans her wings
     [19,13,12,17,12,15, 11,17,12], // Brass resets a piston
     [14,9,10,14,10,12, 9,13,9], // Zuri shifts through her ginga
     [18,11,12,16,11,13, 10,16,11], // Rook flexes his claws
     [19,14,12,19,13,16, 13,18,13], // Akari turns her palm
     [18,13,12,18,12,12, 13,13,11], // Hex levitates
-    [13,9,9,12,9,11, 9,11,9]      // Volt nods to the beat
+    [13,9,9,12,9,11, 9,11,9]      // Volt sparks at the fingertips
   ].map(holds=>{
     const cycle=holds.flatMap((duration,index)=>Array(duration).fill(idleFirst+index))
     const accent=holds.slice(6).reduce((n,t)=>n+t,0)
@@ -732,16 +929,16 @@
   }
   const idleTime=game=>game.frame+55-(game.intro||0)
   function pose(f,game){
-    const n=game.frame+f.id*3
     if(f.down)return f.down<5&&live(f)?4:30
     if(!live(f)||f.fall||f.stun)return f.y>0?13:f.hurt?12:29
     if(f.block)return 3
     if(game.winner===f.side&&game.ko<88)return 31
     if(game.intro>55)return game.intro>72?44:47
     if(f.role==='exit')return 6
-    if(f.enter)return 2
+    if(f.enter)return f.flight?(f.enter>f.flight.n*.5?5:6):2
     if(f.action){
       const {m,t,reversal}=f.action,seq=m.anim
+      if(t<0)return 47
       if(t<m.start)return t<=1&&m.start>=6?(f.y?5:f.crouch?4:16):seq[0]
       if(t<m.start+m.active){
         if(reversal)return 15
@@ -756,9 +953,9 @@
     // directly into the landing pose instead of kicking off a second time.
     if(f.y)return f.airdash?6:f.jumps>=2?(f.vy>2?27:6):f.vy>5?5:6
     if(f.crouch||f.lock)return 4
-    if(f.walk)return [32,33,34,35][Math.floor(n/5)%4]
+    if(f.walk)return walkFirst+(Math.round(f.stride*walkCount)%walkCount)
     return idlePose(f.id,idleTime(game),f.side)
   }
-  Object.assign(R,{Match,Scene,pose,idlePose,idleAccent,idleTime,idleFirst,idleCount,clamp,locked,attackbox,hurtbox,active,toward,width})
+  Object.assign(R,{Match,Scene,pose,idlePose,idleAccent,idleTime,idleFirst,idleCount,walkFirst,walkCount,clamp,locked,attackbox,hurtbox,active,toward,width})
 })(globalThis.Riot)
 

@@ -1,5 +1,7 @@
 # Neutral poses for In the Groove
 
+This is the v05 reference. For the current Kairo, Nyx and Volt neutral poses and all eight travel cycles, see [Full Spectrum](evolution-art.md). The source links here preserve the previous designs. The packed atlas links point to the live game.
+
 The built-in imagegen tool made eight transparent 3 by 3 sprite sheets. Each used the original [sheet A model](../ART.md#sprite-sheet-prompts) for that fighter. The full-resolution sources below preserve the poses shown in the [v05 demo](../demos/Rift%20Riot%20v05%20-%20In%20the%20Groove.mp4). [The importer](../tools/stances.cjs) separates figures by alpha, scales each character consistently and registers the feet.
 
 ## Final prompts and source files

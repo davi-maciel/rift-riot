@@ -70,7 +70,7 @@ function simulate(stage,seed,frames,opening=true,trace=false){
           supers.push(f.action.m.id)
           if(superHit&&!superHit.confirmed)misses++
           superHit=f.action
-          if(f.action.m.cost===3)ritual++
+          if(f.action.group){ritual++;supers.push('trinity')}
         }
       }
     }
@@ -90,7 +90,7 @@ function simulate(stage,seed,frames,opening=true,trace=false){
   return {stage,p1,p2,seed,sequence,score,events,skip:stage!==0||!opening}
 }
 function highlights(){
-  return [simulate(0,487,1300),simulate(1,169,1100),simulate(2,446,1100),simulate(3,506,1100),simulate(0,315,6000)]
+  return [simulate(0,93,1300),simulate(1,64,1100),simulate(2,69,1100),simulate(3,11,1100),simulate(0,5,6000)]
 }
 module.exports={simulate,teams,highlights}
 if(require.main===module){

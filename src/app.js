@@ -16,6 +16,8 @@
     constructor(canvas,images){
       this.paint=new Screens(canvas.getContext('2d',{alpha:false}),images)
       this.sound=new Sound()
+      this.renderer='classic'
+      try{if(localStorage.getItem('riot.orbit')==='gpu')this.renderer='gpu'}catch{}
       this.sightings=0
       try{this.sightings=Number(localStorage.getItem('riot.sightings'))&255}catch{}
       this.tick=0;this.mode=0;this.level=1;this.dummy=0;this.trial=0;this.cleared={};this.demo=null
@@ -173,6 +175,23 @@
         this.sound.play('select')
         return
       }
+      if(key==='renderer'){
+        if(this.screen==='home'){
+          this.returnTo={screen:this.screen,index:this.index}
+          this.sound.cut();this.go('tour',7)
+          this.tourTick=0;this.cameo=-1;this.clean=false
+          this.sound.music(7)
+          this.renderer='gpu'
+        }else if((this.screen==='tour'||this.screen==='stage')&&this.index===7||
+                   this.screen==='pause'&&this.game.stage===7){
+          this.renderer=this.renderer==='classic'?'gpu':this.renderer==='gpu'?'split':'classic'
+          this.sound.play('cursor')
+        }else return
+        if(this.renderer!=='split'){
+          try{localStorage.setItem('riot.orbit',this.renderer)}catch{}
+        }
+        return
+      }
       if(key==='tour'&&(this.screen==='home'||this.screen==='stage')){
         this.returnTo={screen:this.screen,index:this.index}
         this.sound.cut();this.go('tour',this.screen==='stage'?this.index:0)
@@ -286,8 +305,8 @@
           if(key==='demo'&&this.mode===3)this.showDemo()
           break
         case 'guide':
-          if(dx||ok)this.page=wrap(this.page+(dx||1),4)
-          if(dy&&(this.page===1||this.page===2))this.guideId=wrap(this.guideId+dy,8)
+          if(dx||ok)this.page=wrap(this.page+(dx||1),5)
+          if(dy&&(this.page===1||this.page===2||this.page===4))this.guideId=wrap(this.guideId+dy,8)
           if(key==='page')this.page=index
           if(key==='face')this.guideId=index
           if(back)this.go(this.lastScreen,this.lastIndex)
@@ -395,17 +414,39 @@
     const a=new Arcade(canvas,images)
     window.game=a
     document.querySelector('#loader').remove()
-    let last=performance.now(),dt=0
+    const recording=location.hash==='#capture'
+    let last=performance.now(),dt=0,ratio=0,dirty=true
     const interval=1000/60
+    // The action layer is always 640 x 360. Composite it once, directly
+    // into the display's pixel grid, with the HUD drawn at display density.
+    // Leave small screens some downsampling for the type, and bound memory
+    // on 4K monitors. Capture tools use a fixed 1280 x 720 for every frame.
+    function fit(){
+      ratio=window.devicePixelRatio||1
+      const target=Math.round(canvas.getBoundingClientRect().width*ratio)
+      const w=Math.max(960,Math.min(2560,target)),h=Math.round(w*9/16)
+      if(canvas.width!==w||canvas.height!==h){
+        canvas.width=w;canvas.height=h
+      }
+      canvas.style.imageRendering=target>w?'pixelated':'auto'
+      dirty=false
+    }
     function animate(time){
+      if(dirty||ratio!==window.devicePixelRatio)fit()
       dt+=clampElapsed(time-last);last=time
       while(dt>=interval){a.update();dt-=interval}
       a.paint.draw(a)
       requestAnimationFrame(animate)
     }
     const clampElapsed=ms=>Math.max(0,Math.min(ms,100))
+    if(!recording){
+      fit()
+      const resize=()=>{dirty=true}
+      if(window.ResizeObserver)new ResizeObserver(resize).observe(canvas)
+      else window.addEventListener('resize',resize)
+    }
     a.paint.draw(a)
-    if(location.hash!=='#capture')requestAnimationFrame(animate)
+    if(!recording)requestAnimationFrame(animate)
   }
   R.Arcade=Arcade
   main().catch(error=>{

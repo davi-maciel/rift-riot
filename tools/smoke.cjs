@@ -53,7 +53,7 @@ async function run(){
     await key('s','Enter');await check('guide')
     await snap('guide1')
     await key('d');await snap('guide2')
-    await key('d');await snap('guide3');await key('d');await snap('guide0')
+    await key('d');await snap('guide3');await key('d');await snap('guide4');await key('d');await snap('guide0')
     await key('Escape','w','w','Enter')
     await check('home')
     await key('s','s','s','Enter','r','Enter')

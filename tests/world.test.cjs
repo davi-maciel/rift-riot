@@ -107,6 +107,7 @@ test('each chapter in the video contains its actual crossing and the reel lands 
         for(const e of g.sounds){
           if(e.type==='arrival')arrivals.push(e.stage)
           if(e.hit&&Riot.moves[e.move].cost)landed.add(e.move)
+          if(e.hit&&e.team)landed.add('trinity')
           if(e.type==='ko')ko=e
         }
       }

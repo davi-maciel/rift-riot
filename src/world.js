@@ -61,13 +61,45 @@
       this.pan=((m.track??m.x)-480)*(low?.38:1)
       this.air=m.y*(low?.38:1)
       c.save();c.imageSmoothingEnabled=false
-      this[stages[s]]()
+      if(s===7&&p.renderer&&p.renderer!=='classic')this.orbitFrame()
+      else this[stages[s]]()
       // Keep dark silhouettes distinct even in the sky and molten-metal sets.
       const wash=['#1f0b3e22','#12133917','#1008341c','#061c442c','#170f4b35','#060e3421','#230c2d2f','#09063018'][s]
       p.rect(0,0,640,360,p.grad(0,0,0,360,'#0607224a',wash,wash,'#09072557'))
       p.rect(0,309,640,51,p.grad(0,309,0,360,'#04011c00','#04011ca3'))
       c.restore()
       return this.floor
+    }
+    orbitFrame(){
+      const {p,c}=this
+      let gpu
+      if(!this.gpuError){
+        try{
+          if(!this.gpu)this.gpu=new R.Orbit(this.img)
+          gpu=this.gpu.render(this)
+        }catch(err){
+          this.gpuError=err.message
+          console.warn('Orbit Break is using the painted scenery.',err.message)
+        }
+      }
+      this.fallback=!gpu
+      if(!gpu){this.orbit();return}
+      const split=p.renderer==='split'
+      if(split)this.orbit()
+      c.save()
+      if(split){
+        c.beginPath();c.rect(320,0,320,360);c.clip()
+      }
+      c.drawImage(gpu,0,0,640,360)
+      this.rescue()
+      c.restore()
+      if(split){
+        p.rect(319,0,2,360,'#fff6e6')
+        p.bar(236,250,75,16,'#100929dd')
+        p.bar(325,250,75,16,'#100929dd')
+        p.label('CANVAS',276,258,9.5,R.cream,'center')
+        p.label('WEBGL 2',365,258,9.5,R.aqua,'center')
+      }
     }
     front(){
       if(this.low)return
@@ -95,7 +127,10 @@
       c.translate(x,y)
       if(angle)c.rotate(angle)
       if(dir!==1)c.scale(dir,1)
-      c.drawImage(this.img[key],sx,sy0,sw,sh,-w*ax,-h*ay,w,h)
+      if(!this.animatedTile(id,w,h,ax,ay)){
+        c.drawImage(this.img[key],sx,sy0,sw,sh,-w*ax,-h*ay,w,h)
+        if(h>0&&w>=8)this.parts(id,w,h,ax,ay)
+      }
       c.restore()
     }
     // Return an image-space transform expressed in the art director's 872 x

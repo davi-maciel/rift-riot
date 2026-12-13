@@ -5,7 +5,7 @@
   const desc=['One battle against the CPU','Win eight battles to clear the circuit','Two players on this device','Practice combos with endless health','Controls, move lists and combo routes']
   const levels=['Rookie','Normal','Expert','Master']
   const dummies=['Stand','Block','Low guard','Jump','CPU','Player 2']
-  const guides=['Controls','Moves','Combos','Advanced']
+  const guides=['Controls','Moves','Combos','Advanced','Style']
   function lessonInput({label,buttons},method,facing=1){
     if(method==='keyboard'&&facing===1)return label
     const keys=controls[method]
@@ -14,16 +14,16 @@
     return [...directions,...keys].filter((_,i)=>buttons&(1<<i)).join('+')
   }
   const effects={
-    cmd0:'Lunging punch',cmd1:'Low slide',cmd2:'Armored overhead',cmd3:'Double overhead',
+    trinity:'1 bar per survivor',cmd0:'Lunging punch',cmd1:'Low slide',cmd2:'Armored overhead',cmd3:'Double overhead',
     cmd4:'Wall bounce',cmd5:'Two-palm strike',cmd6:'Pulls rival in',cmd7:'Knee launcher',
     flare:'Fast fireball',burn:'Three-hit rush',rise:'Rising reversal',recoil:'Backstep into kick',
-    ice:'Two-hit disc',glide:'Low slide',geyser:'Ice pillar',blink:'Teleport behind',
+    ice:'Two-hit disc',glide:'Low slide',geyser:'Freezing pillar',blink:'Teleport behind',
     rocket:'Two-hit blast',armor:'Armor + wall bounce',quake:'Armored low shockwave',press:'Command throw',
     ring:'Returning wave',spin:'Four-hit rush',wheel:'Rising spin',flip:'Overhead heel drop',
     claw:'Short-range wave',fang:'Overhead pounce',roar:'Close shockwave',maul:'Command throw',
-    petal:'Triple volley',fan:'Advancing combo',bloom:'Rising reversal',ward:'Counter stance',
+    petal:'Crane spread',fan:'Advancing combo',bloom:'Rising reversal',ward:'Counter stance',
     orb:'Slow three-hit orb',rift:'Tracking pillar',abyss:'Close vortex',warp:'Teleport behind',
-    bolt:'Fast electric shot',spark:'Four-hit dash',storm:'Rising reversal',zip:'Backstep into dive'
+    bolt:'Bouncing arc',spark:'Four-hit dash',storm:'Rising reversal',zip:'Backstep into dive'
   }
   function notation(b){
     const arrow=(b&B.down?'D':b&B.up?'U':'')+(b&B.left?'L':b&B.right?'R':'')
@@ -61,6 +61,17 @@
       c.restore()
       this.zone(x,y-1,w+12,h+1,'choice',index)
     }
+    orbitSwitch(a,x,y,home=false){
+      const fallback=!home&&a.renderer!=='classic'&&this.world?.fallback
+      const label=home?'GPU stage':fallback?'WebGL unavailable':'Orbit Break'
+      const status=home?'Orbit Break':fallback?'2D':a.renderer==='classic'?'Canvas':a.renderer==='gpu'?'WebGL 2':'Split'
+      this.bar(x,y,178,24,ink+'ed',8)
+      this.bar(x-4,y,3,24,gold,8)
+      this.glyph(R.binding('G',this.scheme),x+19,y+12,15)
+      this.label(label,x+35,y+12,9.5,cream,'left',fallback?109:76)
+      this.label(status,x+169,y+12,9.5,gold,'right',66)
+      this.zone(x-4,y-1,191,26,'renderer')
+    }
     home(a){
       const c=this.c,t=this.now
       c.drawImage(this.img.title,0,0,640,360)
@@ -74,6 +85,7 @@
       this.label('3  ON  3     /     TAG TEAM ARCADE',112,155,9.6,cream,'center')
       for(let i=0;i<modes.length;i++)this.option(modes[i],26-i*2,169+i*27,146,a.index===i,i,23)
       this.text(desc[a.index],19,315,11.5,'#fff','left','Condensed',0,2)
+      this.orbitSwitch(a,442,273,true)
       this.promptShortcut(a)
       this.footer([['W S','Move'],['Enter','Select','ok'],['V','Watch CPU','watch'],['B','Tour','tour'],['N','Sound lab','studio'],['M',a.sound.mute?'Sound off':'Sound on','mute'],['F','Full screen','fullscreen']])
     }
@@ -83,9 +95,9 @@
       c.save()
       // Keep a square above the nameplate. Start the deep diagonal below
       // eye level, well clear of the face even on the wide silhouettes.
-      this.poly([0,31,223,31,203,173,135,333,0,333],color)
-      this.poly([0,31,217,31,197,173,129,333,0,333],ink);c.clip()
-      this.face(u.id,-2,33,220,220,!!side)
+      this.poly([0,31,228,31,225,160,135,333,0,333],color)
+      this.poly([0,31,222,31,219,160,129,333,0,333],ink);c.clip()
+      this.face(u.id,0,33,220,220,!!side)
       this.rect(0,175,220,79,this.grad(0,175,0,252,'#08082100','#080821a0',ink))
       for(let i=0;i<8;i++)this.bar(6+i*24,252,1,80,color+'21',35)
       c.restore()
@@ -108,7 +120,8 @@
         this.zone(x+2,y,68,76,'pick',i)
       }
       this.circle(579,228,55,'#05032191',0,.15)
-      const previewScale=Math.min(.81*u.scale,54/[53,68,72,59,85,57,67,49][u.id])
+      const previewScale=Math.min(.81*u.scale,54/[60,79,72,59,85,57,67,62][u.id])
+      this.emblem(u.id,t,579,227,-1,previewScale)
       this.sprite(u.id,R.idlePose(u.id,t,side),579,227,-1,previewScale)
       this.gesture(u.id,t,side,579,227,-1,previewScale)
       this.label('HP   '+u.hp,576,246,11,cream,'center')
@@ -141,6 +154,7 @@
       this.rect(0,0,640,201,this.grad(0,0,0,197,'#06081dbe','#070b2200','#04052a27','#070620df'))
       this.rect(0,184,640,150,this.grad(0,184,0,332,'#070620df','#131455','#0f093d'))
       this.header('Select arena',modes[a.mode])
+      if(a.index===7)this.orbitSwitch(a,432,55)
       this.big(s.name,27,145,35,cream,'left',5,361)
       this.label(s.tag,30,171,11,s.tint)
       this.bar(489,121,123,18,ink+'d8',7)
@@ -178,6 +192,7 @@
       if(a.clean){this.zone(0,0,640,360,'ok');return}
       this.rect(0,0,640,74,this.grad(0,0,0,74,'#060723d9','#07092700'))
       this.bar(-10,11,175,22,ink,8)
+      if(a.index===7)this.orbitSwitch(a,215,12)
       this.big('Stage tour',14,22.5,16,cream)
       this.label('0'+(a.index+1)+'  /  08',153,22,10,gold,'right')
       this.label('Sightings   '+stages.filter((_,i)=>a.sightings&(1<<i)).length+' / '+stages.length,617,19,10.6,gold,'right')
@@ -251,11 +266,11 @@
       this.menuBG()
       this.header('Fighter guide',guides[i]+'    /    0'+(i+1))
       guides.forEach((name,k)=>{
-        this.bar(25+k*85,50,80,21,i===k?gold:ink)
-        this.big(name,65+k*85,60,12,i===k?ink:cream,'center')
-        this.zone(25+k*85,49,85,23,'page',k)
+        this.bar(22+k*69,50,64,21,i===k?gold:ink)
+        this.big(name,54+k*69,60,12,i===k?ink:cream,'center')
+        this.zone(22+k*69,49,69,23,'page',k)
       })
-      if(i===1||i===2){
+      if(i===1||i===2||i===4){
         for(let k=0;k<8;k++){
           const x=376+k*30
           this.face(k,x,47,28,27)
@@ -284,12 +299,12 @@
         })
         const hints=[
           ['Guard','Hold back. Add down for low attacks.'],
-          ['Movement','Double tap a side to dash. Jump twice or dash midair.'],
+          ['Movement','Double tap a side to dash. See Style for air movement.'],
           ['Launcher','Press down + heavy punch. Tap up on hit to chase.'],
           ['Push block','Press dash during block stun to create space.'],
           ['Tag','Hold down and tap an assist to switch fighters.'],
           ['Relay','Tag during a connecting hyper to spend another bar.'],
-          ['Team hyper','Down + hyper spends three bars with your full team.']
+          ['Team hyper','Down + hyper. Each survivor uses their own hyper for one bar.']
         ]
         hints.forEach(([title,line],j)=>{
           this.label(title,336,88+j*33,10.5,aqua)
@@ -333,13 +348,43 @@
         this.text('Press the next attack on impact. For a relay, switch while your first hyper is hitting.',31,300,11.8,cream,'left','Condensed')
         this.label(method==='keyboard'?'Training     /     T   Next combo       G   Watch demo       R   Reset positions':
           'Pause in training to choose a combo, watch the demo or reset positions.',31,317,10,aqua)
+      }else if(i===4){
+        this.bar(24,89,579,87,ink+'ce')
+        this.face(u.id,32,92,79,79)
+        this.big(u.name,124,107,22,u.color)
+        this.label(u.trait,581,107,12,gold,'right')
+        this.text(u.air,124,131,13.3,cream,'left','Condensed',0,0,459)
+        this.text(u.tactic,124,152,13.3,aqua,'left','Condensed',0,0,459)
+        const routes=[
+          ['Medium strike',[B.lp,B.lk],'Repeat a light punch or kick after it hits or is blocked.'],
+          ['Dash',[B.lp|B.hp],'Press both punches to dash. During guard this pushes the rival away.'],
+          ['Direct tag',[B.lp|B.lk,B.hp|B.hk],'Press both lights for partner 1 or both heavies for partner 2.'],
+          ['Guard counter',[B.a1,B.a2],'During guard, spend a bar to switch into an assist attack.'],
+          ['Team hyper',[B.down|B.hyper],'Each survivor casts a signature. Leave room for close-range fighters.']
+        ]
+        routes.forEach(([name,buttons,how],j)=>{
+          const y=198+25*j
+          this.bar(23,y-11,586,22,ink+'b9',5)
+          this.big(name,34,y,12.4,cream)
+          let x=136
+          for(const [i,mask] of buttons.entries()){
+            if(i){this.label('or',x+9,y,8.5,aqua,'center');x+=21}
+            if(this.onPad)x=this.chord(chord(mask,method),x,y,15)
+            else{
+              const label=['A','D','W','S',...controls.keyboard].filter((_,i)=>mask&(1<<i)).join('+')
+              this.label(label,x,y,10,gold)
+              x+=label.length*7
+            }
+          }
+          this.text(how,249,y,11.5,cream,'left','Condensed',0,0,347)
+        })
       }else{
         const tech=[
-          ['Super jump','Down, then up','Tap down just before a jump for extra height and range.'],
+          ['Super jump','Down, then up','From the floor, tap down then up for one high, steerable arc.'],
           ['Throw break',grab,'Press throw as the rival grabs you. Command throws cannot be broken.'],
           ['Sky throw','Jump + '+grab,'Catch an airborne rival at close range.'],
           ['Rush cancel',dash+' on hit','Spend one bar to dash out of a hit and restart your chain once.'],
-          ['Snapback',first+' + '+second,'Spend one bar on a strike that forces in a rival teammate.'],
+          ['Snapback',first+' + '+second,'Force in rival 1 for one bar. Hold back to choose rival 2.'],
           ['Burst',first+' + '+second+' while hit','Spend two bars to break a combo outside of an enemy hyper.'],
           ['Red health','Down + '+first+' or '+second,'Send a hurt fighter to the bench to recover the red part of their life.']
         ]
@@ -358,10 +403,9 @@
           }else this.label(btn,138,y,10.5,gold,'left',99)
           this.text(how,244,y,11.5,cream,'left','Condensed',0,0,356)
         })
-        this.label(method==='keyboard'?'Use left Shift for P1, right Shift for P2, or press both assists together.':
-          'Use either assist to tag. Press both together for a snapback or burst.',30,311,10,aqua)
+        this.label('Use the Style page for air options, medium strikes, direct tags and guard counters.',30,311,10,aqua)
       }
-      this.footer([['A D','Page'],...(i===1||i===2?[['W S','Fighter']]:[]),['Enter','Next page','ok'],['Esc','Return','back']])
+      this.footer([['A D','Page'],...(i===1||i===2||i===4?[['W S','Fighter']]:[]),['Enter','Next page','ok'],['Esc','Return','back']])
     }
     training(a){
       const g=a.game,t=g.teams[0],c=this.c,m=t.lastMove
@@ -424,6 +468,7 @@
       const y=182-list.length*gap/2
       this.big('Pause',320,y-28,30,cream,'center',4)
       list.forEach((name,i)=>this.option(name,217,y+i*gap,191,i===a.index,i,gap-4))
+      if(a.game.stage===7)this.orbitSwitch(a,442,273)
       this.promptShortcut(a)
       this.footer([['W S','Move'],['Enter','Select','ok'],['Esc','Resume','back'],['N','Sound lab','studio'],['M',a.sound.mute?'Sound off':'Sound on','mute'],['F','Full screen','fullscreen']])
     }
@@ -467,6 +512,7 @@
     }
     draw(a){
       this.begin(a.tick)
+      this.renderer=a.renderer
       this.scheme=a.input.method
       this.onPad=R.isPad(this.scheme)
       this.assistLabels=[null,null]

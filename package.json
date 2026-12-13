@@ -16,7 +16,11 @@
     "worldcheck": "node tools/worldcheck.cjs",
     "library": "node tools/library.cjs",
     "archivecheck": "node tools/archivecheck.cjs",
-    "stagebook": "node tools/stagebook.cjs"
+    "combatbook": "node tools/combatbook.cjs",
+    "stagebook": "node tools/stagebook.cjs",
+    "orbitcheck": "node tools/orbitcheck.cjs",
+    "pixelcheck": "node tools/pixelcheck.cjs",
+    "art": "node tools/atlas.cjs && node tools/atlas.cjs art/evolution/spirits spirits && node tools/stances.cjs && node tools/evolution.cjs && node tools/effects.cjs"
   },
   "devDependencies": {
     "playwright": "^1.58.0",

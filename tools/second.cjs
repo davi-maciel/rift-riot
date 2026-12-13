@@ -6,14 +6,14 @@ require('../src/bot.js')
 const {Match,Bot}=Riot
 // stage, bpm, bars, offset in bars, teams, seed
 const order=[
-  [5,114,8,16,[1,6,3],[0,4,5],81],
-  [3,152,9,24,[4,0,2],[3,7,1],188],
-  [6,144,9,16,[2,6,7],[5,3,1],513],
-  [0,126,8,24,[3,5,4],[2,0,7],511],
-  [2,162,10,32,[7,2,3],[6,0,1],329],
-  [1,109,6,16,[5,1,7],[4,6,3],166],
-  [4,136,8,24,[0,2,6],[1,7,3],39],
-  [7,174,14,32,[6,7,4],[2,0,5],204]
+  [5,114,8,16,[1,6,3],[0,4,5],5],
+  [3,152,9,24,[4,0,2],[3,7,1],1],
+  [6,144,9,16,[2,6,7],[5,3,1],2],
+  [0,126,8,24,[3,5,4],[2,0,7],6],
+  [2,162,10,32,[7,2,3],[6,0,1],4],
+  [1,109,6,16,[5,1,7],[4,6,3],3],
+  [4,136,8,24,[0,2,6],[1,7,3],3],
+  [7,174,14,32,[6,7,4],[2,0,5],7]
 ]
 let at=0
 const chapters=order.map(([stage,bpm,bars,offset,p1,p2,seed])=>{
@@ -44,7 +44,7 @@ function match(ch,seed=ch.seed,decider=false){
   return {...config,sequence,first,won:game.winner,encore:game.scene.encore}
 }
 function clips(){
-  return chapters.map(ch=>({...ch,game:match(ch),decider:ch.stage===7?match(ch,47,true):null}))
+  return chapters.map(ch=>({...ch,game:match(ch),decider:ch.stage===7?match(ch,4,true):null}))
 }
 module.exports={match,clips,chapters,frames}
 

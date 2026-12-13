@@ -5,11 +5,12 @@ const {mkdirSync}=require('node:fs')
 const {resolve}=require('node:path')
 const silhouettes=require('./silhouettes.cjs')
 const root=resolve(__dirname,'..'),out=resolve(root,'assets/stances')
-const heights={kairo:145,nyx:123,brass:134,zuri:138,rook:125,akari:146,hex:138,volt:144}
+const heights={kairo:145,nyx:117,brass:134,zuri:138,rook:125,akari:146,hex:138,volt:119}
 const width=184,height=164,pivot=92,floor=158
 
 async function pack(name){
-  const {data,info}=await sharp(resolve(root,'art/stances',name+'.png')).ensureAlpha().raw().toBuffer({resolveWithObject:true})
+  const {data,info}=await sharp(['kairo','nyx','volt'].includes(name)
+    ?resolve(root,'art/evolution/fighters',name+'Idle.png'):resolve(root,'art/stances',name+'.png')).ensureAlpha().raw().toBuffer({resolveWithObject:true})
   const {sorted,label}=silhouettes(data,info.width,info.height,3)
   if(sorted.length!==9||sorted.some(box=>box.count<20000))throw Error('Check silhouettes on '+name)
   const scale=heights[name]/sorted.map(box=>box.height).sort((a,b)=>a-b)[4]

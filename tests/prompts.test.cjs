@@ -19,9 +19,9 @@ test('recognizes Sony names and vendor IDs with Xbox-style fallback',()=>{
   }
 })
 test('menu symbols and combat commands use the same standard pad buttons',()=>{
-  const keys=['Enter','Esc','C','R','Z','V','B','N','M','P']
-  assert.deepEqual(keys.map(k=>binding(k,'ps4')),['cross','circle','square','triangle','triangle','L1','R1','Share','L3','R3'])
-  assert.deepEqual(keys.map(k=>binding(k,'xbox')),['xbA','xbB','xbX','xbY','xbY','LB','RB','View','LS','RS'])
+  const keys=['Enter','Esc','C','R','Z','V','B','N','M','P','G']
+  assert.deepEqual(keys.map(k=>binding(k,'ps4')),['cross','circle','square','triangle','triangle','L1','R1','Share','L3','R3','L2'])
+  assert.deepEqual(keys.map(k=>binding(k,'xbox')),['xbA','xbB','xbX','xbY','xbY','LB','RB','View','LS','RS','LT'])
   assert.deepEqual(keys.map(k=>binding(k,'keyboard')),keys)
   assert.deepEqual(controls.ps4,['square','cross','triangle','circle','R1','R2','L1','L2','R3','L3'])
   assert.deepEqual(chord(B.down|B.hp,'ps4'),['down','triangle'])

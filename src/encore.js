@@ -251,11 +251,15 @@
       for(let side of [-1,1]){arm(side,1);arm(side,0)}
       this.tile('kraken',x,y,w,0)
       const k=.68+.22*sin(t*2.88)+this.pulse*.19
+      const lids=R.motionCel('kraken',t,0,this.pulse>.35||this.boost<.93)
       p.glow(x,y-w*.28,46,'#41fff899')
       for(const side of [-1,1]){
-        const ex=x+side*w*.17,ey=y+w*.082
-        p.glow(ex,ey,30*k,'#ff97469c')
-        this.glint(ex+side*5,ey,9,'#fff276',k)
+        const ex=x+side*w*.155,ey=y+w*.018
+        if(lids!==2){
+          const intensity=lids===1?k*.28:k
+          p.glow(ex,ey,29*intensity,lids===3?'#55dcff89':'#ff974684')
+          this.glint(ex,ey,7,lids===3?'#98ffff':'#ffef8e',intensity)
+        }
         arm(side,2)
       }
       for(let i=0;i<30;i++){

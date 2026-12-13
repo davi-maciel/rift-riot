@@ -4,7 +4,7 @@
   // The lesson player submits the same button edges used by a human.
   // Each entry specifies the buttons, displayed keys and expected hit.
   const common={
-    lp:[B.lp,'J'],lk:[B.lk,'K'],hp:[B.hp,'U'],hk:[B.hk,'I'],
+    lp:[B.lp,'J'],mp:[B.lp,'J'],lk:[B.lk,'K'],hp:[B.hp,'U'],hk:[B.hk,'I'],
     clp:[B.down|B.lp,'S+J'],clk:[B.down|B.lk,'S+K'],chp:[B.down|B.hp,'S+U'],
     up:[B.up,'W'],dash:[B.dash,'Space'],
     alp:[B.lp,'J'],alk:[B.lk,'K'],ahp:[B.hp,'U'],ahk:[B.hk,'I'],
@@ -20,9 +20,9 @@
   ]
   const signatures=[
     [['lp lk cmd forward',[1,9,19,37]],['clk hp hk down hyper',[1,14,29,45,62]]],
-    [['clk cmd back',[1,14,30]],['lp lp forward hyper',[1,9,17,33]]],
+    [['clk cmd back',[1,14,30]],['lp mp forward hyper',[1,9,17,33]]],
     [['lk cmd hk down',[1,12,36,54]],['lp lk hp forward hyper',[1,9,19,34,50]]],
-    [['lp lk cmd hk',[1,9,19,43]],['lp lp lk hp forward hyper',[1,9,17,27,41,57]]],
+    [['lp lk cmd hk',[1,9,19,43]],['lp mp lk hp forward hyper',[1,9,17,27,41,57]]],
     [['clp lk cmd forward',[1,9,19,38]],['clk hp down hyper',[1,15,31,54]]],
     [['clk cmd down',[1,13,35]],['lp lk hp neutral hyper',[1,9,19,34,56]]],
     [['lp lk cmd back',[1,9,19,39]],['lk hp neutral hyper',[1,12,28,52]]],

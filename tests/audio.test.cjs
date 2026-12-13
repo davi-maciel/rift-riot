@@ -81,12 +81,14 @@ test('each special, command normal, signature and team hyper has matching actor 
       const called=f.name.toLowerCase()+'.'+(id==='trinity'?'team':id)
       assert.ok(onset.some(x=>x.key===called),called)
       if(id==='trinity'||m.cost)assert.ok(onset.some(x=>x.key===(m.cost===3?'team':'hyper')))
-      for(let i=1;i<=m.start;i++){
+      const action=unit.action.m
+      if(id==='trinity')assert.equal(action.id,f.hyper)
+      for(let i=1;i<=action.start;i++){
         g.sounds=[];g.act(unit)
-        assert.equal(g.sounds.some(s=>s.type==='technique'),i===m.start,id)
+        assert.equal(g.sounds.some(s=>s.type==='technique'),i===action.start,id)
       }
       const released=g.sounds.flatMap(s=>sheet.cues(s,.64))
-      assert.ok(released.some(x=>x.key==='move_'+id&&banks.effects[x.key]),id)
+      assert.ok(released.some(x=>x.key==='move_'+action.id&&banks.effects[x.key]),id)
       seen.add(id)
     }
   }

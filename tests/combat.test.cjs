@@ -52,7 +52,8 @@ test('quarter circles, double tap dash, super jump, double jump and air dash',()
   play(n,4,{0:B.right,2:B.right});assert.ok(n.point(0).dash)
   play(n,16);play(n,5,{0:B.down,3:B.up})
   assert.ok(n.point(0).vy>12)
-  play(n,4,{2:B.up});assert.equal(n.point(0).jumps,2)
+  play(n,4,{2:B.up});assert.equal(n.point(0).jumps,1)
+  const v=match(7,240);play(v,12,{0:B.up,7:B.up});assert.equal(v.point(0).jumps,2)
   play(n,2,{1:B.dash});assert.equal(n.point(0).airdash,1)
 })
 test('all 32 skills connect or deflect, all eight supers hit and spend meter',()=>{
@@ -66,7 +67,8 @@ test('all 32 skills connect or deflect, all eight supers hit and spend meter',()
       assert.equal(move.id,key>=0?def.skills[key]:b===B.hyper?def.hyper:'trinity')
       if(move.cost)assert.equal(m.teams[0].meter,5-move.cost)
       play(m,190,{},move.counter?{1:B.hp}:{})
-      assert.equal(m.teams[0].best,move.volley||move.hits,move.name)
+      const hits=move.id==='trinity'?m.teams[0].units.reduce((sum,u)=>sum+moves[u.def.hyper].hits,0):move.volley||move.hits
+      assert.equal(m.teams[0].best,hits,move.name)
       assert.ok(!m.shots.length)
     }
   }
@@ -74,7 +76,7 @@ test('all 32 skills connect or deflect, all eight supers hit and spend meter',()
 test('assists leave, get a cooldown, can tag and regenerate bench health',()=>{
   const m=match()
   m.step(B.a2,0);assert.equal(m.teams[0].units[2].role,'assist')
-  play(m,85)
+  play(m,115)
   assert.ok(m.teams[0].units[2].cool>0)
   assert.equal(m.teams[0].units[2].role,'bench')
   const prev=m.point(0);prev.hp=500
@@ -116,7 +118,7 @@ test('seeded 3v3 CPU bouts end and preserve invariants',()=>{
         assert.equal(t.units.filter(f=>f.role==='point').length,1)
         for(const f of t.units){
           const sprite=pose(f,m)
-          assert.ok(Number.isInteger(sprite)&&sprite>=0&&sprite<Riot.idleFirst+Riot.idleCount)
+          assert.ok(Number.isInteger(sprite)&&sprite>=0&&sprite<Riot.walkFirst+Riot.walkCount)
           assert.ok(Number.isFinite(f.x+f.y)&&f.y>=0&&f.hp>=0&&f.hp<=f.def.hp)
         }
       }
@@ -213,8 +215,10 @@ test('each of 24 selectable assist moves comes out, connects and survives the co
     const assists=[{[f.id]:choice}]
     const m=new Match({p1:[(f.id+1)%8,f.id,(f.id+2)%8],p2:[2,4,6],skip:true,assists})
     m.point(0).x=444;m.point(1).x=517
-    m.step(B.a1);play(m,7)
+    m.step(B.a1)
     const partner=m.teams[0].units[1]
+    assert.ok(partner.enter>0)
+    play(m,partner.enter)
     assert.equal(partner.action.m.id,choice)
     play(m,280)
     assert.ok(m.teams[0].best>0,choice)

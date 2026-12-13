@@ -4,6 +4,12 @@ A three-on-three arcade fighter with eight voiced fighters, eight evolving arena
 
 **[Download Rift Riot.html](Rift%20Riot.html)** and open it in a desktop browser to play offline. On GitHub, choose **Download raw file** on the file page. The single file includes all eight fighters, stages, voices and music. No install or server is required.
 
+**[Watch Full Spectrum](demos/Rift%20Riot%20v06%20-%20Full%20Spectrum.mp4)** for all eight signature hypers, three different team attacks, incoming assists, the super jump and a side-by-side look at Orbit Break. The game runs at 60 simulation ticks per second. The footage uses the game's music, voices and hit sounds.
+
+**Try it on a PS4 controller.** Press a button after connecting. Click **R3** on the title screen to pick PlayStation prompts. Use **R1** for a special, **R2** for your hyper, or **↓ + R2** for a team hyper. Each available fighter performs their own signature for one bar.
+
+[![Eight fighters performing their signature hypers](docs/signatures.png)](docs/signatures.png)
+
 **[Watch In the Groove](demos/Rift%20Riot%20v05%20-%20In%20the%20Groove.mp4)** for the controller prompts, eight new stances and the jump camera in motion.
 
 For the source, videos and soundtracks, choose **Code → Download ZIP** and extract the archive. Open `index.html` for the source game or `demos/index.html` to compare the recordings.
@@ -20,7 +26,9 @@ For the source, videos and soundtracks, choose **Code → Download ZIP** and ext
 
 ## Explore the arenas
 
-Press **B** at the title screen or arena select to open **Stage Tour**. Use **A/D** to switch arenas, **W/S** to jump among the four chapters, **Enter** to hide or restore the controls and **Esc** to return. On a controller, press RB to enter. On touchscreens, tap Tour.
+Press **B** at the title screen or arena select to open **Stage Tour**. Use **A/D** to switch arenas, **W/S** to jump among the four chapters, **Enter** to hide or restore the controls and **Esc** to return. On a controller, press R1 or RB to enter. On touchscreens, tap Tour.
+
+Press **G** or **L2 / LT** on the title screen to try **Orbit Break** in WebGL 2. Press the same button again to see the GPU and original views side by side, then again to return to the original. You can also switch at arena select or while paused on Orbit Break. [See the comparison and technical notes](STAGES.md#orbit-break-in-webgl-2).
 
 Every arena has a hidden visitor. Look for the hint at arena select. A gold diamond marks a discovery. For an easy first one, pick **Cloud Express** and tap **Q** during a fight. Press **R** in Stage Tour to replay a visitor you have found.
 
@@ -36,7 +44,7 @@ At arena select, press **Z** to customize assists. Use W and S to select a fight
 - **Arcade** takes the same team through all eight arenas, starting at your chosen stage.
 - **Local versus** lets two players draft teams and share one device.
 - **Training** offers regenerating health, refilling meter, input history, hitboxes and ten combo lessons per fighter. Press **T** to cycle challenges and **G** to watch or stop a slow demonstration. Tap the next gold input as the previous move lands. Correct steps light up blue. Press **R** to reset positions or Esc for dummy settings. Watching a demonstration preserves your personal best.
-- **Fighter guide** shows the controls, each character's moves and advanced techniques. Press C in a match to open the current fighter's moves. Use A and D to change pages, W and S to select a fighter on the Moves and Combos pages.
+- **Fighter guide** shows the controls, each character's moves and advanced techniques. Press C in a match to open the current fighter's moves. Use A and D to change pages, W and S to select a fighter on the Moves, Combos and Style pages. The Style page explains each fighter’s movement and tactics.
 - Press **V** at the main menu to watch a CPU match, **M** to mute audio or **F** for fullscreen. Sound starts on first interaction.
 
 ## Sound Lab
@@ -73,11 +81,12 @@ Touch devices show a virtual controller during combat. Slide your thumb around t
 
 ## Build a combo
 
-Get close, then press each attack as the last one hits. A plus sign means to hold the direction while pressing the button. The examples use Player 1 controls.
+Face right, get close, then press each attack as the last one hits. A plus sign means to hold the direction while pressing the button. The examples use Player 1 controls.
 
 | Route | Inputs |
 |---|---|
 | Basic chain | J → K → U → I |
+| Nyx ice combo | J → J → D + L → O |
 | Low starter | S + K → U → I |
 | Hyper cancel | J → K → U → O |
 | Air chase | J → K → S + U → W → J → K → U → I |
@@ -88,15 +97,27 @@ Get close, then press each attack as the last one hits. A plus sign means to hol
 
 Lessons 7 and 8 feature a command move and a special-to-hyper combo for the current fighter. For instance, with Kairo facing right, try **J → K → D + U → D + L** to cancel Flash Knuckle into Burn Drive. With Volt, try **S + K → U → D + L → O** to link Overclock into High Voltage.
 
-- Hold back to guard. Hold down and back for lows. Press dash while blocking to push the attacker away. Throw at the same time as the other player to break an ordinary throw.
-- Tap a direction twice to dash. Tap down before jumping for a super jump. You can jump a second time and dash once in the air.
-- Hold forward with heavy punch for a character-specific strike. Down + heavy punch launches. Tap jump as it connects to follow the opponent into the air.
+- Hold back to guard. Hold down and back for lows. Press dash or both punches while blocking to push the attacker away. Throw as the rival grabs you to break an ordinary throw.
+- Tap a side twice to dash, or press both punches (**J + U**, **□ + △**). Tap down, release it, then tap up within eight ticks for a super jump. It launches from the ground and reaches about 236 stage pixels. A regular jump reaches 105. Extra jumps are fighter-specific and only follow a regular jump.
+- Repeat the same light punch or kick on hit or block to chain into a medium strike. Try this standing, low or in the air. Hold forward with heavy punch for a character-specific strike. Down + heavy punch launches. Tap up as it connects to follow the rival into the air.
 - Use special by itself or with forward, down or back. The four specials also accept quarter-circle forward + punch or kick, then quarter-circle back + punch or kick, respectively.
-- Call a teammate with an assist button. Hold down while calling to switch fighters. A benched teammate recovers the red portion of the life bar. An active assist can take damage.
-- A hyper spends one bar. Switch while a hyper is connecting to spend another bar and chain the incoming fighter's hyper. Down + hyper spends three bars for a team attack when all three fighters are alive and available.
-- Dash on a confirmed strike to spend a bar and restart the chain once per combo. Both assists together spend one bar for a snapback that forces a reserve onto the field. In hit stun, the same input spends two bars to escape a non-hyper combo.
+- Call a teammate with an assist button. They fly in from outside the camera and start their support move on landing. Hold down with an assist to switch. Both lights together tag partner one. Both heavies tag partner two. During block stun an assist spends one bar on a guard counter. Benched teammates recover the red part of the life bar.
+- A solo hyper costs one bar. Tag during a connecting hyper to spend one more bar on the incoming fighter's hyper. A relay changes who you control.
+- For a team hyper, hold down and press hyper or both assists. All surviving partners must be on the bench. Each survivor spends one bar and performs their own signature. The partners enter the attack nine simulation ticks apart. A punch flurry can miss at a distance where a fire stream still connects. With only the lead left, down + hyper uses their solo move.
+- Dash on a confirmed hit to spend a bar and restart a chain once per combo. Both assists together spend one bar on a snapback. Hold back to force in the second reserve. In hit stun, both assists spend two bars to escape a non-hyper combo.
 
 ## Roster
+
+| Fighter | Movement and tactics |
+|---|---|
+| Kairo · Magma drake | Dive from an air dash, bait an attack with Backdraft, then unleash a dragon-shaped stream of fire. |
+| Nyx · Glasswing | Glide just above the ground, dash in eight directions in the air, cross behind the rival and trap them in ice. |
+| Brass · Steam colossus | Absorb a hit with a heavy cross, fast-fall and finish with a barrage of piston punches. |
+| Zuri · Echo summoner | Double jump, follow a returning wave and link Break Spin into Pinwheel with a violet guardian. |
+| Rook · Avalanche tiger | Spring off a wall, force a bounce, then pounce from above with a blue tiger spirit. |
+| Akari · Paper oracle | Double jump or float, counter an incoming blow and send a flock of paper cranes across the stage. |
+| Hex · Void weaver | Make two eight-way air dashes, switch sides and draw the rival into a vortex. |
+| Volt · Thunder frog | Chain three jumps, bounce a charge off the ground and call down lightning from a living storm cloud. |
 
 | Fighter | Special | Forward + special | Down + special | Back + special | Hyper |
 |---|---|---|---|---|---|
@@ -117,12 +138,14 @@ Lessons 7 and 8 feature a command move and a special-to-hyper combo for the curr
 | [v02 · Arcade Mix](demos/Rift%20Riot%20v02%20-%20Arcade%20Mix.mp4) | The draft, four arenas and team combat | 104 seconds with the new score, voices and effects |
 | [v03 · Living Arenas](demos/Rift%20Riot%20v03%20-%20Living%20Arenas.mp4) | Eight stages, their visitors and the main journeys | 123.8 seconds with four new themes and route effects |
 | [v04 · Second Wind](demos/Rift%20Riot%20v04%20-%20Second%20Wind.mp4) | All eight fourth chapters, with fight footage and clear views | 126.9 seconds with the new finale cues and different sections of the score |
+| [v05 · In the Groove](demos/Rift%20Riot%20v05%20-%20In%20the%20Groove.mp4) | Controller prompts, neutral stances and jump framing | 33.1 seconds with *Rift Riot!* |
+| [v06 · Full Spectrum](demos/Rift%20Riot%20v06%20-%20Full%20Spectrum.mp4) | New fighters, pixel effects, distinct team hypers and GPU stage | 95.35 seconds with eight stage themes and a victory cue |
 
 The original [root video](Rift%20Riot%20-%20Gameplay.mp4) remains a byte-for-byte match for v02. Each new recording or remix receives a fresh number in `demos/`. Open [the archive](demos/index.html) to switch between recordings, jump to a scene or loop the same location in two versions. The second video starts muted. For v04, select **Finales** and then an arena to see the closing view.
 
-The recorder appends a SHA-256 checksum to [the archive log](demos/SHA256SUMS) for each new movie. If you move an older video to another drive, its number stays reserved. To check all four original files and subsequent releases on macOS, run `(cd demos && shasum -a 256 -c SHA256SUMS)` from the project directory. A moved file will be reported as missing until you put it back.
+The recorder appends a SHA-256 checksum to [the archive log](demos/SHA256SUMS) for each new movie. If you move an older video to another drive, its number stays reserved. To check every release on macOS, run `(cd demos && shasum -a 256 -c SHA256SUMS)` from the project directory. A moved file will be reported as missing until you put it back.
 
-The archive contains edited highlights. The early reels combine planned inputs and seeded CPU play. The later reels follow seeded bouts with a separate deciding fight. v03 stages its visitor close-ups using the game renderer. v04 keeps each match running as the camera clears the fighters for a look at the final scene.
+The archive contains edited highlights. The early reels combine planned inputs and seeded CPU play. v03 stages its visitor close-ups using the game renderer. v04 keeps each match running as the camera clears the fighters for a look at the final scene. v06 pairs recorded button sequences with selected starting distances, meter and stage clocks. The hits, damage and camera come from the combat simulation. The closing knockout comes from a CPU match.
 
 ## Development
 
@@ -131,13 +154,17 @@ The browser game has no runtime dependencies. Use Node.js 22 or newer for the to
 - `npm start` serves the [game](http://127.0.0.1:4173) and the [replay archive](http://127.0.0.1:4173/demos/) on loopback.
 - `npm test` runs the combat, replay, audio timing, cue selection and coverage tests.
 - `npm run balance` runs 3,000 CPU matches with the teams switching sides. Use `npm run balance -- 100` for a shorter 100-pair run. The output compares team and lead win rates under CPU play.
+- `npm run art` rebuilds the v06 atlases, portraits, cover and stage textures from the archived sources.
 - `npm run build` regenerates the standalone HTML, audio indexes and offline source cache from the current source and assets.
 - For browser tests and recording, run `npm install` and `npx playwright install chromium` or set `CHROME_BIN` to an installed Chromium executable. Run `npm run smoke` or `npm run smoke -- --portable` for the standalone build.
 - `npm run devices` checks virtual gamepads and touch input in three emulated phone sizes. Add `-- --portable` to check the standalone build.
 - `npm run soundcheck` checks audio decoding, loop lengths, the jukebox, mixer, browser storage and pause transitions. Add `-- --portable` to check the standalone game.
 - `npm run worldcheck` exercises the animated layers, camera limits, all 32 chapters, reduced motion and saved sightings. Add `-- --portable` to test the standalone build. `npm run stagebook` renders both illustrated stage guides from the built game.
-- With FFmpeg and FFprobe on the path, `npm run demo` records a new numbered *Second Wind*. Add `-- --living` for the *Living Arenas* edit, `-- --classic` for the 104-second layout or `-- --remix` to publish a new audio mix using a previous *Arcade Mix* picture. All edits use the current engine and audio. Existing MP4s are preserved.
+- `npm run pixelcheck` checks the sprite sheets and samples every special, hyper and team lead in both directions and at two zoom levels. Use `-- --portable` for the standalone file.
+- `npm run orbitcheck` tests WebGL 2, context recovery and the fallback. Add `-- --portable --bench` to time both modes in the same browser. `-- --local` checks the extracted source over `file://`. Use a browser with WebGL 2 for these tests.
+- `npm run combatbook` captures the gallery and the split view from the current standalone build. It requires WebGL 2.
+- With FFmpeg and FFprobe on the path, `npm run demo` records a new numbered *Second Wind*. Add `-- --spectrum` to render *Full Spectrum* in a WebGL 2 browser, `-- --groove` for *In the Groove*, `-- --living` for the *Living Arenas* edit, `-- --classic` for the 104-second layout or `-- --remix` to publish a new audio mix using a previous *Arcade Mix* picture. All edits use the current engine and audio. Existing MP4s are preserved.
 - `npm run demo -- --proof` captures one still per second. `npm run demo -- --listen` renders a stereo WAV. Set `CAPTURE_DIR` to redirect intermediate files. The recorder refreshes the archive on publication. `npm run library` reindexes the movies and fills missing posters. `npm run archivecheck` needs a browser with H.264 and AAC support.
-- See [AUDIO.md](AUDIO.md) for optional offline audio tools, [ART.md](ART.md) for the original artwork and [the stage art catalog](docs/stage-prompts.md) for the new source prompts and paths. Fonts include their Open Font License files in `assets/fonts`.
+- See [AUDIO.md](AUDIO.md) for optional offline audio tools, [ART.md](ART.md) for the original artwork, [the stage art catalog](docs/stage-prompts.md) and [Full Spectrum art](docs/evolution-art.md) for source prompts and paths. Fonts include their Open Font License files in `assets/fonts`.
 
 The game uses a 60 Hz simulation with buffered inputs. An ordinary keyboard may drop certain simultaneous keys when two people share it. Gamepads avoid this hardware limitation. This is a local game without online matchmaking.

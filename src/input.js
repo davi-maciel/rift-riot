@@ -9,7 +9,7 @@
   keyBit[0].ShiftLeft=keyBit[1].ShiftRight=B.a1|B.a2
   const menuKeys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'up',KeyA:'left',KeyD:'right',
     KeyS:'down',KeyW:'up',Enter:'ok',Space:'ok',KeyJ:'ok',KeyK:'back',Digit1:'ok',Digit2:'back',
-    Escape:'back',Backspace:'back',KeyV:'watch',KeyB:'tour',KeyR:'random',KeyC:'guide',KeyF:'fullscreen',KeyM:'mute',KeyZ:'assists',KeyN:'studio',KeyP:'prompts'}
+    Escape:'back',Backspace:'back',KeyV:'watch',KeyB:'tour',KeyR:'random',KeyC:'guide',KeyF:'fullscreen',KeyM:'mute',KeyZ:'assists',KeyN:'studio',KeyP:'prompts',KeyG:'renderer'}
   const gameKeys={KeyM:'mute',KeyF:'fullscreen',Escape:'pause',KeyP:'pause',KeyR:'reset',KeyT:'trial',KeyG:'demo',KeyC:'guide'}
   const standard=[14,15,12,13,2,0,3,1,5,7,4,6,11,10]
   const promptModes=['auto','ps4','xbox','keyboard']
@@ -199,6 +199,7 @@
           else if(press&32768)a.command(a.screen==='pause'?'back':'ok')
           else if(press&B.lk)a.command('ok')
           else if(press&B.hk)a.command('back')
+          else if(press&B.a2)a.command('renderer')
           else if(press&B.a1&&a.screen==='home')a.command('watch')
           else if(press&B.skill)a.command('tour')
           else if(press&B.lp)a.command(a.screen==='stage'?'rival':'guide')

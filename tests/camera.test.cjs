@@ -18,8 +18,8 @@ for(const jump of ['normal','super','double','late double']){
         const track=g.camera.track
         let lift=0,zoom=1,altitude=0
         for(let i=-3;i<170;i++){
-          const again=jump==='double'?16:jump==='late double'?37:-4
-          g.step(i<0&&jump!=='normal'?B.down:i===0||i===again?B.up:0)
+          const again=jump==='double'?16:jump==='late double'?31:-4
+          g.step(i<0&&jump==='super'?B.down:i===0||i===again?B.up:0)
           const cam=g.camera,f=g.point(0),half=320/cam.zoom
           assert.ok(Math.abs(cam.track-track)<1e-6,name)
           assert.ok(cam.x>=half-1e-6&&cam.x<=width-half+1e-6)

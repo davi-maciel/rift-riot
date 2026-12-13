@@ -264,16 +264,7 @@
       const w=911,h=367
       const gate=this.map(w,.54,f.Y(320)-318*h/436,h,9)
       c.drawImage(this.mask('torii','stage1',torii),gate.x,gate.y,gate.w,gate.h)
-      if(age>16){
-        const a=mod(this.travel-1,21),x=559-this.pan*.72
-        if(a<14){
-          this.tile('fox',x,f.Y(320),54+.7*sin(t*3),0,smooth(0,1,a)*smooth(14,13,a),-1,.5,1)
-          for(let i=0;i<3;i++){
-            const xx=x+cos(t*1.3+i*2)*42,y=f.Y(281)+sin(t*1.7+i*2)*14
-            p.glow(xx,y,10,'#50f7ffd2');p.circle(xx,y,2,'#f7ffff')
-          }
-        }
-      }
+      this.shrineFox(f)
       c.drawImage(this.mask('fence','stage1',shrineFence),f.x,f.y,f.w,f.h)
       this.land('stage1',f,352)
       if(q){

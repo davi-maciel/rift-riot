@@ -1,8 +1,10 @@
 # Rift Riot art
 
-The built-in imagegen tool produced the original art for this game. All game art is included locally. The portrait and sprite identities share the descriptions below. The original set used 35 source images, including 24 animation sheets, four stages, two portrait sets, the cover, the logo and three effects sheets.
+[Full Spectrum](docs/evolution-art.md) documents the current roster, signature effects, moving creatures, WebGL textures and cover. It includes all 45 new source files and the final prompts. Run `npm run art` to repack these assets.
 
-[In the Groove](docs/stances.md) adds 72 original neutral poses with a separate rhythm for each fighter. Run `npm run stances` to rebuild these from the archived sources.
+The built-in imagegen tool produced the original art for this game. All game art is included locally. The descriptions and generation prompts below document the original release. Kairo, Nyx and Volt have new designs in v06. Zuri and Akari now summon spirits. The original set used 35 source images, including 24 animation sheets, four stages, two portrait sets, the cover, the logo and three effects sheets.
+
+[In the Groove](docs/stances.md) adds 72 original neutral poses with a separate rhythm for each fighter. Run `npm run stances` to rebuild the current stance sheets from the archived sources, including the three v06 replacements.
 
 See [the illustrated stage guide](STAGES.md) for the animated sets. [The stage art catalog](docs/stage-prompts.md) lists the 24 additional source sheets, two earlier concepts, reference images, final prompts and packaged textures.
 
@@ -16,7 +18,10 @@ See [the illustrated stage guide](STAGES.md) for the animated sets. [The stage a
 | Cloud Express, Hadal Lift, Furnace Rush and Orbit Break | `assets/stages/4.webp` through `assets/stages/7.webp` |
 | Stage layers, vehicles, creatures and machinery | `assets/world/` and the [sprite atlas index](src/tiles.js) |
 | Cover, wordmark and icon | `assets/title.webp`, `assets/logo.png`, `assets/icon.png` |
-| Impact, projectiles and elemental attacks | `assets/fx0.png`, `assets/fx1.png`, `assets/fx2.png` |
+| Current effects, supers and cinematic portraits | `assets/effects.png`, `assets/signatures.png`, `assets/cutin.png` |
+| Source sheets for contacts, projectiles and elemental attacks | `assets/fx0.png`, `assets/fx1.png`, `assets/fx2.png` |
+| Neutral poses, movement and summoned companions | `assets/stances/`, `assets/travel/`, `assets/spirits/` |
+| Creatures and Orbit Break textures | `assets/creatures/`, `assets/orbit/` |
 
 The original [air chase still](docs/air-chase.png) comes from the first recording at 8.35 seconds. [Original arenas](docs/landmarks.webp) and [moving platforms](docs/platforms.webp) are in-game captures from [the stage book renderer](tools/stagebook.cjs).
 

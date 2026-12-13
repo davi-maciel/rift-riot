@@ -165,7 +165,7 @@
         }
         case 'technique':{
           const m=R.moves[e.move],volley=e.volley||0
-          fx('move_'+e.move,(m.cost?-5.75:m.rank<5?-7.85:-6.23)-(volley?5:0),1+volley*.046,pan*.9)
+          fx('move_'+e.move,(e.group?-9.2:m.cost?-5.75:m.rank<5?-7.85:-6.23)-(volley?5:0),1+volley*.046,pan*.9)
           break
         }
         case 'hurt':

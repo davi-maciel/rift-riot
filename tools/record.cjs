@@ -14,8 +14,9 @@ const remix=process.argv.includes('--remix')
 const classic=process.argv.includes('--classic')||remix
 const living=process.argv.includes('--living')
 const groove=process.argv.includes('--groove')
-const tour=require(groove?'./groove.cjs':living?'./showcase.cjs':'./second.cjs')
-const release=classic?(remix?'Arcade Mix (remix)':'Arcade Mix'):groove?'In the Groove':living?'Living Arenas':'Second Wind'
+const spectrum=process.argv.includes('--spectrum')
+const tour=require(spectrum?'./spectrum.cjs':groove?'./groove.cjs':living?'./showcase.cjs':'./second.cjs')
+const release=classic?(remix?'Arcade Mix (remix)':'Arcade Mix'):spectrum?'Full Spectrum':groove?'In the Groove':living?'Living Arenas':'Second Wind'
 const frames=classic?6240:tour.frames,rate=48000,seconds=frames/60
 const root=path.resolve(__dirname,'..')
 const temp=path.resolve(process.env.CAPTURE_DIR||path.join(root,'build','capture'))
@@ -82,6 +83,7 @@ async function mix(page){
     '-movflags','+faststart','-metadata','title=Rift Riot | '+release,'-metadata','artist=Rift Riot',
     '-metadata','comment=Original music. Vocal: CHiAKi (DiffSinger).',rendered],{stdio:'inherit'})
   if(result.status!==0)throw Error('Audio mux failed')
+  if(fs.statSync(rendered).size>=100*1024*1024)throw Error('Recording exceeds the public repository file limit. Review '+rendered)
   console.log(publish(rendered,release))
   await require('./library.cjs').index()
 }
@@ -94,6 +96,7 @@ async function record(){
     browser=run.browser
     const page=run.page
     await page.waitForFunction(()=>!!window.game)
+    if(spectrum)await page.addScriptTag({content:'Riot.spectrumLoad='+tour.load.toString()})
     if(!classic)await page.evaluate(tour.install,{fights,frames})
     else await page.evaluate(({fights,starts,cuts})=>{
       const a=window.game,p=a.paint,canvas=p.c.canvas
@@ -195,7 +198,7 @@ async function record(){
     // Keep the whole picture under 100 MB, including stereo sound.
     encoder=spawn('ffmpeg',['-loglevel','error','-n','-f','image2pipe','-c:v','mjpeg','-framerate','60','-i','pipe:0',
       '-an','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p,sidedata=mode=delete:type=ICC_PROFILE',
-      '-c:v','libx264','-preset','slow','-tune','animation','-b:v',groove?'10000k':classic?'7100k':living?'6120k':'5960k','-threads','6','-g','120',
+      '-c:v','libx264','-preset','slow','-tune','animation','-b:v',spectrum?'7740k':groove?'10000k':classic?'7100k':living?'6120k':'5960k','-threads','6','-g','120',
       '-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709',movie],{stdio:['pipe','ignore','inherit']})
     const finish=once(encoder,'close')
     let start=Date.now()

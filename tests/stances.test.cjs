@@ -32,7 +32,7 @@ test('standing breath pauses in hit stop and yields immediately to movement and 
   g.freeze=20
   for(let i=0;i<20;i++){g.step();assert.equal(pose(f,g),k)}
   g.step(B.right)
-  assert.ok(pose(f,g)<idleFirst)
+  assert.ok(pose(f,g)>=Riot.walkFirst)
   g.step(B.lp)
   assert.ok(f.action&&pose(f,g)<idleFirst)
 })
