@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#09081e">
+<title>Orbit Break • Live comparison • Rift Riot</title>
+<link rel="icon" href="assets/icon.png">
+<link rel="stylesheet" href="demos/orbit.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+  <defs>
+    <symbol id="i-wipe" viewBox="0 0 24 24"><path d="M9 5H2v14h7m6 0h7V5h-7M12 2v20"/></symbol>
+    <symbol id="i-pair" viewBox="0 0 24 24"><path d="M1.5 5H10v14H1.5zm12.5 0h8.5v14H14z"/></symbol>
+    <symbol id="i-one" viewBox="0 0 24 24"><path d="M2 5h20v14H2z"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M2 7h19l-5-5m6 15H3l5 5"/></symbol>
+    <symbol id="i-blind" viewBox="0 0 24 24"><path d="M2 2l20 20m-2-6 3-4s-4-7-11-7L9 6M5 8l-4 4s4 7 11 7l4-1m-7-8a3 3 0 0 0 4 5"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M4 5v14m15 0L8 12l11-7z" fill="currentColor"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3v18l15-9z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h3v16H6zm9 0h3v16h-3z" fill="currentColor"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zm13-1q4 4 0 8m3-11q7 7 0 14"/></symbol>
+    <symbol id="i-muted" viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2zm14 0 6 6m-6 0 6-6"/></symbol>
+    <symbol id="i-drag" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5m8-10 5 5-5 5"/></symbol>
+    <symbol id="i-loop" viewBox="0 0 24 24"><path d="M3 11V9a3 3 0 0 1 3-3h14l-4-4m5 11v2a3 3 0 0 1-3 3H4l4 4M20 6l-4 4M4 18l4-4"/></symbol>
+  </defs>
+</svg>
+<main data-view="wipe">
+  <header>
+    <a href="index.html" title="Play Rift Riot"><img src="assets/logo.png" alt="Rift Riot"></a>
+    <h1>Orbit <em>Break</em></h1>
+    <span class="subtitle">Live comparison</span>
+    <nav><a id="download" hidden download>Save MP4 ↓</a><a href="demos/index.html">Replay archive ↗</a></nav>
+  </header>
+  <div class="workspace">
+    <section class="screen">
+      <div class="tools">
+        <div class="modes" role="group" aria-label="Layout">
+          <button data-mode="wipe" aria-pressed="true" title="Drag a dividing line (1)"><svg><use href="#i-wipe"/></svg>Wipe</button>
+          <button data-mode="pair" aria-pressed="false" title="Two whole frames (2)"><svg><use href="#i-pair"/></svg>Both</button>
+          <button data-mode="one" aria-pressed="false" title="One whole frame (3)"><svg><use href="#i-one"/></svg>Solo</button>
+        </div>
+        <button id="swap" title="Switch views (X)"><svg><use href="#i-swap"/></svg>Swap</button>
+        <button id="blind" aria-pressed="false" title="Randomize and hide the renderer names (B)"><svg><use href="#i-blind"/></svg><span>Blind test</span></button>
+        <select aria-label="Render resolution per side" id="resolution"><option value="1280">720p</option><option value="1920">1080p</option><option value="2560">1440p</option></select>
+      </div>
+      <div id="stage" style="--split:50%">
+        <div class="pane" id="a"><canvas width="1280" height="720"></canvas><b>Canvas 2D</b></div>
+        <div class="pane" id="b"><canvas width="1280" height="720"></canvas><b>WebGL 2</b></div>
+        <div id="divider" role="slider" tabindex="0" aria-label="Wipe position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span><svg><use href="#i-drag"/></svg></span></div>
+        <div id="loader"><strong>Loading Orbit Break</strong><div><i></i></div></div>
+        <div id="problem" role="alert" hidden><p></p><button id="retry">Try again</button><a href="demos/index.html">Watch the recording ↗</a></div>
+      </div>
+      <div id="transport">
+        <button id="play" aria-label="Play" title="Play or pause (Space)"><svg><use href="#i-play"/></svg></button>
+        <button id="prev" title="Back one frame (←)" aria-label="Back one frame"><svg><use href="#i-back"/></svg></button>
+        <button id="next" title="Forward one frame (→)" aria-label="Forward one frame"><svg><use href="#i-back"/></svg></button>
+        <button id="loop" title="Loop current scene (L)" aria-label="Loop current scene" aria-pressed="false"><svg><use href="#i-loop"/></svg></button>
+        <div class="track"><input type="range" min="0" value="0" id="time" aria-label="Replay frame"><div id="ticks"></div></div>
+        <output id="counter" for="time"></output>
+        <button id="speed" title="Playback speed" aria-label="Change speed">1×</button>
+        <button id="audio" aria-label="Turn on sound" title="Toggle recording audio (M)" hidden><svg><use href="#i-muted"/></svg></button>
+        <button id="full" title="Full screen (F)" aria-label="Full screen"><svg><use href="#i-full"/></svg></button>
+      </div>
+      <div class="notes">
+        <div id="vote" role="group" aria-label="Pick your preferred view in this scene" hidden>
+          <span id="pick"></span>
+          <button title="Pick the first view (Q)" aria-pressed="false">A</button>
+          <button title="Both look equally good (W)" aria-pressed="false">Tie</button>
+          <button title="Pick the second view (E)" aria-pressed="false">B</button>
+          <span id="count"></span>
+        </div>
+        <span id="hint"></span><span id="pixels"></span>
+      </div>
+    </section>
+    <aside>
+      <h2>Scenes</h2>
+      <nav id="scenes" aria-label="Replay scenes"></nav>
+    </aside>
+  </div>
+  <footer>
+    <div id="keys"><kbd>Space</kbd> Play <kbd>←</kbd><kbd>→</kbd> Step <kbd>X</kbd> Swap <kbd>L</kbd> Loop <kbd>B</kbd> Blind test <kbd>F</kbd> Full screen<span class="voting" hidden><kbd>Q W E</kbd> Pick</span></div>
+    <div id="pad" hidden><kbd>×</kbd> Play <kbd>← →</kbd> Step <kbd>□</kbd> Swap <kbd>△</kbd> View <kbd>○</kbd> Blind test <kbd>R3</kbd> Loop<span class="voting" hidden><kbd>L1 R1</kbd> Pick <kbd>Options</kbd> Tie</span></div>
+    <span>Orbit Break <i></i> <span id="tag">60 Hz replay</span></span>
+  </footer>
+</main>
+<audio id="soundtrack" preload="none" hidden></audio>
+<script src="src/data.js"></script><script src="src/engine.js"></script>
+<script src="src/trials.js"></script><script src="src/cues.js"></script>
+<script src="src/paint.js"></script><script src="src/pixels.js"></script>
+<script src="src/tiles.js"></script><script src="src/world.js"></script>
+<script src="src/flight.js"></script><script src="src/cosmos.js"></script>
+<script src="src/orbit.js"></script><script src="src/life.js"></script>
+<script src="src/districts.js"></script><script src="src/voyages.js"></script>
+<script src="src/encore.js"></script><script src="src/load.js"></script>
+<script src="demos/versions.js"></script><script src="demos/orbit-replay.js"></script>
+<script src="demos/orbit-view.js"></script>
+</body>
+</html>

@@ -112,6 +112,32 @@ async function capture(){
       return board.toDataURL().split(',')[1]
     })
     save('specials.png',specials)
+    // Six unscaled pairs from the live simulation, before video compression.
+    await page.addScriptTag({path:resolve(__dirname,'../demos/orbit-replay.js')})
+    const velocity=await page.evaluate(()=>{
+      const {Paint,cream,ink,aqua,gold,orbitReplay:{draw,replay}}=Riot
+      const seek=replay(),p=game.paint,book=document.createElement('canvas')
+      const frames=[124,391,991,1351,1558,2131]
+      book.width=2560;book.height=frames.length*800
+      const c=book.getContext('2d'),ui=new Paint(c,p.img)
+      c.scale(2,2);c.imageSmoothingEnabled=false
+      for(const [i,frame] of frames.entries()){
+        const state=seek(frame),y=i*400
+        ui.rect(0,y,1280,40,ink)
+        ui.label('0'+(i+1),19,y+20,14,cream)
+        ui.big(state.shot.label,640,y+20,22,cream,'center')
+        ui.label((frame/60).toFixed(2)+' s',1261,y+20,14,cream,'right')
+        for(const [j,key] of ['classic','gpu'].entries()){
+          draw(p,frame,state,key)
+          const col=j?aqua:gold
+          ui.big(j?'WebGL 2':'Canvas 2D',320+j*640,y+20,22,col,'center')
+          ui.rect(j*640,y+38,640,2,col)
+          c.drawImage(p.c.canvas,j*640,y+40,640,360)
+        }
+      }
+      return book.toDataURL('image/webp',.98).split(',')[1]
+    })
+    save('orbital-velocity.webp',velocity)
   }finally{await browser.close()}
 }
 capture().catch(e=>{console.error(e);process.exitCode=1})

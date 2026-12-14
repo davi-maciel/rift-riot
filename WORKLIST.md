@@ -21,6 +21,17 @@ The current pass covers the controls, animation, combat and stage requests. Chec
 - [x] Add a playable move viewer with real inputs, team previews, pause, replay and single-frame controls for keyboard, controller and touch.
 - [x] Publish Pixel Parade as a separate v07 recording. Include a chapter and a loop control for each special and preserve v01 through v06.
 - [x] Capture the full Orbit Break comparison as v08, with [two synchronized views](tools/comparison.cjs), six chapter controls and an [input replay test](tests/comparison.test.cjs). Verify the complete movie and all eight checksums.
+- [x] Match Canvas 2D and WebGL 2 at the display resolution. Check each canvas in the live game and each half of the replay.
+- [x] Use the same high-detail gate, fleet, meteor belt and platform in both Orbit Break versions. Finish the lighting, animation, transitions and depth in all four scenes.
+- [x] Compare the two renderers in motion and at full resolution. Time identical gameplay, check reduced motion and context recovery, and publish a separate v09 without changing the earlier films.
+
+## Orbital Velocity verification
+
+- [Six full-resolution pairs](docs/orbital-velocity.webp) cover the four destinations, the super jump and the seven-hit air chase. [Replay tests](tests/comparison.test.cjs) check deterministic seeking, light paths and matching projections with camera shake, zoom and reduced motion.
+- [The live player](demos/orbit.html) compares two native game renders. [Browser checks](tools/viewcheck.cjs) cover 720p, 1080p and 1440p, scene looping, voting through swaps, audio, touch, simulated DualShock inputs and the warning when WebGL is missing.
+- [The timing harness](tools/orbitcheck.cjs) checks the real GL dimensions, renderer changes, blocked WebGL and context loss and restoration. [Measurements](STAGES.md#timing-the-two-renderers) separate batch cost from browser playback.
+- Pinned the decoded gate artwork after the first run showed a stall. The two following 1440p playback checks covered 4,638 frames per renderer, with no callback intervals above 25 ms. [Stage coverage](tools/worldcheck.cjs) passed on all eight arenas and detected a deliberately exposed sample in a separate test.
+- [v09](demos/Rift%20Riot%20v09%20-%20Orbital%20Velocity%20%28Canvas%20vs%20WebGL%29.mp4) decoded through frame 2,319 with 48 kHz stereo sound and six chapters. All 92 game audio events matched v08. All nine archived MP4 checksums passed. [Archive tests](tools/archivecheck.cjs) cover chapter matching and looping between v09 and v08.
 
 ## Pixel Parade verification
 

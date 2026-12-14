@@ -1,6 +1,7 @@
 'use strict'
 ;((R)=>{
   const paths={dustlane:'orbit/dustlane.webp',pelagos:'orbit/pelagos.webp',logo:'logo.png',title:'title.webp'}
+  for(const id of ['crown','relay','tempest','keel','passage'])paths[id]='orbit/'+id+'.webp'
   R.asset=path=>globalThis.RiftFiles?.[path]||'assets/'+path
   paths.effects='effects.png'
   paths.signatures='signatures.png'
@@ -46,7 +47,9 @@
       // Retain the decoded pixels of the large, infrequently drawn scenery.
       // Otherwise a browser can evict them and synchronously decode a whole
       // panorama during the first frame of a transition or a super.
-      if(globalThis.createImageBitmap&&(path.startsWith('world/')||path.startsWith('stages/'))){
+      // The Orbit Break tunnel and liner first enter several seconds into
+      // the gate crossing. Keep these bitmaps ready along with the panoramas.
+      if(globalThis.createImageBitmap&&(path.startsWith('world/')||path.startsWith('stages/')||path.startsWith('orbit/'))){
         try{images[key]=await createImageBitmap(img)}catch{/* The decoded image also works. */}
       }
       document.querySelector('#loader i').style.width=(++n/items.length*100)+'%'

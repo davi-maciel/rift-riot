@@ -4,7 +4,9 @@ A three-on-three arcade fighter with eight voiced fighters, eight evolving arena
 
 **[Download Rift Riot.html](Rift%20Riot.html)** and open it in a desktop browser to play offline. On GitHub, choose **Download raw file** on the file page. The single file includes all eight fighters, stages, voices and music. No install or server is required.
 
-**[Watch Orbit Break](demos/Rift%20Riot%20v08%20-%20Orbit%20Break%20%28Canvas%20vs%20WebGL%29.mp4)** to compare Canvas 2D on the left and the first WebGL 2 prototype on the right. Both views follow the same super jump, gate crossing, air combo and descent toward the black hole.
+**[Watch Orbital Velocity · v09](demos/Rift%20Riot%20v09%20-%20Orbital%20Velocity%20%28Canvas%20vs%20WebGL%29.mp4)** to compare the new Canvas 2D and WebGL 2 versions of Orbit Break. Both draw the same 2,319 frames at 1280 × 720 per side. See [all six scenes](docs/orbital-velocity.webp) or [compare the prototype in v08](demos/Rift%20Riot%20v08%20-%20Orbit%20Break%20%28Canvas%20vs%20WebGL%29.mp4).
+
+**[Try the live comparison](demos/orbit.html)** from the extracted repository. Open `demos/orbit.html` and choose **Blind test** to hide the names. Pick A, B or a tie for each scene, then **Reveal**. Drag the divider, switch sides or view a complete frame at up to 2560 × 1440 per side. [Controls and performance](STAGES.md#orbit-break-in-webgl-2).
 
 **[Watch Pixel Parade](demos/Rift%20Riot%20v07%20-%20Pixel%20Parade.mp4)** for all 32 specials with PS4 inputs and slow motion at contact. Open the [lossless move sheet](docs/specials.png) for a closer look or [step through an attack in the game](#watch-a-move).
 
@@ -163,8 +165,11 @@ Lessons 7 and 8 feature a command move and a special-to-hyper combo for the curr
 | [v06 · Full Spectrum](demos/Rift%20Riot%20v06%20-%20Full%20Spectrum.mp4) | New fighters, pixel effects, distinct team hypers and GPU stage | 95.35 seconds with eight stage themes and a victory cue |
 | [v07 · Pixel Parade](demos/Rift%20Riot%20v07%20-%20Pixel%20Parade.mp4) | 32 specials, PS4 inputs, hit counts and damage | 66.85 seconds with the eight stage themes, cast and impact sounds |
 | [v08 · Orbit Break](demos/Rift%20Riot%20v08%20-%20Orbit%20Break%20%28Canvas%20vs%20WebGL%29.mp4) | Two complete views of the first renderer comparison | 38.65 seconds with *Slingshot*, voices and effects |
+| [v09 · Orbital Velocity](demos/Rift%20Riot%20v09%20-%20Orbital%20Velocity%20%28Canvas%20vs%20WebGL%29.mp4) | Both renderers at native 720p, new artwork and matched stage animation | 38.65 seconds with *Slingshot*, voices and effects |
 
 The original [root video](Rift%20Riot%20-%20Gameplay.mp4) remains a byte-for-byte match for v02. Each new recording or remix receives a fresh number in `demos/`. Open [the archive](demos/index.html) to switch between recordings, jump to a scene or loop the same location in two versions. The second video starts muted. For v04, select **Finales** and then an arena to see the closing view.
+
+**[Compare v09 and v08](demos/index.html#v09+v08)** to see the visual changes on the same six shots. Use **Loop scene** to repeat a shot in both recordings. For frame-level comparisons of the two current renderers, use the [live viewer](demos/orbit.html#blind).
 
 In **v07** select a fighter and use the four buttons under the video to jump to a special. **Loop move** repeats just that attack. The MP4 includes a chapter for every move. It uses the same inputs as the guide, with the stage clock running across each fighter's four takes. The video labels the half-speed stretches. Music keeps its tempo while the voices and effects follow the displayed action.
 
@@ -176,7 +181,7 @@ The archive contains edited highlights. The early reels combine planned inputs a
 
 The browser game has no runtime dependencies. Use Node.js 22 or newer for the tooling.
 
-- `npm start` serves the [game](http://127.0.0.1:4173) and the [replay archive](http://127.0.0.1:4173/demos/) on loopback.
+- `npm start` serves the [game](http://127.0.0.1:4173), [live blind comparison](http://127.0.0.1:4173/demos/orbit.html#blind) and [replay archive](http://127.0.0.1:4173/demos/) on loopback.
 - `npm test` runs the combat, replay, audio timing, cue selection and coverage tests.
 - `npm run balance` runs 3,000 CPU matches with the teams switching sides. Use `npm run balance -- 100` for a shorter 100-pair run. The output compares team and lead win rates under CPU play.
 - `npm run art` rebuilds the v06 atlases, portraits, cover and stage textures from the archived sources.
@@ -186,8 +191,9 @@ The browser game has no runtime dependencies. Use Node.js 22 or newer for the to
 - `npm run soundcheck` checks audio decoding, loop lengths, the jukebox, mixer, browser storage and pause transitions. Add `-- --portable` to check the standalone game.
 - `npm run worldcheck` exercises the animated layers, camera limits, all 32 chapters, reduced motion and saved sightings. Add `-- --portable` to test the standalone build. `npm run stagebook` renders both illustrated stage guides from the built game.
 - `npm run pixelcheck` checks the sprite sheets and samples every special, hyper and team lead in both directions and at two zoom levels. It also isolates the 32 special effects and checks the framing of all 56 guide examples. Use `-- --portable` for the standalone file.
-- `npm run orbitcheck` tests WebGL 2, context recovery and the fallback. Add `-- --portable --bench` to time both modes in the same browser. `-- --local` checks the extracted source over `file://`. Use a browser with WebGL 2 for these tests.
-- `npm run combatbook` captures both move galleries and the split view from the current standalone build. It requires WebGL 2.
+- `npm run orbitcheck` tests WebGL 2, context recovery and the fallback. Add `-- --portable --bench --sizes` to time both modes at 720p, 1080p and 1440p. Use `-- --portable --pace` for frame pacing through the full 1440p replay or `-- --local` for the extracted source over `file://`.
+- `npm run viewcheck` checks the interactive comparison from disk and over HTTP. Use a browser with WebGL 2, H.264 and AAC support.
+- `npm run combatbook` captures both move galleries, the split view and the six-scene comparison from the current standalone build. It requires WebGL 2.
 - `npm run demo -- --parade` records a new numbered *Pixel Parade*. Use Chrome with WebGL 2 for Orbit Break and install FFmpeg and FFprobe for video encoding.
 - `npm run demo -- --compare` captures both Orbit Break renderers at each simulation tick. Use Chrome with WebGL 2, FFmpeg and FFprobe. The widescreen MP4 has six chapters.
 - With FFmpeg and FFprobe on the path, `npm run demo` records a new numbered *Second Wind*. Add `-- --spectrum` to render *Full Spectrum* in a WebGL 2 browser, `-- --groove` for *In the Groove*, `-- --living` for the *Living Arenas* edit, `-- --classic` for the 104-second layout or `-- --remix` to publish a new audio mix using a previous *Arcade Mix* picture. All edits use the current engine and audio. Existing MP4s are preserved.

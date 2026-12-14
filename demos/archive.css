@@ -37,7 +37,9 @@ h2{font-size:clamp(23px,2.1vw,32px);letter-spacing:.04em}
 .chapter-panel{grid-column:1/-1}
 .seat{min-width:0}
 video{display:block;width:100%;aspect-ratio:16/9;background:#050514;box-shadow:0 12px 38px #03031588,0 0 0 1px #474d7a}
-.meta{padding:13px 1px;font-size:13px;letter-spacing:.04em;color:#c8cbed;text-transform:uppercase}
+.meta{padding:13px 1px;font-size:13px;letter-spacing:.04em;color:#c8cbed;text-transform:uppercase;flex-wrap:wrap;gap:9px}
+#live{color:var(--gold)}
+#live:hover{color:white}
 .meta a{color:var(--aqua);letter-spacing:0}
 .meta a:hover{color:white}
 #specials{display:flex;gap:8px}
@@ -49,6 +51,11 @@ video{display:block;width:100%;aspect-ratio:16/9;background:#050514;box-shadow:0
 label,.twin aside{display:none}
 .twin .layout{display:block}
 .twin video{aspect-ratio:16/9!important;object-fit:contain}
+.twin.same-wide video{aspect-ratio:20/7!important}
+@media(min-width:980px){
+  .twin.same-wide #chapters{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .twin.same-wide #chapters button{min-height:80px}
+}
 .twin .theater{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:21px}
 .twin label{display:flex;gap:14px;text-transform:uppercase;color:var(--aqua);font-size:14px;background:var(--panel);padding:8px 11px;margin-bottom:6px}
 select{width:100%;background:#0a0b26;color:var(--milk);border:1px solid #454579;padding:7px}

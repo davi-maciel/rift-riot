@@ -12,13 +12,20 @@ const proof=process.argv.includes('--proof')
 const listen=process.argv.includes('--listen')
 const remix=process.argv.includes('--remix')
 const classic=process.argv.includes('--classic')||remix
-const living=process.argv.includes('--living')
-const groove=process.argv.includes('--groove')
-const spectrum=process.argv.includes('--spectrum')
-const parade=process.argv.includes('--parade')
-const compare=process.argv.includes('--compare')
-const tour=require(compare?'./comparison.cjs':parade?'./parade.cjs':spectrum?'./spectrum.cjs':groove?'./groove.cjs':living?'./showcase.cjs':'./second.cjs')
-const release=classic?(remix?'Arcade Mix (remix)':'Arcade Mix'):compare?'Orbit Break (Canvas vs WebGL)':parade?'Pixel Parade':spectrum?'Full Spectrum':groove?'In the Groove':living?'Living Arenas':'Second Wind'
+const edits=[
+  ['compare','comparison','Orbital Velocity (Canvas vs WebGL)',19100],
+  ['parade','parade','Pixel Parade',10150],
+  ['spectrum','spectrum','Full Spectrum',7740],
+  ['groove','groove','In the Groove',10000],
+  ['living','showcase','Living Arenas',6120],
+  ['second','second','Second Wind',5960]
+]
+const selected=edits.filter(([flag])=>process.argv.includes('--'+flag))
+if(selected.length+Number(classic)>1)throw Error('Choose one recording layout.')
+const [layout,script,title,rateKbps]=selected[0]||edits.at(-1)
+const compare=layout==='compare',parade=layout==='parade',spectrum=layout==='spectrum',groove=layout==='groove'
+const tour=require('./'+script+'.cjs')
+const release=classic?(remix?'Arcade Mix (remix)':'Arcade Mix'):title
 const frames=classic?6240:tour.frames,rate=48000,seconds=frames/60
 const root=path.resolve(__dirname,'..')
 const temp=path.resolve(process.env.CAPTURE_DIR||path.join(root,'build','capture'))
@@ -107,9 +114,9 @@ async function record(){
     browser=run.browser
     const page=run.page
     await page.waitForFunction(()=>!!window.game)
-    if(compare)await page.addScriptTag({content:'Riot.replayLoad='+tour.load.toString()})
+    if(compare)await page.addScriptTag({path:path.join(root,'demos/orbit-replay.js')})
     if(spectrum)await page.addScriptTag({content:'Riot.spectrumLoad='+tour.load.toString()})
-    if(!classic)await page.evaluate(tour.install,{fights,frames})
+    if(!classic)await page.evaluate(tour.install,{fights,frames,proof})
     else await page.evaluate(({fights,starts,cuts})=>{
       const a=window.game,p=a.paint,canvas=p.c.canvas
       const events=window.events=[]
@@ -208,15 +215,15 @@ async function record(){
       return
     }
     // Keep the whole picture under 100 MB, including stereo sound.
-    encoder=spawn('ffmpeg',['-loglevel','error','-n','-f','image2pipe','-c:v','mjpeg','-framerate','60','-i','pipe:0',
+    encoder=spawn('ffmpeg',['-loglevel','error','-n','-f','image2pipe','-c:v',compare?'png':'mjpeg','-framerate','60','-i','pipe:0',
       '-an','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p,sidedata=mode=delete:type=ICC_PROFILE',
-      '-c:v','libx264','-preset',compare?'medium':'slow','-tune','animation','-b:v',compare?'17700k':parade?'10150k':spectrum?'7740k':groove?'10000k':classic?'7100k':living?'6120k':'5960k','-threads','6','-g','120',
+      '-c:v','libx264','-preset','slow','-tune','animation','-b:v',(classic?7100:rateKbps)+'k','-threads','6','-g','120',
       '-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709',movie],{stdio:['pipe','ignore','inherit']})
     const finish=once(encoder,'close')
     let start=Date.now()
     for(let i=0;i<frames;i+=3){
       const data=await page.evaluate(n=>[window.capture(n),window.capture(n+1),window.capture(n+2)],i)
-      for(const jpeg of data)if(!encoder.stdin.write(Buffer.from(jpeg,'base64')))await once(encoder.stdin,'drain')
+      for(const frame of data)if(!encoder.stdin.write(Buffer.from(frame,'base64')))await once(encoder.stdin,'drain')
       if(i%300===0)console.log(i+'/'+frames,((Date.now()-start)/1000).toFixed(1)+'s elapsed')
     }
     encoder.stdin.end()

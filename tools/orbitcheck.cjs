@@ -44,15 +44,17 @@ async function check(){
             if(p.world.fallback||!Number.isFinite(f.left+f.y)||gl.getError())throw Error('Failed GPU stage at '+t)
           }
         }
-        const rgba=new Uint8Array(4*640*360)
-        gl.readPixels(0,0,640,360,gl.RGBA,gl.UNSIGNED_BYTE,rgba)
+        const {width,height}=p.c.canvas
+        if(gl.drawingBufferWidth!==width||gl.drawingBufferHeight!==height)throw Error('Undersized drawing buffer')
+        const rgba=new Uint8Array(4*width*height)
+        gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,rgba)
         let sum=0,n=0
         for(let i=0;i<rgba.length;i+=4){
           const amount=rgba[i]+rgba[i+1]+rgba[i+2]
           if(amount>48)n++
           sum+=amount
         }
-        if(n<640*360*.25)throw Error('Dark GPU output')
+        if(n<width*height*.25)throw Error('Dark GPU output')
         phases.push(sum)
       }
       return {renderer:r,phases,canRestore:!!gl.getExtension('WEBGL_lose_context')}
@@ -95,14 +97,13 @@ async function check(){
       console.log('Restored WebGL during a match without advancing or resetting the fight')
     }
     if(benchmark){
-      const stats=await page.evaluate(async()=>{
+      const stats=await page.evaluate(async sizes=>{
         const a=game,p=a.paint,world=p.world
         const scratch=document.createElement('canvas')
         scratch.width=64;scratch.height=36
         const q=scratch.getContext('2d',{willReadFrequently:true})
-        const times={classic:[],gpu:[]}
         const sync=()=>{
-          if(a.renderer==='gpu')world.gpu.gl.finish()
+          // Read the final, composited frame the same way on both paths.
           q.drawImage(p.c.canvas,0,0,64,36)
           q.getImageData(0,0,64,36)
         }
@@ -113,7 +114,9 @@ async function check(){
           a.renderer=mode
           const g=a.game=new Riot.Match({stage:7,seed:993,skip:true})
           g.tick=Math.floor(t*60)
+          if(t>=Riot.crossing[7])g.scene.entered=Math.round(Riot.crossing[7]*60)
           if(t>Riot.encoreAt)g.scene.encore=Riot.encoreAt*60
+          g.scene.step(g.tick)
           const B=Riot.B
           const start=performance.now()
           for(let i=0;i<count;i++){
@@ -121,22 +124,80 @@ async function check(){
             p.draw(a)
           }
           sync()
-          if(world.fallback||world.gpu.gl.getError())throw Error('Benchmark lost GL')
-          return (performance.now()-start)/count
+          const result=(performance.now()-start)/count
+          if(mode==='gpu'){
+            const gl=world.gpu.gl
+            if(world.fallback||gl.getError())throw Error('Benchmark lost GL')
+            if(gl.drawingBufferWidth!==p.c.canvas.width||gl.drawingBufferHeight!==p.c.canvas.height)
+              throw Error('Benchmark buffer mismatch')
+          }
+          return +result.toFixed(4)
         }
-        const phases=[2,13,18.4,31,54]
-        for(const mode of ['classic','gpu'])batch(mode,2,30)
-        for(let i=0;i<10;i++){
-          const t=phases[i%phases.length]
+        const phases=[2,13,18.4,31,49.6,54],report=[]
+        const quantiles=ns=>{
+          const s=[...ns].sort((a,b)=>a-b),n=s.length
+          return {median:+((s[n/2-1]+s[n/2])/2).toFixed(3),p95:+s[Math.ceil(.95*n)-1].toFixed(3)}
+        }
+        for(const width of sizes){
+          const height=width*9/16
+          p.c.canvas.width=width;p.c.canvas.height=height
+          const times={classic:[],gpu:[]}
+          for(const t of phases)for(const mode of ['classic','gpu'])batch(mode,t,10)
+          // Counterbalance order within each shot so neither implementation
+          // gets all of the first (or all of the second) measurements.
+          for(let pass=0;pass<4;pass++)for(const [i,t] of phases.entries()){
+            for(const mode of (pass+i)%2?['gpu','classic']:['classic','gpu']){
+              await wait()
+              times[mode].push(batch(mode,t,60))
+            }
+          }
+          report.push({width,height,classic:quantiles(times.classic),gpu:quantiles(times.gpu),
+            phases,msPerFrame:times})
+        }
+        return report
+      },process.argv.includes('--sizes')?[1280,1920,2560]:[1280])
+      for(const row of stats)console.log(JSON.stringify(row))
+    }
+    if(process.argv.includes('--pace')){
+      // Separate from the throughput test. Submit every frame at a browser
+      // animation callback, advancing exactly once per callback. This checks
+      // scheduling, not presentation on a physical monitor or input latency.
+      await page.addScriptTag({path:resolve(__dirname,'../demos/orbit-replay.js')})
+      const cadence=await page.evaluate(async()=>{
+        const p=game.paint,{chart,replay,draw}=Riot.orbitReplay
+        const width=2560,height=1440
+        p.c.canvas.width=width;p.c.canvas.height=height
+        const next=()=>new Promise(done=>requestAnimationFrame(done))
+        const times={classic:[],gpu:[]}
+        const shots=[],slow=[]
+        for(const [i,shot] of chart.sections.entries()){
           for(const mode of i%2?['gpu','classic']:['classic','gpu']){
-            await wait()
-            times[mode].push(+batch(mode,t,60).toFixed(3))
+            const read=replay(),first=read(shot.start)
+            for(let j=0;j<6;j++){draw(p,shot.start,first,mode);await next()}
+            let last=await next(),late=0
+            for(let f=shot.start;f<shot.end;f++){
+              const start=performance.now()
+              draw(p,f,read(f),mode)
+              const submitted=performance.now()-start
+              const now=await next(),dt=now-last
+              times[mode].push(dt)
+              if(dt>25){
+                late++
+                slow.push({mode,frame:f,ms:+dt.toFixed(1),submitMs:+submitted.toFixed(1)})
+              }
+              last=now
+            }
+            shots.push({scene:shot.label,mode,over25ms:late})
           }
         }
-        const median=ns=>{const sorted=[...ns].sort((a,b)=>a-b);return +((sorted[4]+sorted[5])/2).toFixed(3)}
-        return {msPerFrame:times,median:{classic:median(times.classic),gpu:median(times.gpu)}}
+        const summarize=values=>{
+          const n=values.length,s=values.sort((a,b)=>a-b)
+          return {intervals:n,median:+s[Math.floor(n*.5)].toFixed(2),
+            p95:+s[Math.ceil(n*.95)-1].toFixed(2),max:+s.at(-1).toFixed(2),over25ms:s.filter(t=>t>25).length}
+        }
+        return {width,height,classic:summarize(times.classic),gpu:summarize(times.gpu),shots,slow}
       })
-      console.log(JSON.stringify(stats))
+      console.log('Animation callbacks',JSON.stringify(cadence))
     }
     await page.addInitScript(()=>{
       const original=HTMLCanvasElement.prototype.getContext

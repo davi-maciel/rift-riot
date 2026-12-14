@@ -4,7 +4,7 @@
 'use strict'
 ;((R)=>{
   const {sin,cos,PI,min,max,abs}=Math,tau=PI*2
-  const {hash,fade,smooth,mod}=R
+  const {hash,smooth}=R
   const skyVertex=`#version 300 es
     out vec2 uv;
     void main(){
@@ -12,145 +12,7 @@
       gl_Position=vec4(v*2.-1.,0.,1.);
       uv=vec2(v.x,1.-v.y);
     }`
-  const skyFragment=`#version 300 es
-    precision highp float;
-    in vec2 uv;
-    out vec4 color;
-    uniform sampler2D galaxy, atlas, mist;
-    uniform vec4 clock,cam;
-    uniform vec2 fx;
-    #define time clock.x
-    #define progress clock.y
-    #define warp clock.z
-    #define finale clock.w
-    const float TAU=6.283185307;
-    float unit(float n){return clamp(n,0.,1.);}
-    mat2 turn(float a){float s=sin(a),c=cos(a);return mat2(c,-s,s,c);}
-    float band(float x){return exp2(-abs(x));}
-    float dust(vec2 p){return textureLod(mist,p,0.).r;}
-    float field(vec2 p){
-      vec2 uv=(floor(p)+.5)/256.,d=fract(p);
-      d=d*d*(3.-2.*d);
-      vec2 stepUV=vec2(1./256.,0.);
-      return mix(mix(dust(uv),dust(uv+stepUV.xy),d.x),
-                 mix(dust(uv+stepUV.yx),dust(uv+stepUV.xx),d.x),d.y);
-    }
-    vec3 stars(vec2 pos){
-      vec2 m=pos/vec2(916.,483.)+vec2(.17+time*.0015+.00008*cam.x,.083);
-      vec3 neb=texture(galaxy,m).rgb;
-      float grit=texture(mist,(floor(pos*.88)+.5)/256.).g;
-      return neb*(.81+.08*cos(time*.51))+.44*vec3(.7,.83,1.)*step(.994,grit)*(.72+.28*cos(time*2.+grit*2400.));
-    }
-    vec3 earth(vec2 p,vec3 base){
-      vec2 center=vec2(380.-cam.x*.10+56.*sin(time*.09),750.+cam.y*.21-3.*min(time,15.));
-      vec2 d=(p-center)/596.;
-      float r=length(d),rim=abs(r-1.)*596.;
-      vec3 col=base;
-      if(r<=1.){
-        // Orthographic projection onto the near hemisphere, with axial
-        // tilt and a second, independently drifting cloud layer.
-        vec3 n=vec3(d,sqrt(max(0.,1.-r*r)));
-        vec3 q=n;q.yz=turn(1.09)*q.yz;q.xy=turn(-.21)*q.xy;
-        vec2 ll=vec2(atan(q.z,q.x)/TAU+.4+time*.007,asin(clamp(q.y,-1.,1.))/3.14159+.5);
-        vec3 tex=texture(atlas,ll).rgb;
-        float cloud=smoothstep(.53,.74,dust(ll*vec2(.81,.42)+vec2(-time*.003,0.))*.46+dust(ll*vec2(.27,.18))*.54);
-        float light=unit(dot(n,normalize(vec3(.69,-.78,-.55)))*1.69);
-        float city=unit((tex.r-tex.b)*1.9)*unit((tex.g-.17)*4.);
-        col=(.24+light*.83)*mix(tex,vec3(.8,.84,1.),.43*cloud);
-        col+=vec3(1.,.52,.11)*city*(1.45-light);
-        col=mix(col,vec3(.11,.31,.99),.57*pow(1.-n.z,3.));
-      }
-      col+=vec3(.09,.46,1.)*(band(rim*.126)*.85+.48*band(rim*.031));
-      col+=vec3(.73,1.,1.)*band(rim*.7);
-      vec2 sun=p-(center+vec2(143.,-582.));
-      float rays=length(sun*vec2(.11,1.)),l=length(sun);
-      col*=1.-.39*band(l*.018);
-      col+=vec3(1.,.226,.038)*band(l*.031)*1.32;
-      col+=vec3(1.,.72,.28)*(band(rays*.43)*1.24+band(l*.088)*2.1);
-      return col;
-    }
-    vec3 giant(vec2 p,vec3 base){
-      vec2 center=vec2(436.+40.*cos(time*.14)-cam.x*.14,157.+sin(time*.24)*23.+cam.y*.19);
-      vec2 d=turn(.27)*(p-center)/121.;
-      float r=length(d);
-      vec3 col=base;
-      vec2 ring=d*vec2(1.,4.8);
-      float rad=length(ring);
-      if(r<=1.){
-        vec3 n=vec3(d,sqrt(max(0.,1.-r*r)));
-        float lat=n.y*.94+n.z*.33,lon=atan(n.z,n.x)/TAU+time*.005;
-        vec2 region=vec2(46.*lon+time*.16*cos(lat*17.),lat*26.);
-        float turbulence=field(region)*.66+field(region*2.3)*.23+field(region*5.8)*.11-.5;
-        float bands=lat+.17*turbulence+.04*sin(lon*47.+lat*13.);
-        float stream=field(vec2(lon*31.,bands*44.));
-        vec3 a=mix(vec3(.035,.11,.33),vec3(.08,.84,.88),.49+.39*cos(bands*25.)+.34*stream);
-        a+=vec3(.26,.44,.27)*smoothstep(.64,.9,stream+sin(bands*105.)*.19);
-        vec2 eye=vec2(fract(lon+.43)-.5,lat-.12)*vec2(21.,11.);
-        float spot=length(eye)+turbulence*.55;
-        a=mix(a,vec3(.3,.96,1.),.78*band((spot-1.)*4.));
-        a=mix(a,vec3(.1,.26,.55),1.-smoothstep(.42,.82,spot));
-        float light=unit(dot(n,normalize(vec3(-.76,-.57,.21)))*1.45);
-        float shadow=1.-.5*step(.2,lat)*step(lat,.31);
-        col=a*(.22+.93*light)*shadow+vec3(.06,.47,.57)*pow(1.-n.z,3.);
-      }
-      col+=vec3(.12,1.,1.)*(.93*band(abs(r-1.)*66.)+.24*band(abs(r-1.)*11.));
-      if((r>1.||ring.y>.05)&&rad>1.34&&rad<2.84){
-        float line=field(vec2(rad*53.,.47));
-        float stripe=step(.08,abs(rad-2.26))*(.62+.37*sin(rad*113.));
-        vec3 c=mix(vec3(.41,.22,.89),vec3(1.36,.8,.9),line)*(.72+.6*stripe);
-        c+=vec3(1.4,.65,.28)*(band((rad-1.57)*64.)+band((rad-2.48)*60.));
-        col=mix(col,c,(.26+.55*stripe)*(1.-smoothstep(2.58,2.84,rad)));
-      }
-      return col;
-    }
-    vec3 voidSky(vec2 p){
-      vec2 center=vec2(326.-cam.x*.19+24.*sin(time*.42),137.+cam.y*.18);
-      float radius=57.+fx.x*5.+6.*sin(time*.76)+finale*23.;
-      vec2 d=turn(.17+.05*sin(time*.25))*(p-center)/radius;
-      float r=max(length(d),.001);
-      vec3 col=stars(p-39.*d/(r*r+.16))*.8;
-      float rim=abs(r-1.);
-      float angle=atan(d.y,d.x);
-      float turbulence=dust(vec2(angle*1.9+time*.13,r*.44));
-      col+=vec3(1.,.24,.035)*(1.+turbulence)*(.35*band(rim*5.)+1.15*band(rim*53.));
-      if(r<.98)col=vec3(.009,.003,.045);
-      // Light from the far side of the disc bends up around the silhouette.
-      float lens=sqrt(max(0.,1.16-d.x*d.x));
-      float v=mix(d.y,d.y+lens,1.-smoothstep(.77,1.6,abs(d.x)));
-      float foreground=abs(d.y-.16+.09*cos(d.x));
-      float disk=min(foreground,abs(v)*1.48);
-      disk+=.017*(field(vec2(5.*d.x-time,disk*17.))-.5);
-      float grain=field(vec2(d.x*2.8-time*2.5,disk*58.));
-      float stripe=.38+.42*sin(133.*disk+grain*4.-time*2.)+.2*sin(333.*disk);
-      vec3 gold=vec3(1.,.29,.04)*(.87+grain+stripe);
-      col+=gold*(.19*band(disk*3.)+band(disk*12.))*unit(1.76-abs(d.x)*.36);
-      float flare=band(abs(v)*7.)*(.55+grain);
-      col+=vec3(.66,.14,.29)*flare;
-      if(r>1.01)col+=vec3(1.,.24,.13)*band((r-1.-turbulence*.12)*20.)*.94;
-      col+=vec3(1.,.84,.44)*band(disk*58.)*(.8+grain);
-      col+=vec3(1.,.58,.32)*band(rim*136.)*1.55;
-      return col;
-    }
-    void main(){
-      vec2 p=uv*vec2(640.,360.)-cam.zw;
-      vec3 col=stars(p);
-      if(progress<.50)col=earth(p,col);
-      else if(finale<1.)col=giant(p,col);
-      if(finale>0.)col=mix(col,voidSky(p),finale);
-      if(warp>.001){
-        vec2 v=p-vec2(320.,148.);float d=length(v);
-        float a=atan(v.y,v.x)/TAU+.5;
-        float lane=dust(vec2(a*4.,.42));
-        float z=fract(.0018*d-time*1.7+lane*3.);
-        float tail=smoothstep(.43,1.,z)*step(.39,lane)*smoothstep(6.,58.,d);
-        vec3 tunnel=vec3(.036,.047,.21)+mix(vec3(.7,.09,1.),vec3(.14,.93,1.),lane)*tail;
-        tunnel+=vec3(.42,.55,1.)*(band(d*.021)+.4*band((d-66.)*.034));
-        col=mix(col,tunnel,min(1.,warp*1.1));
-        col+=vec3(.93,.99,1.)*band((progress-.5)*36.)*.94;
-      }
-      col*=1.-.21*dot(uv-.5,uv-.5);
-      color=vec4(col,1.);
-    }`
+  const skyFragment=R.orbitSky
   const meshVertex=`#version 300 es
     layout(location=0) in vec3 point;
     layout(location=1) in vec3 normal;
@@ -159,13 +21,29 @@
     uniform mat3 rotation;
     uniform vec3 size,origin;
     uniform vec2 shake;
+    uniform vec4 lights;
+    uniform vec3 hull;
     out vec3 n,tint,local;
     flat out float material;
     void main(){
-      vec3 world=rotation*(point*size)+origin;
+      vec3 v=point;
+      if(kind==8.){
+        vec2 pivot=vec2(-.204,-.163/3.);
+        float a=.32*sin(lights.x*1.29),c=cos(a),s=sin(a);
+        v.xy=mat2(c,s,-s,c)*(v.xy-pivot)+pivot;
+      }
+      if(kind==9.){
+        // The solar arrays turn on the shaft, independently of the bus.
+        float a=.65*cos(lights.x*.93);
+        float h=v.y+.029;
+        v.y=h*cos(a)-.029;
+        v.z=h*sin(a);
+      }else if(kind==7.&&hull.x<3.5){
+        vec2 q=vec2(v.x*2.,v.y/hull.y*2.-.27);
+        v.z=.043*max(0.,1.-dot(q,q));
+      }
+      vec3 world=rotation*(v*size)+origin;
       vec2 vanishing=vec2(320.,148.)+shake;
-      // Positive z approaches the eye. The deck's z=0 scanline projects
-      // directly to World.floor.y and has exactly the simulation's scale.
       float w=1.-world.z/480.;
       vec2 proj=world.xy-vec2(320.,148.)+(vanishing-vec2(320.,180.))*w;
       gl_Position=vec4(proj*vec2(1./320.,-1./180.),.93*w-.24,w);
@@ -175,46 +53,138 @@
     precision highp float;
     in vec3 n,tint,local;
     flat in float material;
-    uniform vec4 lights;
+    uniform vec4 lights,region;
+    uniform vec3 hull;
+    uniform vec2 viewport;
+    uniform sampler2D relay,keel,fleet,crown,reflection,trim;
     out vec4 color;
+    #define time lights.x
+    #define beat lights.y
+    #define warp lights.z
+    #define finale lights.w
+    float sat(float x){return clamp(x,0.,1.);}
+    float band(float x){return exp2(-abs(x));}
+    float spark(vec2 uv,vec2 pos,float r){
+      vec2 d=(uv-pos)*vec2(1.,hull.y);
+      return band(length(d)*r)+.41*band(length(d*vec2(.33,4.))*r);
+    }
+    vec3 engine(vec2 uv,vec2 jet,float reach,vec3 hue){
+      float d=jet.x-uv.x;
+      float speed=1.+.08*sin(time*24.+jet.y*30.);
+      float x=sat(d/(reach*speed));
+      float flow=.77+.23*sin(125.*d+time*31.);
+      float radius=(.003+(1.-x)*.021)*flow;
+      float dist=abs(uv.y-jet.y)*hull.y;
+      float exhaust=band(dist/radius*2.)*smoothstep(-.01,.015,d)*(1.-x);
+      float halo=spark(uv,jet,61.);
+      float streak=band(dist*346.)*(1.-smoothstep(.0,.52,d))*step(.0,d);
+      return hue*(exhaust*1.91+.97*halo)+vec3(.73,.92,1.)*(streak+.39*halo);
+    }
+    vec4 ship(){
+      vec2 tc=vec2(local.x,local.y/hull.y)+.5;
+      float kind=hull.x;
+      if(material>9.5){
+        vec3 e=vec3(0.);
+        if(kind<1.5){
+          for(int i=0;i<4;i++)e+=engine(tc,vec2(.023,.46+.125*float(i)),.26,vec3(.08,.73,1.));
+        }else if(kind<2.5){
+          e=engine(tc,vec2(.048,.474),.52,vec3(1.,.33,.09))+engine(tc,vec2(.048,.673),.52,vec3(1.,.33,.09));
+        }else e=engine(tc,vec2(.055,.53),.97,vec3(.14,.82,1.));
+        float opacity=sat(max(e.r,max(e.g,e.b)));
+        if(opacity<.015)discard;
+        return vec4(e/max(.01,opacity),opacity*hull.z);
+      }
+      vec4 tex;
+      if(kind<1.5)tex=texture(crown,tc,-.69);
+      else tex=texture(fleet,tc*region.zw+region.xy,-.57);
+      if(tex.a<.11)discard;
+      vec3 lit=tex.rgb;
+      float panel=pow(max(0.,cos(tc.x*5.+tc.y*.87+time*1.16)),33.);
+      lit*=.97+.18*panel-.09*local.y;
+      lit+=vec3(.29,.39,.53)*panel*smoothstep(.31,.84,tex.b);
+      if(kind<1.5){
+        float wave=sin(time*3.);
+        lit+=vec3(1.,.21,.18)*spark(tc,vec2(.206,.04),51.)*sat(wave);
+        lit+=vec3(1.,.45,.17)*spark(tc,vec2(.753,.33),61.)*sat(-wave);
+        lit+=vec3(.97,.66,.22)*spark(tc,vec2(.1+.8*fract(.22*time),.574),42.);
+      }
+      if(kind>3.5)lit+=vec3(.5,.78,1.)*band((tc.x-.5-.46*sin(time*1.4))*46.);
+      return vec4(lit,tex.a*hull.z);
+    }
+    vec3 steelFloor(){
+      vec2 tc=vec2(local.x/1248.+.5,(local.z+122.)/216.);
+      vec3 base=texture(keel,tc,-.58).rgb;
+      vec2 dp=gl_FragCoord.xy/viewport;
+      vec2 uv=vec2(dp.x,.27+.61*tc.y);
+      float trim=smoothstep(.23,.28,tc.y)*(1.-smoothstep(.71,.77,tc.y));
+      vec3 reflected=texture(reflection,uv).rgb*.52;
+      reflected+=texture(reflection,uv+vec2(.004,.024)).rgb*.24;
+      reflected+=texture(reflection,uv-vec2(.004,.024)).rgb*.24;
+      float brushed=sin(1171.*tc.y+sin(tc.x*27.))*.017+.043*sin(71.*tc.x);
+      float gloss=.12+.14*pow(tc.y,1.4)+.051*beat;
+      vec3 surface=base*(.82+.14*trim);
+      surface=mix(surface,reflected,gloss*trim);
+      surface+=reflected*(.09+brushed);
+      float track=band((tc.y-.199)*93.)+band((tc.y-.804)*93.);
+      float moving=pow(abs(sin(19.*tc.x+time*2.14)),13.);
+      surface+=vec3(.17,.77,1.)*track*(.28+.31*beat+.25*moving);
+      surface+=vec3(.13,.05,.016)*finale+vec3(.116,.08,.23)*warp;
+      return surface;
+    }
     void main(){
+      if(material>6.5){color=ship();return;}
       vec3 N=normalize(n);
       if(N.z<0.)N=-N;
-      float key=max(0.,dot(N,normalize(vec3(.53,-.73,.41))));
+      vec3 V=normalize(vec3(-.63,-.77,.46));
+      float key=max(0.,dot(N,V));
       float rim=pow(1.-max(0.,N.z),3.);
-      vec3 lit=tint*(vec3(.31,.32,.53)+key*vec3(.89,.79,.65));
+      vec3 lit=tint*(vec3(.32,.34,.57)+key*vec3(.87,.75,.65));
       lit+=vec3(.12,.15,.28)*rim+vec3(.52,.48,.7)*pow(key,18.);
-      float beat=lights.y+.45*lights.z;
-      if(material>.5&&material<1.5){
-        lit=tint*(1.23+beat+.17*sin(lights.x*4.+local.x*.33));
-      }else if(material>1.5&&material<2.5){
-        vec2 uv=local.xz;
-        vec2 grid=abs(fract(uv/vec2(76.,44.)+.5)-.5)*vec2(76.,44.);
-        vec2 edge=vec2(38.,22.)-grid;
-        float e=min(edge.x,edge.y);
-        float panel=mod(floor((uv.x+38.)/76.)+floor((uv.y+22.)/44.),2.);
-        lit=mix(vec3(.185,.186,.339),vec3(.295,.35,.56),panel*.31+.38);
-        lit+=vec3(.09,.055,.13)*sin(uv.y*.026)+.04*cos(uv.x*.09+uv.y*.023);
-        lit=mix(vec3(.043,.052,.13),lit,smoothstep(1.,1.9,e));
-        if(e>2.&&e<3.)lit+=vec3(.22,.23,.31);
-        if(length(edge-vec2(7.,7.))<1.7)lit=vec3(.54,.66,.91);
-        if(grid.x<20.&&grid.y<7.)lit*=.74+.21*step(.5,fract(grid.x*.19));
-        float d=abs(uv.y+84.);
-        if(d<12.)lit=mix(vec3(.95,.57,.21),vec3(.078,.087,.19),step(.58,fract((uv.x+uv.y)*.048)));
-        if(abs(uv.y-68.)<5.)lit=vec3(.07,.13,.27);
-        if(abs(uv.y-68.)<1.9)lit=vec3(.27,.81,1.);
-        float run=abs(uv.y-88.);
-        lit+=vec3(.06,.48,.75)*exp2(-run*.08)*(.53+beat+pow(abs(sin(uv.x*.009-lights.x*2.)),9.));
-        float arc=abs(length((uv-vec2(0.,-11.))*vec2(.56,1.))-54.);
-        if(arc<2.3)lit+=vec3(.23,.31,.36);
-        lit+=vec3(.28,.08,.03)*lights.w;
-      }else if(material>2.5){
-        float veins=fract(sin(dot(floor(local*47.),vec3(7.34,53.17,9.46)))*581.56);
-        lit*=.54+.27*veins+key*.29;
-        lit+=vec3(.14,.26,.48)*smoothstep(.76,.99,rim+veins*.16);
-        lit+=vec3(.18,.046,.013)*lights.w*(.32+key);
+      float alpha=1.;
+      if(material==1.){
+        lit=tint*(1.21+.41*beat+.38*warp+.17*sin(time*4.+local.x*.33));
+      }else if(material==2.){
+        lit=steelFloor();
+      }else if(material==3.){
+        // Quantized key, crater occlusion and mineral flecks on the rocks.
+        float rand=fract(sin(dot(floor(local*24.),vec3(7.34,53.17,9.46)))*581.56);
+        float light=floor(6.*key+.37*rand)/6.;
+        lit=tint*(vec3(.34,.32,.56)+light*vec3(1.15,1.13,.87))*(.88+.24*rand);
+        lit+=vec3(.19,.35,.49)*smoothstep(.61,.94,rim+rand*.16);
+        lit+=vec3(.41,.079,.008)*finale*(.28+key*.88);
+        alpha=hull.z;
+      }else if(material==4.){
+        // Prism UVs run up each individual facet. Dark seams, coloured
+        // internal reflections and the glint on a polished bevel stay put
+        // as the stone rolls. Only the reflected light moves with the eye.
+        float u=tint.x,v=tint.y,h=tint.z;
+        float seam=min(min(u,1.-u),abs(v-.72)*2.6);
+        float flash=pow(max(0.,dot(N,normalize(vec3(.24,-.38,1.)))),12.);
+        float refract=sin(h*46.+v*7.+u*.77+N.x*2.);
+        vec3 blue=mix(vec3(.11,.19,.69),vec3(.22,.94,1.),sat(.45+.55*refract));
+        vec3 gem=mix(blue,vec3(.91,.27,.97),sat(.59-v*.57-.48*refract));
+        float streak=band((v-.52+u*.12-h*.04)*24.);
+        lit=gem*(.7+.26*h+.45*key)+vec3(.21,.51,.72)*rim;
+        lit+=vec3(.73,.95,1.)*(flash+.53*streak+.43*band((u-.09)*36.));
+        lit+=vec3(.39,.09,.043)*finale+vec3(.19,.23,.21)*step(.72,v);
+        lit=mix(vec3(.09,.12,.34),lit,.52+.48*smoothstep(.0,.068,seam));
+        alpha=hull.z;
+      }else if(material==5.){
+        vec4 tex=texture(relay,local.xy/256.+.5,-.55);
+        if(tex.a<.21)discard;
+        float a=atan(local.y,local.x);
+        float r=length(local.xy);
+        float glint=pow(max(0.,sin(2.*a+time*.64)),18.);
+        float sheen=pow(max(0.,dot(N,normalize(vec3(.21,-.41,1.)))),22.);
+        lit=tex.rgb*(.83+.28*key+.17*sheen)+vec3(.21,.23,.24)*glint*tex.r;
+        float core=band((r-72.)*.39)*(.34+.61*warp+.25*sin(a*8.-time*4.));
+        lit+=vec3(.12,.78,1.)*core;
+        lit+=vec3(1.,.66,.21)*pow(abs(cos(a*4.)),115.)*band((r-112.)*.19)*(.53+.41*sin(time*3.-a*2.));
+        alpha=tex.a*hull.z;
+      }else if(material==6.){
+        lit=texture(trim,vec2(local.x/1248.+.5,.902+.00172*local.y)).rgb*.96;
       }
-      color=vec4(lit,1.);
+      color=vec4(lit,alpha);
     }`
   const steel=0x849ac6,mid=0x435081,shadow=0x1b2047,ivory=0xd4e0fc,ice=0x46ecff,orange=0xff9937
   const rgb=n=>[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]
@@ -226,8 +196,8 @@
       const [x,y,z]=b.map((v,i)=>v-a[i]),[u,v,w]=c.map((v,i)=>v-a[i])
       const n=[y*w-z*v,z*u-x*w,x*v-y*u],d=Math.hypot(...n)
       if(d<1e-6)return
-      const normal=n.map(x=>x/d),color=rgb(col)
-      for(const p of [a,b,c])this.data.push(...p,...normal,...color,mat)
+      const normal=n.map(x=>x/d),color=typeof col==='number'?rgb(col):null
+      for(const [i,p] of [a,b,c].entries())this.data.push(...p,...normal,...(color||col[i]),mat)
     }
     quad(a,b,c,d,col,mat=0){
       this.tri(a,b,c,col,mat);this.tri(a,c,d,col,mat)
@@ -251,98 +221,140 @@
       for(let i=0;i<4;i++){const j=(i+1)%4;this.quad(v[i],v[j],rear[j],rear[i],col,mat)}
     }
   }
+  // The gate has a fluted stern and a shaped ceramic shell. UVs on its
+  // front are projected from the same orthographic painting as the sprite.
   function gateway(inner){
-    const geom=new Geometry()
-    for(let i=0;i<64;i++){
-      const a=i*tau/64,b=a+tau/64,hot=i%8===0
-      if(inner){
-        geom.arc(67,72,0,5,a,b,mid)
-        geom.arc(68,71,1,2,a+.009,b-.009,hot?orange:ice,1)
-        if(i%4===0)geom.box(70,0,0,9,4,8,ivory,0,a)
-      }else{
-        geom.arc(77,98,0,15,a,b,shadow)
-        geom.arc(78,82,4,4,a+.002,b-.002,ice,1)
-        geom.arc(85,96,5,5,a+.004,b-.004,i%2?steel:mid)
-        geom.arc(96,99,-6,6,a,b,0x9869f6,1)
-        geom.arc(87,90,5.6,2,a+.01,b-.01,i%4?shadow:orange,i%4?0:1)
-        if(i%4===0){
-          geom.box(94,0,0,hot?27:17,hot?10:6,21,hot?mid:ivory,0,a)
-          geom.box(94,0,12,hot?23:11,3,4,hot?orange:ice,1,a)
-          geom.box(84,0,10,5,8,6,ivory,0,a)
-        }
-        if(hot){
-          geom.box(107,0,-4,7,9,18,shadow,0,a)
-          geom.box(112,0,-3,3,6,11,ice,1,a)
-        }
-      }
-    }
-    return geom
-  }
-  function deck(){
-    const geo=new Geometry()
-    geo.quad([-687,0,-130],[687,0,-130],[687,0,105],[-687,0,105],mid,2)
-    geo.box(0,26,103,1374,52,4,shadow)
-    geo.box(0,4,107,1374,5,6,steel)
-    geo.box(0,9,108,1374,2,6,ice,1)
-    geo.box(0,-2,-127,1374,8,10,mid)
-    geo.box(0,-7,-127,1374,2,8,ice,1)
-    for(let i=-10;i<=10;i++){
-      const x=i*64
-      geo.box(x,19,109,59,9,6,i%2?mid:steel)
-      geo.box(x,20,113,39,5,3,shadow)
-      geo.box(x,20,115,26,2,1,i%3?ice:orange,1)
-      geo.box(x,-6,-118,23,12,8,shadow)
-      geo.box(x,-11,-117,19,4,7,i%3?ice:orange,1)
-      if(i%3===0){
-        geo.box(x,-18,-121,12,27,9,mid)
-        geo.box(x,-30,-122,17,5,13,ivory)
-        geo.box(x,-20,-116,3,11,2,orange,1)
-      }
-    }
-    return geo
-  }
-  function meteor(seed){
-    const geo=new Geometry(),v=[]
-    const n=seed?8:6
-    for(let row=0;row<=5;row++){
-      const lat=PI*(row/5-.5),ring=[]
-      for(let i=0;i<n;i++){
-        const a=i*tau/n+row*.34,k=.68+.38*hash(seed*97+i+row*5)
-        const r=cos(lat)*k
-        ring.push([cos(a)*r,sin(lat)*.77,sin(a)*r*.79])
-      }
-      v.push(ring)
-    }
-    for(let row=1;row<=5;row++)for(let i=0;i<n;i++){
-      const j=(i+1)%n,col=[0x5a517f,0x766599,0x65577c,0x4c4270][(seed+i+row)%4]
-      geo.quad(v[row][i],v[row][j],v[row-1][j],v[row-1][i],col,3)
-    }
-    return geo
-  }
-  function skipper(){
     const g=new Geometry()
-    const nose=[65,0,0]
-    for(const d of [-1,1]){
-      const tail=[-36,-7,d*9],aft=[-36,8,d*9]
-      g.tri(nose,tail,[-17,-9,0],ivory)
-      g.tri(nose,aft,[-26,10,0],mid)
-      g.tri(nose,tail,aft,steel)
-      g.tri([24,-1,d*5],[-39,2,d*46],[-27,1,d*5],ivory)
-      g.tri([-1,0,d*7],[-43,2,d*46],[-32,1,d*5],0xe5335c)
-      g.tri([-24,0,d*9],[-49,-22,d*11],[-41,2,d*8],0xc33951)
-      g.box(-35,0,d*8,25,10,10,shadow)
-      g.box(-47,0,d*8,5,7,7,ice,1)
-      g.box(-56,0,d*8,15,2,3,ice,1)
-      g.box(-25,0,d*11,23,2,1,orange,1)
+    for(let i=0;i<96;i++){
+      const a=i*tau/96,b=a+tau/96
+      if(inner){
+        g.arc(63,67,1,13,a,b,shadow)
+        if(i%2===0){
+          g.arc(63.4,66.6,1.6,1,a+.01,b+.042,i%12?ice:orange,1)
+          g.arc(62.5,63.5,-5,7,a,b,steel)
+        }
+        if(i%12===0){
+          g.box(63,0,2,7,7,6,mid,0,a)
+          g.box(62,0,5,2,4,2,orange,1,a)
+          g.box(63,0,-6,5,4,8,ice,1,a)
+        }
+      }else{
+        const shape=[[66,1],[71,3],[76,1],[80,-2],[91,-2],[98,2],[104,5],[112,5],[119,1],[128,1]]
+        const at=(k,u)=>[cos(u)*shape[k][0],sin(u)*shape[k][0],shape[k][1]]
+        for(let j=1;j<shape.length;j++)g.quad(at(j-1,a),at(j-1,b),at(j,b),at(j,a),ivory,5)
+        g.arc(68,115,-3,15,a,b,i%3?mid:steel)
+        g.arc(113,117,-7,3,a,b,i%4?steel:orange,i%4?0:1)
+        g.arc(70,114,-16,5,a,b,shadow)
+        if(i%3===0)g.box(115,0,-8,5,5,17,steel,0,a)
+        if(i%12===0){
+          g.box(116,0,-10,18,9,18,0xab653d,0,a)
+          g.box(114,0,-15,23,5,6,orange,1,a)
+        }
+      }
     }
-    g.box(8,-5,0,18,11,12,shadow)
-    g.box(11,-10,0,15,3,11,ice,1)
     return g
   }
+  function deck(){
+    const g=new Geometry()
+    g.quad([-624,0,-122],[624,0,-122],[624,0,94],[-624,0,94],steel,2)
+    g.quad([-624,0,94],[624,0,94],[624,40,94],[-624,40,94],mid,6)
+    g.box(0,0,95,1248,2,2,shadow)
+    for(let j=-10;j<=10;j++){
+      const x=j*60
+      g.box(x,4,96,46,4,3,shadow)
+      g.box(x,4,98,28,1.1,1,j%3?ice:0xff569a,1)
+    }
+    return g
+  }
+  // Sculpt craters into the surface itself. The stone and crystal clusters
+  // share the body's orientation, so peaks self-occlude as it tumbles.
+  function meteor(seed,crystal){
+    const g=new Geometry(),n=46,rows=27
+    const random=i=>hash(i+137*seed)
+    const pits=Array.from({length:27},(_,i)=>{
+      const a=random(3*i)*tau,b=Math.asin(random(3*i+1)*2-1)
+      return [cos(a)*cos(b),sin(b),sin(a)*cos(b),.10+random(3*i+2)**2*.28]
+    })
+    function core(x,y,z){
+      let radius=.908+.073*sin(7*x+5*z+seed)+.057*cos(9*y-3*z+seed)
+      let ao=.92
+      for(const [a,b,c,width] of pits){
+        const d2=2*(1-a*x-b*y-c*z)/(width*width)
+        if(d2>1.62)continue
+        const d=Math.sqrt(max(0,d2))
+        const bowl=1-smooth(.34,.92,d),lip=1-smooth(.01,.32,abs(d-.91))
+        radius+=width*(.18*lip-.52*bowl)
+        ao=ao*(1-.44*bowl)+.31*lip
+      }
+      return [x*radius,y*radius*.86,z*radius*.87,ao]
+    }
+    const verts=[]
+    for(let j=0;j<=rows;j++){
+      const row=[],b=(j/rows-.5)*PI
+      for(let i=0;i<n;i++){
+        const a=(i+(j%2)*.5)*tau/n
+        row.push(core(cos(a)*cos(b),sin(b),sin(a)*cos(b)))
+      }
+      verts.push(row)
+    }
+    const facet=(a,b,c)=>{
+      const base=(a[3]+b[3]+c[3])/3
+      const color=(Math.round(148*base)<<16)|(Math.round(132*base)<<8)|min(255,Math.round(185*base))
+      g.tri(a.slice(0,3),b.slice(0,3),c.slice(0,3),color,3)
+    }
+    for(let r=1;r<=rows;r++)for(let i=0;i<n;i++){
+      const j=(i+1)%n,A=verts[r-1],B=verts[r]
+      if(r%2){facet(A[i],A[j],B[i]);facet(B[i],A[j],B[j])}
+      else{facet(A[i],A[j],B[j]);facet(A[i],B[j],B[i])}
+    }
+    if(crystal)for(let i=0;i<7;i++){
+      const tilt=i*2.4+.2,ca=cos(tilt),sa=sin(tilt),w=i===0?.235:.083+random(88+i)*.096
+      const length=i===0?1.49:1.09+random(97+i)*.29
+      const axis=(l,x,z)=>[(x+.29)*ca-l*sa,x*sa+(l+.03)*ca,z+.38*cos(5*i)]
+      const tip=axis(length,.035,0)
+      const p=(a,l)=>axis(l,cos(a)*w,sin(a)*w)
+      for(let j=0;j<6;j++){
+        const a=j*tau/6,b=(j+1)*tau/6,h=(j+.5)/6
+        const A=p(a,length-w*1.25),B=p(b,length-w*1.25)
+        g.tri(p(a,.44),p(b,.44),B,[[0,0,h],[1,0,h],[1,.72,h]],4)
+        g.tri(p(a,.44),B,A,[[0,0,h],[1,.72,h],[0,.72,h]],4)
+        g.tri(A,B,tip,[[0,.72,h],[1,.72,h],[.5,1,h]],4)
+      }
+    }
+    return g
+  }
+  // Raised hulls retain their illustrated liveries. Local coordinates carry
+  // the UVs through the ship's bank. The Crown dish has an independent pivot.
+  function vessel(key){
+    const g=new Geometry(),aspect=key==='crown'?1/3:R.tiles[key][4]/R.tiles[key][3]
+    const quad=(left,top,right,bottom,kind,depth=0)=>{
+      const point=(u,v)=>[u-.5,(v-.5)*aspect,depth]
+      const nx=kind===7?10:1,ny=kind===7?6:1
+      for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
+        const u=left+(right-left)*i/nx,v=top+(bottom-top)*j/ny
+        const x=left+(right-left)*(i+1)/nx,y=top+(bottom-top)*(j+1)/ny
+        g.quad(point(u,v),point(x,v),point(x,y),point(u,y),ivory,kind)
+      }
+    }
+    const {dish}=R
+    if(key==='crown'){
+      quad(0,0,dish.min,dish.v,7)
+      quad(dish.max,0,1,dish.v,7)
+      quad(0,dish.v,1,1,7)
+      quad(dish.min,0,dish.max,dish.v,8)
+    }else if(key==='satellite'){
+      quad(0,0,.34,1,9)
+      quad(.34,0,.65,1,7)
+      quad(.65,0,1,1,9)
+    }else quad(0,0,1,1,7)
+    if(R.engines[key])quad(-1,.19,.24,1.09,10,.019)
+    return g
+  }
+  // Yaw and pitch fix the axle in space. Apply the spin in local space so
+  // both gate rotors keep their common axis while counter-rotating.
   function rotation(rx,ry,rz){
     const sx=sin(rx),cx=cos(rx),sy=sin(ry),cy=cos(ry),sz=sin(rz),cz=cos(rz)
-    return [cy*cz,cy*sz,-sy, sx*sy*cz-cx*sz,sx*sy*sz+cx*cz,sx*cy,
-      cx*sy*cz+sx*sz,cx*sy*sz-sx*cz,cx*cy]
+    return [cy*cz+sy*sx*sz,cx*sz,-sy*cz+cy*sx*sz, -cy*sz+sy*sx*cz,cx*cz,sy*sz+cy*sx*cz,sy*cx,-sx,cy*cx]
   }
   function link(gl,vertex,fragment){
     const p=gl.createProgram()
@@ -378,7 +390,11 @@
     gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
-    if(img)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)
+    if(img){
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+      if(unit!==3)gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+    }
     else{
       const noise=new Uint8Array(256*256*2)
       for(let i=0;i<noise.length;i++)noise[i]=hash(i+193)*256
@@ -390,7 +406,7 @@
   class Orbit{
     constructor(images){
       const canvas=document.createElement('canvas')
-      canvas.width=640;canvas.height=360
+      canvas.width=1280;canvas.height=720
       this.canvas=canvas
       this.images=images
       const gl=this.gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:true,stencil:false,preserveDrawingBuffer:false})
@@ -409,12 +425,50 @@
       texture(gl,0,this.sky.galaxy,images.dustlane)
       texture(gl,1,this.sky.atlas,images.pelagos)
       texture(gl,2,this.sky.mist)
+      texture(gl,3,this.sky.storm,images.tempest)
+      texture(gl,4,this.sky.passage,images.passage)
+      const paths=R.lightPaths()
+      gl.activeTexture(gl.TEXTURE11)
+      gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,paths.width,paths.height,0,gl.RG,gl.UNSIGNED_BYTE,paths.data)
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+      gl.uniform1i(this.sky.paths,11)
+      gl.useProgram(this.shader.p)
+      const s=this.shader
+      texture(gl,5,s.relay,images.relay)
+      texture(gl,6,s.keel,images.keel)
+      texture(gl,7,s.fleet,images.astral)
+      texture(gl,8,s.crown,images.crown)
+      texture(gl,9,s.trim,images.decks)
+      // A small filtered mirror of the sky and geometry, kept on the GPU.
+      // One blit, no CPU pixel transfer and no recursive deck reflections.
+      this.mirror=gl.createFramebuffer()
+      gl.activeTexture(gl.TEXTURE10)
+      const reflected=gl.createTexture()
+      gl.bindTexture(gl.TEXTURE_2D,reflected)
+      gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,384,216)
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+      gl.uniform1i(s.reflection,10)
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,this.mirror)
+      gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,reflected,0)
+      if(gl.checkFramebufferStatus(gl.DRAW_FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)
+        throw Error('Unable to allocate deck reflection')
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null)
       this.big=upload(gl,gateway(false))
       this.small=upload(gl,gateway(true))
       this.platform=upload(gl,deck())
-      this.rocks=[0,1,2].map(i=>upload(gl,meteor(i)))
-      this.ship=upload(gl,skipper())
-      gl.viewport(0,0,640,360)
+      this.rocks=[0,1,2,3].map(i=>upload(gl,meteor(i,i>=2)))
+      this.ships={}
+      for(const [i,key] of ['crown','shuttle','racer','satellite'].entries()){
+        const tile=R.tiles[key]
+        const rect=tile?tile.slice(1).map((x,j)=>x/(j%2?images.astral.height:images.astral.width)):[0,0,1,1]
+        this.ships[key]={mesh:upload(gl,vessel(key)),rect,index:i+1}
+      }
+      gl.viewport(0,0,this.canvas.width,this.canvas.height)
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
       gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND)
     }
     draw(mesh,x,y,z,scale,rx=0,ry=0,rz=0,sy=scale,sz=scale){
@@ -428,45 +482,62 @@
       const {gl,shader:s,sky}=this
       if(this.lost||gl.isContextLost())return null
       const {t,pan,age,air,pulse,change:q,floor:f,reveal}=w
+      const dst=w.c.canvas
+      if(this.canvas.width!==dst.width||this.canvas.height!==dst.height){
+        this.canvas.width=dst.width;this.canvas.height=dst.height
+        gl.viewport(0,0,dst.width,dst.height)
+      }
       const warp=w.warp(),shakeX=f.x-320,shakeY=f.y-304-w.g.camera.y
       gl.disable(gl.DEPTH_TEST)
       gl.bindVertexArray(null)
       gl.useProgram(sky.p)
       gl.uniform4f(sky.clock,t,q,warp,reveal)
       gl.uniform4f(sky.cam,pan,air,shakeX,shakeY)
-      gl.uniform2f(sky.fx,pulse,0)
+      const {home,gate,planet,hole}=w.flight
+      gl.uniform4f(sky.home,home.u(.822),home.v(.443),home.u(.126),home.v(.15))
+      gl.uniform4f(sky.giant,planet.x-96,planet.y-144,planet.r*.693,0)
+      gl.uniform4f(sky.lens,hole.x,hole.y,hole.r,hole.front)
+      gl.uniform3f(sky.flight,gate.x,gate.y,w.low?0:1)
       gl.drawArrays(gl.TRIANGLES,0,3)
       gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST)
       gl.useProgram(s.p)
       gl.uniform2f(s.shake,shakeX,shakeY)
       gl.uniform4f(s.lights,t,pulse,warp,reveal)
-      if(q<.54){
-        const u=smooth(.5,18,age),x=320-(1-u)*190-pan*.37,y=144+air*.26+17*sin(t*.42)*(1-u)
-        const z=-520+440*u+59*smooth(.06,.58,q),sz=1.23+.17*u+5.8*smooth(.06,.58,q)
-        this.draw(this.big,x,y,z,sz,.17*cos(t*.55)*(1-u),.5*(1-u),t*.29)
-        this.draw(this.small,x,y,z+9,sz,.11*cos(t*.55)*(1-u),.41*(1-u),-t*.62)
-      }
-      if(warp<.93){
-        for(let i=0;i<(w.low?7:21);i++){
-          const k=hash(i+21),u=mod(hash(i+66)+t*(.017+.012*k),1)
-          const z=-840+u*712
-          let x=320+(hash(i+77)-.5)*1520+(u-.5)*224-pan*(.32+u*.22)
-          let y=140+(hash(i+130)-.5)*508+air*.5
-          if(q<.54||reveal>0){
-            x+=Math.sign(x-320)*(q<.54?185:120)
-            if(reveal>0){const a=t*(.14+k*.21)+i*1.44;x=320+cos(a)*(378+345*k)-pan*.34;y=143+sin(a)*(82+116*k)}
-          }
-          this.draw(this.rocks[i%3],x,y,z,(10+47*k)*(1-warp),i+t*.62,t*.31+i*.74,t*(.87-k*.47))
-        }
-        for(let i=0;i<3;i++){
-          const u=mod(t*(.102-i*.008)-i*.119+.094,1)
-          const x=-354+u*1430-pan*.38,y=86+air*.23+82*sin(u*6.3+i*.67)+i*87
-          const size=(1.35-i*.21)*(1-warp)
-          this.draw(this.ship,x,y,-160-76*i,size,.4+.51*sin(u*11+i),.48*cos(u*5),.22*cos(u*6.3))
+      gl.uniform2f(s.viewport,dst.width,dst.height)
+      gl.enable(gl.BLEND)
+      const {eyeX,eyeY}=w.flight.deck
+      const body=b=>{
+        // Reconstruct world positions at each body's depth. Each centre
+        // projects to precisely the same screen point as its painted sprite.
+        const k=1-b.depth/480
+        const x=320+(b.x-eyeX)*k,y=148+(b.y-eyeY)*k
+        if(b.key){
+          const {mesh,rect,index}=this.ships[b.key]
+          gl.uniform3f(s.hull,index,b.height/b.width,b.alpha)
+          gl.uniform4fv(s.region,rect)
+          this.draw(mesh,x,y,b.depth,b.width*k,b.bank,0,b.rotation)
+        }else{
+          const mesh=this.rocks[(b.crystal?2:0)+b.i%2]
+          gl.uniform3f(s.hull,0,1,b.alpha)
+          this.draw(mesh,x,y,b.depth,b.width*.53*k,b.i+t*.28,t*.41+b.i*.6,b.spin)
         }
       }
-      // Wide enough to meet either side of the arena even at minimum zoom.
-      this.draw(this.platform,f.left-shakeX,f.y-shakeY,0,f.zoom,0,0,0,1,f.zoom)
+      for(const b of w.flight.bodies)if(b.depth< -303)body(b)
+      if(gate.alpha>0){
+        const z=-303,k=1-z/480
+        const x=320+(gate.x-eyeX)*k,y=148+(gate.y-eyeY)*k
+        const size=gate.r/128*k
+        gl.uniform3f(s.hull,0,1,gate.alpha)
+        this.draw(this.big,x,y,z,size,gate.tilt,gate.yaw,gate.spin)
+        this.draw(this.small,x,y,z,size,gate.tilt,gate.yaw,gate.roll)
+      }
+      for(const b of w.flight.bodies)if(b.depth>=-303)body(b)
+      gl.disable(gl.BLEND)
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,this.mirror)
+      gl.blitFramebuffer(0,0,dst.width,dst.height,0,0,384,216,gl.COLOR_BUFFER_BIT,gl.LINEAR)
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null)
+      gl.clear(gl.DEPTH_BUFFER_BIT)
+      this.draw(this.platform,f.left-shakeX,f.y-shakeY,0,f.zoom,0,0,0,f.zoom,f.zoom)
       return this.canvas
     }
   }

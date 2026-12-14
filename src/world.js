@@ -61,12 +61,21 @@
       this.pan=((m.track??m.x)-480)*(low?.38:1)
       this.air=m.y*(low?.38:1)
       c.save();c.imageSmoothingEnabled=false
+      if(s===7)this.flight=R.flightPlan(this)
       if(s===7&&p.renderer&&p.renderer!=='classic')this.orbitFrame()
       else this[stages[s]]()
       // Keep dark silhouettes distinct even in the sky and molten-metal sets.
       const wash=['#1f0b3e22','#12133917','#1008341c','#061c442c','#170f4b35','#060e3421','#230c2d2f','#09063018'][s]
       p.rect(0,0,640,360,p.grad(0,0,0,360,'#0607224a',wash,wash,'#09072557'))
       p.rect(0,309,640,51,p.grad(0,309,0,360,'#04011c00','#04011ca3'))
+      if(s===7&&g.teams){
+        // Keep silhouettes legible as the bright disk or the fleet sweeps
+        // behind them. The same falloff is used for both renderers.
+        for(let side=0;side<2;side++){
+          const f=g.point(side),z=m.zoom
+          p.glow(x+(f.x-m.x)*z,y-(f.y+66*f.def.scale)*z,126*z,'#07062e62')
+        }
+      }
       c.restore()
       return this.floor
     }
@@ -91,7 +100,9 @@
         c.beginPath();c.rect(320,0,320,360);c.clip()
       }
       c.drawImage(gpu,0,0,640,360)
+      this.orbitLift()
       this.rescue()
+      this.padLights()
       c.restore()
       if(split){
         p.rect(319,0,2,360,'#fff6e6')
@@ -148,10 +159,13 @@
     }
     // Distant plates shift gently as the route advances. Keep a sufficient
     // margin on all sides, even during a jump at the very edge of the arena.
-    vista(key,drift=0,dy=0,depth=.16,w=826,alpha=1){
+    vistaMap(drift,dy,depth,w){
       const h=w*.5
       const x=clamp(drift,-(w-645)/2+abs(this.pan*depth),(w-645)/2-abs(this.pan*depth))
-      const m=this.map(w,depth,clamp(-14+dy+this.air*.17,362-h,-1),h,x)
+      return this.map(w,depth,clamp(-14+dy+this.air*.17,362-h,-1),h,x)
+    }
+    vista(key,drift=0,dy=0,depth=.16,w=826,alpha=1){
+      const m=this.vistaMap(drift,dy,depth,w)
       this.plate(key,m,alpha)
       return m
     }
@@ -211,7 +225,8 @@
       c.restore()
     }
     glint(x,y,r,color,brightness=1){
-      if(brightness<=0||x< -r||x>640+r)return
+      // Coordinates may be in a moving object's local coordinate system.
+      if(brightness<=0)return
       const {c,p}=this
       c.save();c.globalAlpha*=fade(brightness)
       p.glow(x,y,r,color+'b7')

@@ -26,11 +26,65 @@ Press **G** or **L2 / LT** on the title screen to start the GPU tour. Press the 
 
 [![A live split view of the same location in the Canvas and WebGL 2 stage renderers](docs/orbit.webp)](docs/orbit.webp)
 
-The [first comparison, v08](demos/Rift%20Riot%20v08%20-%20Orbit%20Break%20%28Canvas%20vs%20WebGL%29.mp4), shows the original 640 × 360 WebGL backdrop enlarged to fill the 1280 × 720 game view. The Canvas version draws straight to the output. This recording documents the prototype and its lower detail budget. Each frame shows the same scene clock and camera on both sides.
+### Compare the current versions
 
-The [WebGL 2 renderer](src/orbit.js) uses a textured planet, a rotating gate, orbital debris and a moving star field. Only this arena changes. The fighters, attack art, floor position, camera, timing and hitboxes stay the same in both versions. The painted stage is the default and takes over if WebGL 2 is missing or the graphics context is lost.
+Open [the blind comparison](demos/orbit.html#blind) from the extracted project. For a quick test, watch **Super jump** and **Air chase** at full speed. Try following a single fighter through the gate lights and behind the hit sparks. Then pause **Event horizon** and use **Solo** and **Swap** to compare the disk and the reflection on the deck. Pick a favorite or a tie for each scene. **Reveal** shows the results. Starting another blind test clears the picks. They stay in memory on this page.
 
-Run `npm run orbitcheck -- --portable --bench` to compare the two on your device. It alternates identical 60-tick fights at five points in the journey and reads back the last frame of each batch. The result includes simulation, background, fighters and HUD drawing. It measures batch throughput and does not predict the frame rate of a visible tab.
+| Viewer control | Keyboard | PS4 with standard mapping |
+|---|---|---|
+| Play or pause | Space | ✕ |
+| Wipe, Both, Solo | 1, 2, 3 | △ cycles |
+| Move the divider in Wipe | Drag, or focus the divider and use left / right | Left stick |
+| Swap views | X | □ |
+| Start a blind test or reveal names | B | ○ |
+| Pick first, tie, pick second | Q, W, E | L1, Options, R1 |
+| Loop the current scene | L | R3 |
+| Step a frame | Left / right | D-pad left / right |
+| Change scene | Click a thumbnail | D-pad up / down |
+| Sound and full screen | M and F | On-screen controls |
+
+The [live viewer](demos/orbit.html) draws each frame with the game code. Choose 720p, 1080p or 1440p **per view**. Use Solo to give either side all of the screen. Sound is optional and comes from the recorded game mix. If WebGL 2 is unavailable, the viewer explains the problem and links to the recording. In a match the game automatically falls back to Canvas.
+
+[Watch v09 · Orbital Velocity](demos/Rift%20Riot%20v09%20-%20Orbital%20Velocity%20%28Canvas%20vs%20WebGL%29.mp4) · [Inspect six pairs of stills](docs/orbital-velocity.webp) · [Compare v09 with v08](demos/index.html#v09+v08)
+
+The original [v08 prototype](demos/Rift%20Riot%20v08%20-%20Orbit%20Break%20%28Canvas%20vs%20WebGL%29.mp4) stretched a 640 × 360 WebGL background to fill 1280 × 720. The current stage draws at the canvas dimensions in both modes. The new video has two complete 1280 × 720 frames with separate captions above and below. The recorder checks the drawing buffers, floor and zoom on all 2,319 frames. It takes PNG frames into one H.264 encode at 60 fps. The live version avoids that compression.
+
+### What changes between the two views
+
+The [same replay](demos/orbit-replay.js) supplies every input, hit, camera movement and scenery cue. The [shared flight plan](src/flight.js) positions the gate, fleet, meteors and deck. The same fighter sprites, hit effects, shadows, deck lights and animated rescue appear on both sides. Only Orbit Break has an alternate renderer. Choose the artwork and motion you prefer at the size you play.
+
+| Watch at | Canvas 2D | WebGL 2 |
+|---|---|---|
+| 0:00 · Low orbit | Painted mountain ridge, city lights and a moving aurora | Curved planet, moving cloud cover, sun scattering and a shaded moon |
+| 0:05.52 · Super jump | Layered gate rings with an angled projection | Depth-tested rotating rings, rim panels and raised ship surfaces |
+| 0:11.03 · Jump gate | Rotating tunnel painting with rushing sparks | The same painting plus a procedural tunnel with depth-dependent light trails |
+| 0:19.32 · Outer rings | Painted planet, timed storm flashes and independently moving ice | Flowing weather bands on a sphere, rings crossing in front and behind, tumbling rocks |
+| 0:24.83 · Air chase | Seven-hit combo over the painted sky | The same combo with particles and ships at different depths |
+| 0:30.35 · Event horizon | Painted disk, expanding mask and animated plasma trails | Light paths bend around the shadow to show the far side of the disk |
+
+The [WebGL meshes](src/orbit.js) use the same [gate, deck and ship illustrations](docs/velocity-art.md) as the painted stage. Both renderers sample a filtered 384 × 216 reflection of the scenery on the metal floor. Fighters and effects keep the game's 640 × 360 pixel grid, then composite at the selected output resolution.
+
+The [sky shader](src/cosmos.js) uses a lookup table of light trajectories computed once in JavaScript. The implementation integrates the ray equation in sections 3.2–3.3 of [Eric Bruneton's real-time black hole rendering paper](https://ebruneton.github.io/black_hole_shader/paper.pdf) and evaluates two crossings of the disk. The plasma, color, star distortion and camera are artistic choices.
+
+### Timing the two renderers
+
+Run `npm run orbitcheck -- --portable --bench --sizes` in a WebGL 2 browser. The [measurements](docs/orbit-timings.json) used headless Chrome 158.0.8127.108 on an Apple M1 with ANGLE Metal. Each cell gives the median and 95th percentile of 72 batch averages in milliseconds per frame, pooled across three fresh browser sessions. Lower values mean less time to draw the same fight.
+
+| Per-view resolution | Canvas 2D median / p95 | WebGL 2 median / p95 |
+|---|---:|---:|
+| 1280 × 720 | 1.36 / 2.73 | 1.93 / 2.40 |
+| 1920 × 1080 | 2.36 / 5.07 | 4.26 / 5.99 |
+| 2560 × 1440 | 2.68 / 9.66 | 8.12 / 10.32 |
+
+Canvas had the lower median in all three sessions at 1080p and 1440p. The order changed once at 720p. During the 1440p black hole transition the two came close, with medians of 9.48 ms for Canvas and 9.73 ms for WebGL.
+
+The [benchmark](tools/orbitcheck.cjs) warms up six positions, repeats the same 60 simulation steps four times per position and alternates which renderer runs first. Times include the simulation, stage, fighters, HUD and one readback of the composited image per batch. The transition into the black hole was the most expensive section in both modes. These times measure throughput on this machine. A single slow frame can be hidden by a batch average.
+
+Run `npm run orbitcheck -- --portable --pace` to check the cadence of the 1440p replay. This test draws every frame, one view at a time, and measures the interval between browser animation callbacks. The first implementation occasionally stalled on the first appearance of the gate tunnel. The [loader](src/load.js) now keeps the decoded orbital textures in memory.
+
+After that change, each renderer completed two runs of 2,319 frames, one after the throughput test and one in a new browser. Both had a median interval of 16.7 ms, a maximum of 16.8 ms and zero intervals over 25 ms. This test excludes loading and shader compilation. It cannot measure physical display or controller latency. The live viewer draws both backgrounds simultaneously and can cost more than a match.
+
+**Keep the shared combat and pixel-art renderer.** Use WebGL 2 where spatial effects like the gate, ring shadows and bending light justify the extra work. Keep the painted version available as the default and fallback. This experiment covers one arena on one computer.
 
 ## Moving platforms
 

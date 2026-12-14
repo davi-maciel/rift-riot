@@ -497,117 +497,113 @@
     },
     orbitLift(){
       const {t,p,c,pan,age}=this
-      const opacity=1-smooth(6,11,age)
+      const opacity=this.flight.lift
       if(opacity<=0)return
       c.save();c.globalAlpha=opacity
+      c.beginPath();c.rect(0,0,640,this.flight.deck.far.y+.24);c.clip()
       for(const d of [-1,1]){
-        const x=320+d*285-pan*.5
+        const x=320+d*(285+104*smooth(4,10,age))-pan*.5
         p.rect(x-16,0,32,360,'#16204d')
         p.rect(x-12,0,24,360,'#2a4884')
+        for(let k of [-1,1]){
+          p.rect(x+14*k-2,0,4,360,'#0b0f35')
+          p.rect(x+14*k-.5,0,1.2,360,'#637cbb')
+          p.rect(x+14*k+1,0,.6,360,'#b6e7ff')
+        }
         for(let j=-1;j<=4;j++){
           const y=mod(t*178,96)+j*96
           p.poly([x-10,y,x+11,y+47,x-10,y+96],'#0b1034',7)
           p.poly([x-9,y+1,x+11,y+47,x-9,y+96],'#5885a4',1.57)
           p.rect(x-19,y,38,21,'#0e1231');p.rect(x-17,y+1,34,14,'#476da5')
           p.rect(x-12,y+4,24,13,'#111748');p.rect(x-11,y+7,22,5,'#54f4ff')
+          for(let k of [-1,1]){
+            p.rect(x+k*15-1.5,y+1,3,15,'#23264f')
+            p.rect(x+k*15-1.5,y+3,3,1,'#c4e1ff')
+            p.rect(x+k*15-1,y+10,2,4,'#ffab35')
+            for(let i=1;i<5;i++){
+              p.rect(x+k*15-2,y+7+i*16,4,3,'#0c1437')
+              p.rect(x+k*15-2,y+7+i*16,4,1,'#c18049')
+            }
+          }
+          p.rect(x-11,y+7,22,1,'#f5ffff')
+          p.rect(x-16,y+18,32,1,'#6376a5')
           p.glow(x,y+8,18,'#60ddffb5')
         }
         p.rect(x-17*d,0,1.5,360,'#a3c3ff')
         p.rect(x+13*d,0,2,360,'#98578e')
+        // The platform's two roller carriages peel off the guides together.
+        const anchor=x-(1-smooth(4.2,8,age))*12*d
+        const cy=this.flight.deck.far.y-26+52*smooth(4.2,8,age)
+        p.poly([x-22,cy+33,anchor-9,cy-8,anchor+9,cy-8,x+22,cy+33],'#181737')
+        p.circle(anchor,cy,13,'#172048')
+        p.circle(anchor,cy,11,'#ad7c51',3)
+        p.circle(anchor,cy,10,'#f2be68',1)
+        for(let i=0;i<8;i++){
+          const a=i*tau/8+14*t*d
+          p.poly([anchor+cos(a)*4,cy+sin(a)*4,anchor+cos(a)*9,cy+sin(a)*9],'#8d97b7',2)
+        }
+        p.circle(anchor,cy,5,'#332948');p.circle(anchor,cy,3,'#b2ffff')
       }
       c.restore()
     },
     jump(x,y,power){
-      const {p,t,c,change:q}=this
       if(power<=0)return
-      const intensity=this.low?.3:1
-      c.save();c.globalAlpha=power
-      p.rect(0,0,640,360,p.grad(0,0,0,360,'#1c0758','#0c1148','#4d0b72'))
-      p.glow(x,y,210,'#6870ff96')
-      // Project a field of fixed 3D stars through a moving camera. Near
-      // particles accelerate away from the vanishing point, with longer trails.
-      for(let i=0;i<216*intensity;i++){
+      const {p,t,c,change:q}=this
+      c.save()
+      c.globalAlpha=power
+      // The painted exit lies beyond the actual particle tunnel. The nested
+      // light fronts expand with inverse distance rather than a linear scale.
+      c.save();c.translate(x,y);c.rotate((q-.48)*.47)
+      c.drawImage(this.img.passage,-517,-258.5,1034,517)
+      c.restore()
+      p.rect(0,0,640,360,'#120b493a')
+      const count=this.low?58:206
+      for(let i=0;i<count;i++){
         const u=mod(hash(i)+q*(this.low?1:4.8),1)
-        const dx=cos(i*2.4001),dy=sin(i*2.4001)
-        const dist=5+hash(i+91)*38
-        const r=dist/(1.012-u),tail=r-dist/(1.072-u)
-        if(r>591)continue
-        const col=['#92e5ff','#ff92ed','#78a8ff','#ffe6ff'][i%4]
-        p.poly([x+dx*(r-tail),y+dy*(r-tail),x+dx*r,y+dy*r],col,.45+r*.005)
+        const a=i*2.4001+.28*q,dx=cos(a),dy=sin(a)
+        const dist=6+hash(i+91)*46
+        const r=dist/(1.012-u),tail=r-dist/(1.045-u)
+        if(r>529)continue
+        const col=['#92e5ffbb','#ff92edc1','#78a8ffb0','#ffe6ffe4'][i%4]
+        p.poly([x+dx*(r-tail),y+dy*(r-tail),x+dx*r,y+dy*r],col,.37+r*.004)
       }
-      for(let i=0;i<3;i++){
-        const u=mod(i/3+q*3.2,1)
-        const w=35/(1.04-u)
-        c.globalAlpha=power*.65*smooth(0,.28,u)*intensity
-        p.circle(x,y,w,'#7ccfff',1.6)
-        p.circle(x,y,w*.97,'#de95ff',1)
+      for(let i=0;i<4;i++){
+        const u=mod(i/4+q*2.25,1)
+        const w=30/(1.04-u)
+        c.globalAlpha=power*.63*smooth(0,.28,u)*(this.low?.3:1)
+        p.circle(x,y,w,'#7ccfff',1.2)
+        p.circle(x,y,w*.98,'#de95ff',.66)
+        for(let j=0;j<12;j++){
+          const a=j*tau/12+t*.34
+          c.beginPath();c.arc(x,y,w*1.04,a,a+.18)
+          c.lineWidth=1+w*.012;c.strokeStyle=j%2?'#ffe4fa':'#83fcff';c.stroke()
+        }
       }
       c.globalAlpha=power
-      p.glow(x,y,53+16*sin(t*3),'#77faff')
-      p.glow(x,y,22,'#f8ffff')
+      p.glow(x,y,60+16*sin(t*3),'#77faff')
+      p.glow(x,y,25,'#f8ffff')
+      if(!this.low)p.rect(0,0,640,360,'rgba(230,251,255,'+(.55*Math.exp(-Math.abs(q-.5)*49))+')')
       c.restore()
     },
     orbit(){
-      const {p,c,age,t,pan,egg,finale,change:q}=this
-      const warp=this.warp()
-      const x=320-pan*.14,y=144+this.air*.22
-      if(q<.57){
-        const m=this.vista('stage7',42+10*cos(t*.42),min(age*3.1,37)-32,.13,843)
-        p.glow(m.u(.822),m.v(.443),59,'#ffde8876')
-        const xx=mod(598+t*32-pan*.23,913)-130,yy=119+sin(t*.84)*31
-        this.tile('satellite',xx,yy,89,.18*sin(t*.62))
-        this.glint(xx+26,yy,21,'#91faff',sin(t*4))
-        const sx=mod(t*54-pan*.49+129,1100)-136,sy=201-t*3.5+sin(t)*10
-        this.thruster(sx-58,sy+7,72,'#ff9658')
-        this.tile('shuttle',sx,sy,129,-.083)
-      }else if(this.reveal<1){
-        this.vista('rings',48*cos(t*.12),-16+14*sin(t*.21),.11,871)
-        const cx=mod(180+33*t-pan*.27,1051)-176,cy=164+25*sin(t*.57)
-        this.thruster(cx-100,cy,93)
-        this.thruster(cx-100,cy+28,77)
-        this.tile('cruiser',cx,cy,218)
-      }
-      for(let i=0;i<84;i++){
-        const u=mod(hash(i)*873-t*(2+hash(i+55)*17)-pan*.07,875)-125
-        const v=mod(hash(i+23)*436+t*4.2,436)-27
-        const k=.5+.4*sin(t*3.8+i)
-        if(i%10===0)this.glint(u,v,6,'#e4ccff',k)
-        else p.rect(u,v,.56+hash(i),.7+hash(i+19),'#e5fbffc9')
-      }
-      this.jump(x,y,warp)
-      if(q<.58){
-        // Approach the ring on a curved trajectory and pass through its center.
-        const toward=smooth(3,18,age)
-        const gateX=x-(1-toward)*104,gateY=y-(1-toward)*24
-        const w=103+146*toward+1124*smooth(.08,.55,q)
-        const a=1-smooth(.41,.57,q)
-        this.tile('portal',gateX,gateY,w,t*.33,a)
-        for(let i=0;i<8;i++){
-          const theta=i*tau/8+t*.33
-          this.glint(gateX+cos(theta)*w*.36,gateY+sin(theta)*w*.36,12,
-            i%2?'#47ecff':'#ffe683',a*(.62+.34*sin(t*3+i)))
-        }
-      }
-      if(q>.66&&this.reveal<1){
-        // A belt of tumbling bodies. Each size has a separate orbit speed.
-        for(let i=0;i<14;i++){
-          const u=hash(i+24),w=14+u*u*66
-          const x=mod(i*279-t*(25+w*1.22)-pan*(.2+u*.53),1262)-203
-          const y=48+225*hash(i+638)+11*sin(i+t*.82)
-          this.tile(i%3?'stone':'crystal',x,y,w,i+t*(.7-u*1.6),smooth(.66,.94,q))
-        }
-        if(finale>0){
-          for(let i=0;i<3;i++){
-            const sx=mod(t*212-i*97,1830)-410-pan*.48,sy=144+47*sin(t*1.33-i*.48)+i*38
-            this.thruster(sx-38,sy+6,91)
-            this.tile('racer',sx,sy,86,.1*cos(t*1.33-i))
-          }
-        }
-      }
-      if(this.late)this.singularity()
+      const {c,flight:f,change:q,reveal}=this
+      c.save()
+      // Filter minified plates, keeping the high frequency stars stable on
+      // a long camera pan. The action sprites keep their own nearest sampling.
+      c.imageSmoothingEnabled=true
+      if(q<.5)this.homeSky()
+      else if(reveal<1)this.ringSky()
+      if(reveal>0)this.singularity()
+      this.orbitStarlight()
+      this.jump(f.gate.x,f.gate.y,f.warp)
+      for(const item of f.bodies)if(item.depth< -303)this.orbitBody(item)
+      if(f.gate.alpha>0)this.portal()
+      for(const item of f.bodies)if(item.depth>=-303)this.orbitBody(item)
+      this.landingPad()
       this.orbitLift()
+      c.restore()
       this.rescue()
-      this.deck()
+      this.padLights()
     },
     rescue(){
       const {egg,p,t}=this,warp=this.warp()
@@ -622,13 +618,6 @@
         this.tile('cosmo',px,py,64-38*lift,egg*1.38,1-smooth(.65,1,lift))
         this.tile('saucer',ux,uy,113,-.09*sin(egg*2.1)-.21*depart)
         this.glint(ux,uy+24,21,'#adff54',lock)
-      }
-      for(let d of [-1,1]){
-        const x=this.floor.left+d*217*this.z,y=this.floor.y-34*this.z
-        p.poly([x-32,y+12,x-17,y-6,x+21,y-6,x+27,y+12],'#140f34')
-        p.rect(x-16,y-4,35,4,'#9b90b8')
-        p.rect(x-11,y-4,25,2,'#b2fcff')
-        p.glow(x,y-4,24+16*warp,'#37e9ffad')
       }
     }
   })

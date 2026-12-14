@@ -1,5 +1,7 @@
 # Rift Riot art
 
+[Orbital Velocity](docs/velocity-art.md) adds five original paintings for Orbit Break. The source catalog links the flight gate, planet, carrier deck, passenger liner and vortex along with the final prompts and packed textures.
+
 [Pixel Parade](docs/specials.png) shows one frame from each of the 32 specials. The game draws them with the fighters on the same 640 × 360 grid. [The effects renderer](src/pixels.js) combines indexed cels with pixel shapes for the moving ice fragments, steam rings, folded paper, eye, swipes and lightning. [The gallery tool](tools/combatbook.cjs) captures the attacks directly from the [playable move viewer](src/preview.js).
 
 [Full Spectrum](docs/evolution-art.md) documents the current roster, signature effects, moving creatures, WebGL textures and cover. It includes all 45 new source files and the final prompts. Run `npm run art` to repack these assets.

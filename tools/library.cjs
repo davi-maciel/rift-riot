@@ -16,7 +16,8 @@ function details(release,meta){
   const groove=name.startsWith('In the Groove')
   const spectrum=name.startsWith('Full Spectrum')
   const parade=name.startsWith('Pixel Parade')
-  const compare=name.startsWith('Orbit Break (Canvas vs WebGL)')
+  const velocity=name.startsWith('Orbital Velocity (Canvas vs WebGL)')
+  const compare=velocity||name.startsWith('Orbit Break (Canvas vs WebGL)')
   const initial=version===1&&name.startsWith('Original')
   const classic=name.startsWith('Arcade Mix')
   let cues=[]
@@ -70,7 +71,8 @@ function details(release,meta){
     cues=(meta.chapters||[]).map(c=>({label:c.tags?.title||'Chapter',time:+c.start_time,fight:+c.start_time}))
   }
   const title=initial?'Original':name
-  if(compare)return {title:'Orbit Break',caption:'Canvas 2D and WebGL 2 in sync across four scenes',still:8.51,cues}
+  if(velocity)return {title:'Orbital Velocity',caption:'Matched 720p stages with the same flight and camera',still:6.57,cues}
+  if(compare)return {title:'Orbit Break',caption:'First WebGL prototype beside the painted stage',still:8.51,cues}
   const caption=parade?'All 32 specials with PS4 inputs and slow motion':spectrum?'Pixel specials, team hypers and a new view of Orbit Break':groove?'New stances, jump framing and PlayStation prompts':second?'Eight new scenes after the first knockout':tour?'Moving platforms, secrets and four new arenas':initial?'The first four arenas and eight fighters':classic?'New score, voices and combat sounds':'Gameplay recording'
   const still=parade?6.54:spectrum?8.52:groove?7.31:second?11.51:tour?111.51:classic?39.45:initial?8.7:1.1
   return {title,caption,still,cues}

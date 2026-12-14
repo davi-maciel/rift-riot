@@ -299,9 +299,16 @@
       const cast=R.renderCast(g).sort((a,b)=>(a.role==='point')-(b.role==='point')||!!a.action-!!b.action)
       for(const f of cast){
         const k=R.pose(f,g)
-        if(g.stage===2||g.stage===0){
-          c.save();c.scale(1,-.5)
-          this.sprite(f.id,k,f.x,-f.y,f.dir,f.def.scale,g.stage===2?.34:.16,f.side&&f.id===g.point(0).id?'alt':null)
+        const mirror=g.stage===7
+        if(g.stage===2||g.stage===0||mirror){
+          c.save()
+          if(mirror){
+            // The brushed centre plate stops before the illuminated edge.
+            const {far,near}=this.world.flight.deck
+            c.beginPath();c.rect(-180,0,1320,(far.y+.74*(near.y-far.y)-floor.y)/cam.zoom);c.clip()
+          }
+          c.scale(1,mirror?-.37:-.5)
+          this.sprite(f.id,k,f.x,-f.y,f.dir,f.def.scale,g.stage===2?.34:mirror?.21:.16,f.side&&f.id===g.point(0).id?'alt':null)
           c.restore()
         }
         const w=(f.down?80:56)*f.def.scale-f.y*.084

@@ -37,6 +37,41 @@ async function check(){
     await page.evaluate(()=>document.fonts.ready)
     assert.equal(await page.locator('#versions button').count(),clips.length)
     await shot('library')
+    if(clips.some(r=>r.version===9&&r.name.startsWith('Orbital Velocity'))){
+      await page.click(button('v09'))
+      await meta()
+      assert.equal(await page.locator('#live').isVisible(),true)
+      assert.equal(await page.locator('#live').getAttribute('href'),'orbit.html')
+      assert.match(await page.locator('#first a[download]').getAttribute('href'),/v09/)
+      for(const width of [320,390,768,1100,1400]){
+        await page.setViewportSize({width,height:910})
+        await page.waitForFunction(()=>document.body.scrollWidth<=innerWidth+1)
+        if(width===390)await shot('velocity-phone')
+      }
+      await page.click('#compare')
+      await meta(true)
+      assert.equal(await active(),'v09 / v08')
+      assert.equal(await page.locator('#chapters button').count(),6)
+      assert.equal(await page.locator('#arenaTitle').textContent(),'Shared scenes')
+      const paired=t=>page.waitForFunction(s=>[...document.querySelectorAll('video')].every(v=>
+        !v.paused&&!v.seeking&&v.currentTime>s+.04&&v.currentTime<s+1.2),t)
+      for(const [scene,time] of [['Air chase',24.83],['Event horizon',30.35],['Low orbit',0]]){
+        await page.click(cue(scene))
+        await paired(time)
+        await page.waitForFunction(s=>document.querySelector('#chapters [aria-current]')?.textContent===s,scene)
+      }
+      await page.click('#loop')
+      await paired(0)
+      await page.locator('#second video').evaluate(v=>v.currentTime=5.48)
+      await paired(0)
+      await page.click('#loop')
+      await page.click(cue('Jump gate'))
+      await paired(11.03)
+      await page.click('#both')
+      await shot('velocity-pair')
+      await page.click('#compare')
+      console.log('Verified matched v09 / v08 scenes, loop points and the live comparison link')
+    }
     if(clips.some(r=>r.version===8&&r.name.startsWith('Orbit Break'))){
       await page.click(button('v08'))
       await meta()

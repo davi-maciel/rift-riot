@@ -34,14 +34,20 @@ async function check(){
       }
       const sample=g=>{
         const pixels=paint(g,'#01fe02'),compare=paint(g,'#fa01ee')
-        let green=0,where=''
+        // The first draw of an atlas can use a different sampling path from
+        // later draws. A real gap follows the backing colour in BOTH directions.
+        // Repaint green on a difference, then fail even on one repeatable leak.
+        let check,leaks=0,where=''
         for(let i=0;i<pixels.length;i+=4){
-          if(Math.abs(pixels[i]-compare[i])>48){
-            green++;where||=[(i/4)%320,Math.floor(i/1280)]
+          if(Math.abs(pixels[i]-compare[i])>48||Math.abs(pixels[i+1]-compare[i+1])>48||Math.abs(pixels[i+2]-compare[i+2])>48){
+            check??=paint(g,'#01fe02')
+            if(compare[i]-check[i]>48||check[i+1]-compare[i+1]>48||compare[i+2]-check[i+2]>48){
+              leaks++;where||=[(i/4)%320,Math.floor(i/1280)]
+            }
           }
         }
-        if(green>10)throw Error('Unpainted background pixels '+green+' starting at '+where+' on arena '+g.stage+' at '+g.tick+' / '+JSON.stringify(g.camera))
-        return pixels
+        if(leaks)throw Error('Unpainted background pixels '+leaks+' starting at '+where+' on arena '+g.stage+' at '+g.tick+' / '+JSON.stringify(g.camera))
+        return check||pixels
       }
       const diff=(a,b)=>{
         let count=0

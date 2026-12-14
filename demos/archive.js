@@ -20,7 +20,7 @@
     $('main').textContent='Your first recording will appear here when you finish a demo.'
     return
   }
-  let twin=false,markers=[],clean=false,repeat=null
+  let twin=false,scenePair=false,markers=[],clean=false,repeat=null
   let featured,moveLoop,frameCheck
   compare.hidden=releases.length<2
 
@@ -40,12 +40,12 @@
     video.src=release.url
     video.setAttribute('aria-label',release.version+' '+release.title)
     root.querySelector('.meta span').textContent=[time(release.length),release.height+'p',release.sound].join('  •  ')
-    root.querySelector('.meta a').href=release.url
+    root.querySelector('a[download]').href=release.url
   }
   function mark(){
     const at=views[0].video.currentTime
     const current=views[0].release.cues.findLast(c=>at>=c.time-.03)
-    const index=markers.findIndex(([cue])=>cue===current||twin&&cue.label===current?.arena)
+    const index=markers.findIndex(([cue])=>cue===current||twin&&!scenePair&&cue.label===current?.arena)
     for(const [i,button] of [...jumps.children].entries()){
       if(i===index)button.setAttribute('aria-current','true')
       else button.removeAttribute('aria-current')
@@ -105,7 +105,7 @@
     if(cues&&moveLoop)loopClip(cues[0].moves?.[0]||cues[0])
     for(const [i,{video}] of views.entries()){
       if(i&&!twin)break
-      if(cues)video.currentTime=twin?cues[i].fight:clean?cues[i].clean:cues[i].time
+      if(cues)video.currentTime=twin&&!scenePair?cues[i].fight:clean?cues[i].clean:cues[i].time
       video.play().catch(err=>{
         if(err.name!=='AbortError'){
           status.hidden=false
@@ -137,16 +137,21 @@
     const {video,release}=views[i]
     if(video.paused||video.seeking)return
     const next=release.cues[release.cues.indexOf(repeat[i])+1]
-    if(video.currentTime>=(repeat[i].end??next?.time??release.length)-.4)start(repeat)
+    const end=scenePair?next?.time:repeat[i].end??next?.time
+    if(video.currentTime>=(end??release.length)-(scenePair?.1:.4))start(repeat)
   }
   function display(left,right){
     twin=!!right
+    scenePair=!!(twin&&left.cues[0]?.scene&&right.cues[0]?.scene)
+    $('#live').hidden=left.title!=='Orbital Velocity'
+    loop.textContent=scenePair?'Loop scene':'Loop arena'
     pause()
     resetRepeat()
     loopClip(null)
     featured=null
     specials.hidden=twin||!left.cues[0]?.moves
     document.body.classList.toggle('twin',twin)
+    document.body.classList.toggle('same-wide',scenePair)
     document.body.classList.toggle('wide',!twin&&!!left.width)
     two.hidden=both.hidden=!twin
     compare.setAttribute('aria-pressed',String(twin))
@@ -156,27 +161,29 @@
     load(views[0],left)
     load(views[1],right)
     for(const [i,button] of [...menu.children].entries())button.setAttribute('aria-pressed',String(left===releases[i]))
-    status.textContent=twin?'Choose an arena to start both fights together. The second video starts muted.':
+    status.textContent=scenePair?'Choose a scene to start both recordings together. The second video starts muted.':
+      twin?'Choose an arena to start both fights together. The second video starts muted.':
       left.sound==='Silent'?'Only the picture survived from this first recording. It plays without sound.':''
     status.hidden=!status.textContent
-    markers=left.cues.map(c=>[c,right?.cues.find(other=>c.label===other.label)]).filter(row=>!twin||row[1])
+    markers=left.cues.map(c=>[c,right?.cues.find(other=>scenePair?c.scene===other.scene:c.label===other.label)]).filter(row=>!twin||row[1])
     loop.hidden=!twin||!markers.length
     mode.hidden=twin||!markers.length||!markers.every(([row])=>Number.isFinite(row.clean))
     jumps.replaceChildren()
     for(const row of markers){
       const item=row[0],idx=scenes.indexOf(item.arena||item.label),button=make('button')
-      if(specials.hidden)button.textContent=twin?item.label:item.scene||item.label
+      if(specials.hidden)button.textContent=twin&&!scenePair?item.label:item.scene||item.label
       else{
         const name=make('b',item.fighter)
         name.append(make('span',item.label))
         button.append(name)
       }
-      if(idx!==-1)button.style.setProperty('--scene','url("../assets/stages/'+idx+'.webp")')
+      if(scenePair&&item.poster)button.style.setProperty('--scene','url("'+item.poster+'")')
+      else if(idx!==-1)button.style.setProperty('--scene','url("../assets/stages/'+idx+'.webp")')
       if(!twin)button.append(make('small'))
       button.onclick=()=>start(row)
       jumps.append(button)
     }
-    $('#arenaTitle').textContent=markers.length?(twin?'Shared arenas':left.cues[0].arena?'Jump to scene':specials.hidden?'Jump to arena':'Jump to fighter'):(twin?'No shared arenas':'')
+    $('#arenaTitle').textContent=markers.length?(scenePair?'Shared scenes':twin?'Shared arenas':left.cues[0].arena?'Jump to scene':specials.hidden?'Jump to arena':'Jump to fighter'):(twin?'No shared arenas':'')
     jumps.setAttribute('aria-label',$('#arenaTitle').textContent)
     setJumpPoint(false)
     mark()

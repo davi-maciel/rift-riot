@@ -324,41 +324,67 @@
       }
     },
     singularity(){
-      const {c,p,t,pan,reveal,late}=this
-      const m=this.vista('horizon',-54+72*smooth(0,27,late),-43+sin(t*.49)*11,.11,869,reveal)
-      const x=m.u(.493),y=m.v(.448),radius=m.w*.13
-      c.save();c.globalAlpha=reveal
-      // Tilt the particle plane to the same inclination as the hot gas disk.
+      const {c,p,t,reveal,flight:{end,hole}}=this
+      const {x,y,r:radius}=hole
+      if(this.low||reveal>=1)this.plate('horizon',end,reveal)
+      else{
+        const {front,soft}=hole
+        let mask=this.cache.get('horizonMask')
+        if(!mask){
+          mask=document.createElement('canvas').getContext('2d')
+          this.cache.set('horizonMask',mask)
+        }
+        const buffer=mask.canvas
+        if(buffer.width!==c.canvas.width||buffer.height!==c.canvas.height){
+          buffer.width=c.canvas.width;buffer.height=c.canvas.height
+        }
+        mask.setTransform(buffer.width/640,0,0,buffer.height/360,0,0)
+        mask.globalCompositeOperation='copy'
+        mask.drawImage(this.img.horizon,end.x,end.y,end.w,end.h)
+        const lim=max(1,front+soft)
+        const edge=mask.createRadialGradient(x,y,max(0,front-soft),x,y,lim)
+        edge.addColorStop(0,'white');edge.addColorStop(.52,'#ffffff8a');edge.addColorStop(1,'#ffffff00')
+        mask.globalCompositeOperation='destination-in'
+        mask.fillStyle=edge;mask.fillRect(0,0,640,360)
+        c.drawImage(buffer,0,0,640,360)
+        if(front>0){
+          c.save();c.globalCompositeOperation='lighter'
+          c.globalAlpha=smooth(0,48,front)
+          p.circle(x,y,front,'#e8612f33',soft)
+          p.circle(x,y,front,'#ffd17176',1)
+          for(let i=0;i<51;i++){
+            const a=i*2.4+t*.49,r=front*(.96+.086*hash(i+4))
+            c.beginPath();c.arc(x,y,r,a,a+.025+hash(i)*.16)
+            c.lineWidth=.5+1.23*hash(i+61);c.strokeStyle=i%3?'#ff9a4994':'#fff1a4b3';c.stroke()
+          }
+          c.restore()
+        }
+      }
+      c.save();c.globalAlpha=this.low?reveal:smooth(.12,.69,reveal)
+      if(!this.low&&reveal<1){
+        c.beginPath();c.arc(x,y,max(.01,hole.front),0,tau);c.clip()
+      }
+      // Orbital speed falls with r^(-3/2). Dust and near-side plasma rotate
+      // in front of the lens, while the back half disappears into shadow.
       c.translate(x,y);c.rotate(-.19)
-      for(let i=0;i<(this.low?56:194);i++){
-        const q=hash(i+71),r=radius*(1.07+q*q*2.47)
+      c.globalCompositeOperation='lighter'
+      for(let i=0;i<(this.low?55:226);i++){
+        const q=hash(i+71),r=radius*(1.04+q*q*2.49)
         const speed=2.23*(radius/r)**1.5
-        const a=i*2.4+t*speed,k=sin(a)
-        const X=cos(a)*r,Y=sin(a)*r*(.142+hash(i)*.074)
+        const a=i*2.4+t*speed,k=sin(a),ratio=.142+hash(i)*.074
+        const X=cos(a)*r,Y=k*r*ratio
         if(k<0&&X*X+Y*Y<radius*radius)continue
-        const prev=a-.029*speed
-        p.poly([X,Y,cos(prev)*r,Y+(sin(prev)-k)*r*.2],i%3?'#ffaf3599':'#fff5cdaa',.76+q)
+        const prev=a-.034*speed
+        p.poly([X,Y,cos(prev)*r,sin(prev)*r*ratio],i%3?'#ff963568':'#fff5cdb3',.68+q)
+      }
+      for(let i=0;i<(this.low?11:36);i++){
+        const r=radius*(1.013+.186*hash(i+76)),a=i*2.4+t*(1.05+hash(i)*.43)
+        const h=.55-.51*cos(a*2)
+        c.globalAlpha=reveal*h*(.33+.22*sin(i+.7*t))
+        c.strokeStyle=i%4?'#ff6126':'#ffde6a'
+        c.beginPath();c.arc(0,0,r,a,a+.075+.17*hash(17*i));c.lineWidth=.65+1.9*hash(i+59);c.stroke()
       }
       c.restore()
-      // Infalling rocks spiral faster as they drop under the photon ring.
-      for(let i=0;i<21;i++){
-        const u=mod(i*.618+min(7,late)*.079+max(0,late-7)*.079*this.motion,1)
-        const r=radius*.92+415*(1-u)**1.44,a=i*2.41+t*.3+2.5*u**3
-        const X=x+r*cos(a)-pan*.48*(1-u),Y=y+r*sin(a)*.79
-        const opacity=reveal*smooth(0,.14,u)*smooth(1,.79,u)
-        this.tile(i%4?'stone':'crystal',X,Y,13+76*(1-u)**2,t*1.54+i,opacity)
-        if(i%3===0)this.glint(X,Y,11,'#ffad74',opacity*.69)
-      }
-      for(let i=0;i<3;i++){
-        const u=mod(min(late,6)+max(0,late-6)*this.motion-i*.48,14)
-        const z=.48+.67*(1+sin(u*.59))*.5
-        const X=-198+115*u-pan*.53,Y=186+69*sin(u*.84)-16*i
-        if(X< -170||X>812)continue
-        c.save();c.globalAlpha=reveal
-        this.thruster(X-42*z,Y+8,83*z)
-        this.tile('racer',X,Y,96*z,.26*cos(u*.84))
-        c.restore()
-      }
     }
   })
 })(globalThis.Riot)
