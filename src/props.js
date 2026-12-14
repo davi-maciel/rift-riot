@@ -24,7 +24,7 @@
   }
   // Curved sheet of water, widening as it falls. The foam and fine spray
   // move independently of the longitude streaks on its surface.
-  new S.Model('fall').grid(18,24,(u,v)=>{
+  new S.Model('fall').grid(12,18,(u,v)=>{
     const x=u-.5,z=(1-Math.exp(-v*26))*.34+v*v*.49+.04*sin(32*u)+.03*cos(58*u)
     return [[x*(1+.31*v*v),v,-z],null,u,v]
   },true)

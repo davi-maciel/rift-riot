@@ -5,18 +5,19 @@
   const $=q=>document.querySelector(q), all=q=>Array.from(document.querySelectorAll(q))
   const main=$('main'),stage=$('#stage'),divider=$('#divider')
   const slider=$('#time'),play=$('#play'),modeButtons=all('[data-mode]')
-  const {chart,frames,replay,draw}=Riot.orbitReplay,seek=replay()
-  const sections=chart.sections,video=window.riotArchive.find(r=>r.title==='Orbital Velocity')
+  const lab=Riot.lightReplay
+  const {chart,frames,replay,draw}=lab||Riot.orbitReplay,seek=replay()
+  const sections=chart.sections,video=window.riotArchive.find(r=>r.title===(lab?'Afterglow':'Orbital Velocity'))
   const audio=$('#soundtrack'),rate=[1,.5,.25]
   const panes=all('.pane')
   let blind=false,swap=false,random=false,split=.5,current=0,playing=false,enabled=false
   let player,at=0,started=0,speed=0,sound=false,dragging=false,loop=false
   const votes=new Map(),choices=all('#vote button')
   const shotIndex=()=>sections.findIndex(s=>s.end>current)
-  const names={classic:'Canvas 2D',gpu:'WebGL 2',tie:'Tie'}
+  const names=lab?{classic:'Base',gpu:'Cinema',tie:'Tie'}:{classic:'Canvas 2D',gpu:'WebGL 2',tie:'Tie'}
   const letter=renderer=>(renderer==='gpu')===random?'A':'B'
   const pad=n=>String(n).padStart(2,'0')
-  const stamp=f=>'0:'+pad(Math.floor(f/60))
+  const stamp=f=>Math.floor(f/3600)+':'+pad(Math.floor(f/60)%60)
   const icon=(button,id)=>$(button+' use').setAttribute('href',location.href.split('#')[0]+'#i-'+id)
   // The page's base URL points to the game assets, so keep SVG references
   // anchored to this document, even when opened directly over file://.
@@ -31,9 +32,11 @@
   if(!document.fullscreenEnabled)$('#full').hidden=true
   const chapters=sections.map((s,i)=>{
     const b=document.createElement('button')
-    const poster=video?.cues[i]?.poster
-    const url=new URL(poster?'demos/'+poster:'assets/stages/7.webp',document.baseURI)
-    b.style.setProperty('--poster','url("'+url.href+'")')
+    const poster=video?.cues[i]?.poster||(lab&&window.riotArchive.find(r=>r.title==='World Tour')?.cues[i]?.poster)
+    if(poster||!lab){
+      const url=new URL(poster?'demos/'+poster:'assets/stages/7.webp',document.baseURI)
+      b.style.setProperty('--poster','url("'+url.href+'")')
+    }
     const name=document.createElement('strong'),time=document.createElement('small')
     if(poster){
       const preview=document.createElement('i')
@@ -69,7 +72,7 @@
       }
     }else if(votes.size){
       const count=id=>[...votes.values()].filter(v=>id===v).length
-      $('#hint').textContent='Your picks  •  Canvas 2D '+count('classic')+'   /   WebGL 2 '+count('gpu')+'   /   Ties '+count('tie')
+      $('#hint').textContent='Your picks  •  '+names.classic+' '+count('classic')+'   /   '+names.gpu+' '+count('gpu')+'   /   Ties '+count('tie')
     }
     for(const [i,b] of chapters.entries()){
       const pick=votes.get(i)
@@ -91,7 +94,7 @@
       pane.querySelector('b').textContent=blind?letter(render):names[render]
       pane.querySelector('canvas').setAttribute('aria-label',pane.querySelector('b').textContent+' stage')
     }
-    const hints={wipe:'Drag the divider across the stage',pair:'Two full views of the same frame',one:'Use Swap to switch renderers'}
+    const hints={wipe:'Drag the divider across the stage',pair:'Two full views of the same frame',one:lab?'Use Swap to switch lighting':'Use Swap to switch renderers'}
     $('#hint').textContent=hints[main.dataset.view]
     $('#blind span').textContent=blind?'Reveal':'Blind test'
     $('#blind').title=blind?'Reveal renderer names and your choices (B)':'Start a new blind test (B)'
@@ -101,6 +104,7 @@
   }
   function order(){
     if(!player)return
+    if(blind||!swap)desk?.close()
     for(const [i,slot] of panes.entries()){
       const view=player[Number(!!i!==swap)]
       slot.prepend(view.paint.c.canvas)
@@ -108,6 +112,7 @@
     }
     main.classList.toggle('swapped',swap)
     labels()
+    if(lab&&enabled&&main.dataset.view==='one')render(current,true)
   }
   function move(x){
     split=Math.min(1,Math.max(0,x))
@@ -115,10 +120,13 @@
     divider.setAttribute('aria-valuenow',String(Math.round(100*split)))
   }
   function layout(index){
+    const wasSolo=main.dataset.view==='one'
+    if(index!==2)desk?.close()
     main.dataset.view=modeButtons[index].dataset.mode
     modeButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
     if(index===0&&(split===1||!split))move(.5)
     labels()
+    if(lab&&enabled&&wasSolo&&index!==2)render(current,true)
   }
   function buttonState(){
     icon('#play',playing?'pause':'play')
@@ -149,7 +157,10 @@
     current=frame
     try{
       const state=seek(frame)
-      for(const {paint,renderer} of player)draw(paint,frame,state,renderer)
+      for(const {paint,renderer} of player){
+        if(lab&&main.dataset.view==='one'&&renderer!==panes[0].dataset.renderer)continue
+        draw(paint,frame,state,renderer)
+      }
       slider.value=frame
       slider.style.setProperty('--done',100*frame/(frames-1)+'%')
       $('#counter').textContent=stamp(frame)+'.'+pad(Math.floor((frame%60)*100/60))
@@ -175,6 +186,16 @@
     render(Math.max(0,Math.min(frames-1,frame)))
     sync()
   }
+  const desk=lab&&Riot.lightDesk({
+    enter(){
+      if(!enabled||blind)return
+      swap=true;order();layout(2)
+      return player[1].paint
+    },
+    refresh(){
+      if(player&&enabled)render(current,true)
+    }
+  })
   function step(n){pause();jump(current+n)}
   function toggle(){
     if(!enabled)return
@@ -253,6 +274,8 @@
   window.addEventListener('keydown',e=>{
     if(e.altKey||e.metaKey||e.ctrlKey||!player)return
     const key=e.key.toLowerCase()
+    if(e.target.closest('#desk')&&['arrowleft','arrowright',' '].includes(key))return
+    if(key==='t'&&desk&&!e.repeat){desk.toggle();return}
     if(e.target.tagName==='SELECT'&&['arrowleft','arrowright',' '].includes(key))return
     if(key==='arrowleft'||key==='arrowright'){
       const d=key==='arrowleft'?-1:1
@@ -285,6 +308,7 @@
     if(down(2))$('#swap').click()
     if(down(3))layout((modeButtons.findIndex(b=>b.dataset.mode===main.dataset.view)+1)%3)
     if(down(11))$('#loop').click()
+    if(desk)desk.controller(pad,down,dt)
     if(blind&&(down(4)||down(5)||down(9)))vote(down(4)?0:down(5)?2:1)
     if(down(14)||down(15))step(down(14)?-1:1)
     if(down(12)||down(13)){
@@ -319,7 +343,7 @@
     }else order()
     // Match high-density desktop displays without making a phone render two
     // 1440p scenes. The selector always overrides this initial suggestion.
-    if(innerWidth>=960){
+    if(innerWidth>=960&&!lab){
       const px=Math.min(screen.width,screen.height*16/9)*devicePixelRatio
       $('#resolution').value=px>1920?'2560':px>1280?'1920':'1280'
     }

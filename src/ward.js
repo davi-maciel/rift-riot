@@ -276,6 +276,10 @@
     s.rod([-24,-26,-14],[-26,-13,-17],2.24,color,METAL)
     s.cut(-13,9,-21,87,5,5,ink,METAL)
     s.box(-8,11,-23,119,1.63,5,accent,LAMP)
+    if(!cab){
+      s.illuminate(93,-4,-31,239,ice,.93,.64)
+      s.illuminate(-14,15,-41,177,accent,.78,.47)
+    }
     for(let d of [-1,1]){
       s.cut(7,-3,22*d,74,2,2,accent,LAMP,-.1)
       s.cut(-4,-4,22*d,67,2,2,aqua,LAMP,.16)
@@ -302,6 +306,7 @@
         const c=j===1?blue:red,k=sin(t*7.21)*j*.45+.56
         s.cut(-9+j*9,-34,0,13,6,12,shade(c,k),LAMP)
         s.flare(-9+j*9,-34,-7,46,c,k)
+        if(!s.w.low)s.illuminate(-9+j*9,-34,-29,246,c,k*1.09,.5)
       }
       s.text('09',-7,-3,-26,12,ice)
     }else{
@@ -323,6 +328,7 @@
     s.box(-32,-30,-9,21,4,1,lemon,LAMP)
     s.cut(26,-26,-1,14,8,11,ice,LAMP)
     s.flare(32,-26,-7,31,aqua,.82)
+    s.illuminate(33,-24,-18,153,aqua,.93,.61)
     s.glow(-45,-23,-9,13,red,.89)
     s.rod([-5,-21,-4],[10,-39,-4],10,0x4635aa,LEATHER,'drum')
     s.ball(11,-45,0,13,12,12,lemon,METAL)
@@ -336,10 +342,38 @@
   // hits, jumps and projectiles without capturing the game into a texture.
   function puppet(s,t,f,x,y,a,dir,col){
     s.group(x,y,0,()=>{
-      const arm=a?10:2.8+sin(t*4),color=f?.flash?0xfffdbe:col
-      s.put('pod',0,-15,0,5.1,7,3.74,color,SCREEN)
+      const arm=a?10:2.8+sin(t*4),color=f?.flash?0xfffdbe:col,id=f?.id??(dir>0?0:4)
+      const wobble=sin(5*t+.4*x)
+      s.put('pod',0,-15,0,id===2?7.6:5.1,7,3.74,color,SCREEN)
       s.cut(0,-22,0,9,8,7,ink)
       s.cut(0,-23,-2,10,3,4,color,SCREEN)
+      // Tiny silhouette cues remain readable even after a tag or assist.
+      if(id===0){
+        s.cut(4,-21,-1,8,4,6,color,SCREEN)
+        for(let i=0;i<3;i++)s.rod([-2,-25+i*2,0],[-10,-30+4*i+wobble,0],3,lemon,SCREEN,'tip')
+      }else if(id===1){
+        s.line([[-2,-25,0],[-8,-29,0],[-14,-25+wobble,0],[-16,-16+3*wobble,1]],3,color,SCREEN)
+      }else if(id===2){
+        for(const d of [-1,1])s.cut(d*6,-16,d,7,7,6,color,SCREEN)
+        s.dot(0,-14,-4,2.4,aqua,SCREEN)
+      }else if(id===3){
+        s.ball(-4,-26,1,7.3,6.8,4,color,SCREEN)
+        s.ring(-5,-17,4,10.3,1,lemon,SCREEN)
+      }else if(id===4){
+        for(const d of [-1,1])s.dot(d*4,-26,1,2.6,color,SCREEN)
+        s.line([[-4,-12,1],[-13,-9,1],[-18,-13+wobble*3,1]],2.5,color,SCREEN)
+      }else if(id===5){
+        for(const d of [-1,1])s.rod([-2,-25,0],[-6+d*4,-31,1],3.6,pink,SCREEN,'tip')
+        s.ball(-6,-19,2,5,10,3,ink)
+      }else if(id===6){
+        s.rod([0,-21,1],[-5,-33,1],7,color,SCREEN,'tip')
+        s.rod([0,-17,4],[-8,-1,3],5.7,color,SCREEN)
+      }else{
+        for(const d of [-1,1]){
+          s.dot(d*4,-26,0,3,color,SCREEN)
+          s.dot(d*4+1,-26,-2,1.32,lemon,LAMP)
+        }
+      }
       s.rod([4,-17,0],[6+arm,-18+sin(t*7.2),0],2.08,color,SCREEN)
       s.dot(6+arm,-18,-1,2.93,ice,LAMP)
       s.rod([-3,-16,-3],[-6,-10,-5],1.99,color,SCREEN)

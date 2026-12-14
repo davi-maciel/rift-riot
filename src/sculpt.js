@@ -31,7 +31,7 @@
       pts.forEach((p,i)=>this.vert(p,dir,i===1||i===2?1:0,i>1?1:0))
       for(let i=2;i<pts.length;i++)this.tri(start,start+i-1,start+i)
     }
-    grid(nx,ny,fn,flip=false,flat=false){
+    grid(nx,ny,fn,flip=false,flat=false,poles=false){
       const rows=[]
       for(let j=0;j<=ny;j++){
         const row=[]
@@ -54,10 +54,14 @@
           if(flat){
             const quad=[rows[j-1][i-1][0],rows[j-1][i][0],p,rows[j][i-1][0]]
             if(flip)quad.reverse()
-            this.face(quad.slice(0,3));this.face([quad[0],quad[2],quad[3]])
+            // The first and last rings of a sphere meet at a point.
+            // Omit the zero-area triangle in each polar quad.
+            if(!poles||j!==(flip?ny:1))this.face(quad.slice(0,3))
+            if(!poles||j!==(flip?1:ny))this.face([quad[0],quad[2],quad[3]])
           }else{
             const d=start+j*(nx+1)+i,a=d-nx-2,b=a+1,c=d-1
-            this.tri(a,b,d);this.tri(a,d,c)
+            if(!poles||j!==1)this.tri(a,b,d)
+            if(!poles||j!==ny)this.tri(a,d,c)
           }
         }
       }
@@ -99,30 +103,32 @@
       const n=[cos(a)*m,sin(b),sin(a)*m]
       const s=1+rock*(.29*sin(n[0]*4.7+1.1)+.35*sin(n[1]*5.8-n[2]*3)+.26*cos(n[2]*7-n[0]*3))
       return [n.map(t=>s*exp(t)),rock?null:norm(n.map(t=>Math.sign(t)*Math.pow(abs(t),2-power)))]
-    },true,flat)
+    },true,flat,true)
   }
-  orb('bead',8,5);orb('orb',18,11);orb('sphere',32,18)
+  orb('bead',8,4);orb('oval',12,7);orb('orb',18,11);orb('sphere',32,18)
   orb('pod',18,12,.63);orb('rock',13,8,.81,.34,true);orb('bush',11,7,1,.19,true)
   orb('pebble',8,5,.78,.46,true);orb('jewel',7,4,1,0,true)
   // Cylinder axis is local Z. Radii taper from the near cap to the far one.
   function cylinder(name,n,k=1){
     const g=new Model(name)
-    for(let i=0;i<n;i++){
-      const a=i*tau/n,b=(i+1)*tau/n
-      const p=[cos(a),sin(a),-.5],q=[cos(b),sin(b),-.5]
-      const u=[k*p[0],k*p[1],.5],v=[k*q[0],k*q[1],.5]
-      const dirs=[a,b,b,a].map(d=>norm([cos(d),sin(d),1-k]))
-      const base=g.verts.length/8
-      ;[p,q,v,u].forEach((t,j)=>g.vert(t,dirs[j],(i+Number(j===1||j===2))/n,j>1?1:0))
-      g.tri(base,base+1,base+2);g.tri(base+2,base+3,base)
-      g.face([[0,0,-.5],q,p],[0,0,-1])
-      if(k)g.face([[0,0,.5],u,v],[0,0,1])
+    // Keep normals split at the rim, and share vertices within each of
+    // the three surfaces. A stage can contain over a thousand small rods.
+    const front=g.vert([0,0,-.5],[0,0,-1]),back=g.vert([0,0,.5],[0,0,1])
+    for(let i=0;i<=n;i++){
+      const a=i*tau/n,x=cos(a),y=sin(a),v=norm([x,y,1-k])
+      const p=[x,y,-.5],q=[k*x,k*y,.5]
+      const base=g.vert(p,v,i/n,0)
+      g.vert(q,v,i/n,1);g.vert(p,[0,0,-1],.5+.5*x,.5+.5*y);g.vert(q,[0,0,1],.5+.5*x,.5+.5*y)
+      if(!i)continue
+      g.tri(base-4,base,base+1);g.tri(base+1,base-3,base-4)
+      g.tri(front,base+2,base-2)
+      if(k)g.tri(back,base-1,base+3)
     }
   }
-  cylinder('bar',8);cylinder('drum',24);cylinder('hub',40);cylinder('tip',14,.005)
+  cylinder('bar',7);cylinder('drum',20);cylinder('hub',40);cylinder('tip',11,.005)
   cylinder('bell',16,.58);cylinder('taper',9,.33)
-  for(const [name,n] of [['torus',44],['hoop',22]]){
-    new Model(name).grid(n,8,(u,v)=>{
+  for(const [name,n,sides] of [['torus',44,8],['hoop',20,6],['loop',14,5]]){
+    new Model(name).grid(n,sides,(u,v)=>{
       const a=u*tau,b=v*tau
       // Set the minor radius in the vertex shader for each instance.
       return [[cos(a),sin(a),0],[cos(a)*cos(b),sin(a)*cos(b),sin(b)],u,v]
@@ -261,11 +267,16 @@
     }
     box(x,y,z,w,h,d,c,m=0,rz=0,ry=0,rx=0,k=0){this.put('box',x,y,z,w,h,d,c,m,rx,ry,rz,k)}
     cut(x,y,z,w,h,d,c,m=0,rz=0,ry=0,rx=0,k=0){this.put('cut',x,y,z,w,h,d,c,m,rx,ry,rz,k)}
-    ball(x,y,z,w,h,d,c,m=0,rz=0,ry=0,rx=0,k=0){this.put('orb',x,y,z,w,h,d,c,m,rx,ry,rz,k)}
+    ball(x,y,z,w,h,d,c,m=0,rz=0,ry=0,rx=0,k=0){
+      // Use local part size so an animated parent never changes its mesh
+      // in the middle of a pan. Keep large silhouettes round.
+      const r=max(abs(w),abs(h),abs(d))
+      this.put(r<=4.4?'bead':r<=10.1?'oval':'orb',x,y,z,w,h,d,c,m,rx,ry,rz,k)
+    }
     dot(x,y,z,r,c,m=0,k=0){this.put('bead',x,y,z,r,r,r,c,m,0,0,0,k)}
     disc(x,y,z,r,d,c,m=0,rx=0,ry=0,k=0){this.put(r>19?'hub':'drum',x,y,z,r,r,d,c,m,rx,ry,0,k)}
     ring(x,y,z,r,t,c,m=1,rx=0,ry=0,rz=0,k=0){
-      this.put(r>10?'torus':'hoop',x,y,z,r,r,r,c,m,rx,ry,rz,k,t/r)
+      this.put(r>10?'torus':r>5.3?'hoop':'loop',x,y,z,r,r,r,c,m,rx,ry,rz,k,t/r)
     }
     rod(a,b,r,c,m=0,type='bar',k=0){
       const u=b[0]-a[0],v=b[1]-a[1],w=b[2]-a[2],len=hypot(u,v,w)

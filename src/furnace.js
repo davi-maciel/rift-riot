@@ -245,6 +245,7 @@
         sparks(s,mod(t*1.21+i*.387,1.61),29,114,133,spark,i)
       }
       s.glow(0,-8,-3,106,lava,.53+.17*sin(t*7))
+      s.illuminate(0,-12,-51,419,lava,.85+.16*sin(t*4),.61)
       for(let i=-3;i<=3;i++){
         s.light(i*8,-21,0,24,45+15*sin(t*5+i),lava,.49,0,7,i)
         s.flare(i*10,1,0,13,cream,.47+.18*sin(t*7.8+i))
@@ -325,12 +326,15 @@
         s.box(0,5,-37,231,11,19,lava,LAMP)
         s.box(0,1,-44,222,5,8,cream,LAMP)
         s.light(0,0,-49,221,39,lava,.97)
+        const smash=dt>=0&&!low?smooth(.71,0,u):0
+        s.illuminate(0,-13,-55,321,0xff761c,.69+1.86*smash,.6)
         for(let d of [-1,1]){
           s.cut(133*d,25,-47,29,24,9,black,GRATE)
           s.disc(132*d,22,-54,7,7,gold,GOLD)
           if(dt>=0&&u<1.47){
             s.group(92*d,0,-51,()=>sparks(s,u,31,178,182,spark,d,d))
             s.flare(69*d,0,-53,94,cream,1.18*smooth(.74,0,u))
+            s.illuminate(69*d,-17,-67,223,0xffec9b,.89*smash,.62)
           }
         }
       })

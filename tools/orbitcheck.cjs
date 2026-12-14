@@ -22,7 +22,7 @@ async function check(){
     const draw=()=>page.evaluate(()=>{
       const a=game,p=a.paint
       p.draw(a)
-      return [a.screen,a.index,a.renderer,!!(a.renderer!=='classic'&&p.world?.fallback)]
+      return [a.screen,a.index,a.renderer,!!p.world?.fallback]
     })
     await ready()
     assert.equal((await draw())[2],'gpu')
@@ -210,7 +210,7 @@ async function check(){
     assert.deepEqual(await draw(),['tour',7,'gpu',true])
     for(const mode of ['split','classic']){
       await page.keyboard.press('g')
-      assert.deepEqual(await draw(),['tour',7,mode,mode==='split'])
+      assert.deepEqual(await draw(),['tour',7,mode,true])
     }
     await page.reload();await ready()
     assert.equal((await draw())[2],'classic')

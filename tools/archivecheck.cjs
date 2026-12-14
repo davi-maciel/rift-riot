@@ -37,6 +37,17 @@ async function check(){
     await page.evaluate(()=>document.fonts.ready)
     assert.equal(await page.locator('#versions button').count(),clips.length)
     await shot('library')
+    if(clips.some(r=>r.version===11&&r.name==='Afterglow')){
+      await page.click(button('v11'));await meta()
+      assert.equal(await page.locator('#live').getAttribute('href'),'lighting.html')
+      assert.equal(await page.locator('#chapters button').count(),8)
+      assert.match(await page.locator(cue('Hadal Lift')).getAttribute('style'),/posters\/v11-6/)
+      await page.click('#scenery')
+      await page.click(cue('Hadal Lift'))
+      await page.waitForFunction(()=>{const v=document.querySelector('video');return !v.paused&&v.currentTime>60&&!v.seeking})
+      await page.locator('#first video').evaluate(v=>v.pause())
+      console.log('Verified v11 lighting, scenery playback and live desk link')
+    }
     if(clips.some(r=>r.version===10&&r.name==='World Tour')){
       await page.click(button('v10'));await meta()
       assert.equal(await page.locator('#chapters button').count(),8)

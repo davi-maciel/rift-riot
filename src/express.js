@@ -214,6 +214,7 @@
         s.disc(11,20,13*d,5.1,4,navy)
       }
       s.flare(53,0,0,15,cream,.64)
+      s.illuminate(49,1,-17,138,0xffb84c,1.07,.31)
     },.89,.43*sin(2*e)+tau*smooth(3.2,5.13,e),.11,.41*cos(e*2.2))
   }
   function clipper(s,w,id){
@@ -244,6 +245,7 @@
         s.cut(x,19,0,21,6,21,aqua,LAMP)
         s.light(x,36,0,19,24,aqua,.91,PI,7)
         s.flare(x,17,-13,23,aqua,.84)
+        s.illuminate(x,21,-19,106,aqua,.99,.73)
       }
       s.rod([78,-5,0],[114,-29,0],1.93,gold,GOLD)
       s.dot(114,-29,0,3,cream,LAMP)

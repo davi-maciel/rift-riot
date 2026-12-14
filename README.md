@@ -4,11 +4,15 @@ A three-on-three arcade fighter with eight voiced fighters, eight evolving arena
 
 **[Download Rift Riot.html](Rift%20Riot.html)** and open it in a desktop browser to play offline. On GitHub, choose **Download raw file** on the file page. The single file includes all eight fighters, stages, voices and music. No install or server is required.
 
+**[Watch Afterglow · v11](demos/Rift%20Riot%20v11%20-%20Afterglow.mp4)** or open **[Light Lab](demos/lighting.html)** from the extracted repository. Drag the divider over Kairo’s shadow, step through the power cut in Neon Ward or choose **Add light** to try your own lighting. [See the eight matched pairs](docs/afterglow.webp).
+
+[![Kairo and Nyx at sunset. The left half shows Base lighting and the right half shows Cinema.](docs/split.webp)](docs/afterglow.webp)
+
 **[Watch World Tour · v10](demos/Rift%20Riot%20v10%20-%20World%20Tour.mp4)** for a trip through all eight 3D stages. Look for the train at sunset, the skywhale's flukes, the deep-sea lantern and the racers crossing the accretion disk. Each arena has four chapters, a guest and an original track.
 
 **[Watch Orbital Velocity · v09](demos/Rift%20Riot%20v09%20-%20Orbital%20Velocity%20%28Canvas%20vs%20WebGL%29.mp4)** to compare the earlier Canvas 2D and WebGL 2 versions of Orbit Break. Both draw the same 2,319 frames at 1280 × 720 per side. See [all six scenes](docs/orbital-velocity.webp) or [compare the prototype in v08](demos/Rift%20Riot%20v08%20-%20Orbit%20Break%20%28Canvas%20vs%20WebGL%29.mp4).
 
-**[Try the live comparison](demos/orbit.html)** from the extracted repository. Open `demos/orbit.html` and choose **Blind test** to hide the names. Pick A, B or a tie for each scene, then **Reveal**. Drag the divider, switch sides or view a complete frame at up to 2560 × 1440 per side. [Controls and performance](STAGES.md#orbit-break-in-webgl-2).
+**[Try the historical v09 comparison](demos/orbit.html)** from the extracted repository. Choose **Blind test** to hide the names. Pick A, B or a tie for each scene, then **Reveal**. Drag the divider, switch sides or view a complete frame at up to 2560 × 1440 per side. [Controls and performance](STAGES.md#orbit-break-in-webgl-2).
 
 **[Watch Pixel Parade](demos/Rift%20Riot%20v07%20-%20Pixel%20Parade.mp4)** for all 32 specials with PS4 inputs and slow motion at contact. Open the [lossless move sheet](docs/specials.png) for a closer look or [step through an attack in the game](#watch-a-move).
 
@@ -36,7 +40,9 @@ For the source, videos and soundtracks, choose **Code → Download ZIP** and ext
 
 Press **B** at the title screen or arena select to open **Stage Tour**. Use **A/D** to switch arenas, **W/S** to jump among the four chapters, **Enter** to hide or restore the controls and **Esc** to return. On a controller, press R1 or RB to enter. On touchscreens, tap Tour.
 
-All eight arenas use **WebGL 2** by default. The fighters and their moves keep their original pixel grid. Press **G** or **L2 / LT** on the title screen to start at **Orbit Break**. During the tour, at arena select or in a paused fight, the same button switches between the full 3D view, a split view and a simplified vector rendering. [See the stage guide](STAGES.md).
+All eight arenas use **WebGL 2** with **Cinema** lighting by default. The fighters and their moves keep their original pixel grid. Press **G** or **L2 / LT** on the title screen to start at **Orbit Break**. During the tour, at arena select or in a paused fight, the same button cycles through **Cinema**, **Split** and **Base**. The game remembers your last full view. [See the stage guide](STAGES.md#eight-arenas-in-webgl-2).
+
+In [Light Lab](demos/lighting.html), press **T** or **L2** to add a light. Drag it or move it with WASD or the left stick. On a PS4 controller, use the right stick for brightness, L1 and R1 for colour and R2 to flip between front and back lighting. **Blind test** restores the original lighting. The lab is separate from your game settings.
 
 Every arena has a hidden visitor. Look for the hint at arena select. A gold diamond marks a discovery. For an easy first one, pick **Cloud Express** and tap **Q** during a fight. Press **R** in Stage Tour to replay a visitor you have found.
 
@@ -169,10 +175,13 @@ Lessons 7 and 8 feature a command move and a special-to-hyper combo for the curr
 | [v08 · Orbit Break](demos/Rift%20Riot%20v08%20-%20Orbit%20Break%20%28Canvas%20vs%20WebGL%29.mp4) | Two complete views of the first renderer comparison | 38.65 seconds with *Slingshot*, voices and effects |
 | [v09 · Orbital Velocity](demos/Rift%20Riot%20v09%20-%20Orbital%20Velocity%20%28Canvas%20vs%20WebGL%29.mp4) | Both renderers at native 720p, new artwork and matched stage animation | 38.65 seconds with *Slingshot*, voices and effects |
 | [v10 · World Tour](demos/Rift%20Riot%20v10%20-%20World%20Tour.mp4) | The first complete 3D stage build, all 32 chapters and eight visitors | 92.95 seconds with all eight stage themes |
+| [v11 · Afterglow](demos/Rift%20Riot%20v11%20-%20Afterglow.mp4) | A lighting wipe, scenery pass and combo on each stage | 92.95 seconds with music, voices and effects |
 
 The original [root video](Rift%20Riot%20-%20Gameplay.mp4) remains a byte-for-byte match for v02. Each new recording or remix receives a fresh number in `demos/`. Open [the archive](demos/index.html) to switch between recordings, jump to a scene or loop the same location in two versions. The second video starts muted. For v04, select **Finales** and then an arena to see the closing view.
 
 **[Compare v09 and v08](demos/index.html#v09+v08)** to see the visual changes on the same six shots. Use **Loop scene** to repeat a shot in both recordings. For frame-level comparisons of those two renderers, use the [v09 live viewer](demos/orbit.html#blind).
+
+**[Compare the lighting on a single frame](demos/lighting.html#blind)** with the v11 input replay. The [v11 recording](demos/index.html#v11) includes an opening wipe and an unobstructed look at each arena. Choose **Scenery** in the archive to jump straight to the latter. The v10 tour and v11 reel use different camera moves and stage clocks.
 
 In **v07** select a fighter and use the four buttons under the video to jump to a special. **Loop move** repeats just that attack. The MP4 includes a chapter for every move. It uses the same inputs as the guide, with the stage clock running across each fighter's four takes. The video labels the half-speed stretches. Music keeps its tempo while the voices and effects follow the displayed action.
 
@@ -184,19 +193,21 @@ The archive contains edited highlights. The early reels combine planned inputs a
 
 The browser game has no runtime dependencies. Use Node.js 22 or newer for the tooling.
 
-- `npm start` serves the [game](http://127.0.0.1:4173), [live blind comparison](http://127.0.0.1:4173/demos/orbit.html#blind) and [replay archive](http://127.0.0.1:4173/demos/) on loopback.
+- `npm start` serves the [game](http://127.0.0.1:4173), [Light Lab](http://127.0.0.1:4173/demos/lighting.html), [v09 comparison](http://127.0.0.1:4173/demos/orbit.html#blind) and [replay archive](http://127.0.0.1:4173/demos/) on loopback.
 - `npm test` runs the combat, replay, audio timing, cue selection and coverage tests.
 - `npm run balance` runs 3,000 CPU matches with the teams switching sides. Use `npm run balance -- 100` for a shorter 100-pair run. The output compares team and lead win rates under CPU play.
 - `npm run art` rebuilds the v06 atlases, portraits, cover and stage textures from the archived sources.
-- `npm run build` regenerates the standalone HTML, audio indexes and offline source cache from the current source and assets.
+- `npm run build` regenerates the standalone HTML, Light Lab page, audio indexes and offline source caches.
 - For browser tests and recording, run `npm install` and `npx playwright install chromium` or set `CHROME_BIN` to an installed Chromium executable. Run `npm run smoke` or `npm run smoke -- --portable` for the standalone build.
 - `npm run devices` checks virtual gamepads and touch input in three emulated phone sizes. Add `-- --portable` to check the standalone build.
 - `npm run soundcheck` checks audio decoding, loop lengths, the jukebox, mixer, browser storage and pause transitions. Add `-- --portable` to check the standalone game.
 - `npm run worldcheck` exercises the animated layers, camera limits, all 32 chapters, reduced motion and saved sightings. Add `-- --portable` to test the standalone build. `npm run stagebook` renders both illustrated stage guides from the built game.
 - `npm run pixelcheck` checks the sprite sheets and samples every special, hyper and team lead in both directions and at two zoom levels. It also isolates the 32 special effects and checks the framing of all 56 guide examples. Use `-- --portable` for the standalone file.
 - `npm run orbitcheck` tests WebGL 2, context recovery and the fallback. Add `-- --portable --bench --sizes` to time both modes at 720p, 1080p and 1440p. Use `-- --portable --pace` for frame pacing through the full 1440p replay or `-- --local` for the extracted source over `file://`.
-- `npm run viewcheck` checks the interactive comparison from disk and over HTTP. Use a browser with WebGL 2, H.264 and AAC support.
-- `npm run combatbook` captures both move galleries, the split view and the six-scene comparison from the current standalone build. It requires WebGL 2.
+- `npm run lightcheck` checks the lighting buffers, pixel grid, matched views, constrained devices, replay transport and movable light. `npm run stagepace -- --portable --sizes` times live CPU fights at three display sizes.
+- `npm run viewcheck` checks the historical v09 comparison from disk and over HTTP. Use a browser with WebGL 2, H.264 and AAC support.
+- `npm run combatbook` captures both move galleries, the split view and eight pairs of lighting stills from the current standalone build. It requires WebGL 2.
+- `npm run demo -- --afterglow` records a new cut of the lighting reel from the [same inputs](demos/light-replay.js) as Light Lab. Add `--proof` to inspect stills before recording.
 - `npm run demo -- --parade` records a new numbered *Pixel Parade*. Use Chrome with WebGL 2 for Orbit Break and install FFmpeg and FFprobe for video encoding.
 - `npm run demo -- --voyage` records the eight-stage tour, with a chapter per arena. Add `--proof` for one still per second.
 - `npm run demo -- --compare` captures the archived v09 renderers at each simulation tick. Use Chrome with WebGL 2, FFmpeg and FFprobe. The widescreen MP4 has six chapters.

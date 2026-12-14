@@ -274,13 +274,13 @@
     for(const [a,b,start,end,rise] of leaps){
       if(t<a){
         const wait=a-t,curl=max(1-smooth(0,.21,since),smooth(.33,0,wait))
-        if(wait<.71)dir=Math.sign(end-start)
-        const turning=wait<1&&end>start&&start<0?sin(smooth(1,.46,wait)*PI):0
-        return {x,y:-53.2,dir,stretch:0,curl,u:0,turning,phase:'rail'}
+        const next=Math.sign(end-start),turn=smooth(1,.46,wait)
+        const yaw=mix(dir<0?PI:0,next<0?PI:0,turn)
+        return {x,y:-53.2,dir:turn<.5?dir:next,stretch:0,curl,u:0,yaw,phase:'rail'}
       }
       if(t<=b){
         const u=(t-a)/(b-a),h=4*u*(1-u)
-        return {x:mix(start,end,u),y:-53.2-rise*h,dir:Math.sign(end-start),stretch:h,curl:1-smooth(0,.21,h),u,turning:0,phase:'leap'}
+        return {x:mix(start,end,u),y:-53.2-rise*h,dir:Math.sign(end-start),stretch:h,curl:1-smooth(0,.21,h),u,yaw:end<start?PI:0,phase:'leap'}
       }
       x=end;since=t-b;dir=Math.sign(end-start)
     }
@@ -288,7 +288,7 @@
   }
   loft('plume',[[-37,-9,.01,.01],[-32,-5,2.13,2],[-25,-2,5.6,4],[-18,-1,7,5],[-10,0,6,4],[-4,0,4,3],[0,0,1.1,1.1]],15)
   function fox(s,w){
-    const {x,y,dir,stretch:h,curl,u,turning,phase}=foxPath(w.t)
+    const {x,y,stretch:h,curl,u,yaw,phase}=foxPath(w.t)
     if(phase==='away')return
     const t=w.t,fur=0xffebff,cold=0x91b7f1,iris=0x0e1232
     s.plane(()=>{
@@ -336,7 +336,8 @@
           s.ball(foot[0]+1,...foot.slice(1),3.73,2,2.4,fur)
         }
         s.glow(1,-19,12,70,0x549dff,.32)
-      },0,turning*PI*.45,0,dir*1.09,1.09,1.09)
+        s.illuminate(-11,-25,-17,112,0x75efff,.52+.12*cos(t*2),.38)
+      },0,yaw,0,1.09,1.09,1.09)
     })
   }
 
@@ -364,6 +365,7 @@
     s.put('fin',-11,-30,0,69,29,6,bright,SCALE,0,PI,-.04)
     s.light(0,0,-22,134,64,bright,.38)
     s.glow(14,1,15,97,0xffc345,.53)
+    s.illuminate(11,7,-18,151,0xff983b,.87,.36)
   }
   function spirits(s,w){
     const {ending:e,t}=w
@@ -428,6 +430,7 @@
         s.glow(-15,0,-20,59,0x45dedd,.37)
         s.dot(61,2,0,9,0xffda55,GEM)
         s.flare(61,2,-11,29,0xff933c,.94)
+        s.illuminate(57,0,-34,187,0xff773c,1.17,.67)
       },0,.08,-.12+.39*cos(e*1.57))
     })
   }

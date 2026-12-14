@@ -27,6 +27,13 @@
     return canvas
   }
   R.load=async function(){
+    if(R.Sets?.cinema&&location.protocol==='file:'&&!globalThis.RiftFiles?.['effects.png']){
+      await new Promise(done=>{
+        const script=document.createElement('script')
+        script.src='assets/cast.js';script.onload=script.onerror=done
+        document.head.append(script)
+      })
+    }
     if(R.archivePaths&&location.protocol==='file:'&&!globalThis.RiftFiles?.['orbit/dustlane.webp']){
       await new Promise(done=>{
         const script=document.createElement('script')
@@ -39,7 +46,7 @@
     await Promise.all(['ImpactFace','Block','Tech','Condensed'].map(name=>document.fonts.load('16px '+name)))
     await Promise.all(items.map(async ([key,path])=>{
       const img=new Image()
-      img.src=globalThis.RiftSky?.[path]||R.asset(path)
+      img.src=globalThis.RiftCast?.[path]||globalThis.RiftSky?.[path]||R.asset(path)
       await img.decode()
       images[key]=img
       // Retain the decoded pixels of the large, infrequently drawn scenery.

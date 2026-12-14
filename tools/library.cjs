@@ -12,6 +12,7 @@ const names=Riot.stages.map(s=>s.name)
 function details(release,meta){
   const {name,version}=release
   const voyage=name.startsWith('World Tour')
+  const lights=name.startsWith('Afterglow')
   const tour=name.startsWith('Living Arenas')
   const second=name.startsWith('Second Wind')
   const groove=name.startsWith('In the Groove')
@@ -22,7 +23,15 @@ function details(release,meta){
   const initial=version===1&&name.startsWith('Original')
   const classic=name.startsWith('Arcade Mix')
   let cues=[]
-  if(compare){
+  if(lights){
+    const tour=[3.82,15.28,26.15,35.97,47.83,60.43,72.60,84.32]
+    const combos=[7.62,18.58,29.12,39.53,52.25,64.63,76.77,87.75]
+    if(meta.chapters.length!==tour.length)throw Error('Incomplete lighting reel')
+    cues=meta.chapters.map((ch,i)=>({
+      label:ch.tags.title.split(' • ')[0],time:+ch.start_time+.17,clean:tour[i]+.05,
+      fight:combos[i]+.1,end:+ch.end_time
+    }))
+  }else if(compare){
     // All six chapters share one arena. Preserve a single cue labelled
     // Orbit Break for synchronized comparisons with earlier recordings.
     const firstFight=meta.chapters.find(ch=>ch.tags.title.endsWith(' • Super jump'))
@@ -77,6 +86,7 @@ function details(release,meta){
     cues=(meta.chapters||[]).map(c=>({label:c.tags?.title||'Chapter',time:+c.start_time,fight:+c.start_time}))
   }
   const title=initial?'Original':name
+  if(lights)return {title,caption:'Base and Cinema lighting across all eight arenas',still:2.89,cues}
   if(voyage)return {title,caption:'All eight rebuilt 3D arenas, from first sight to finale',still:51.59,cues}
   if(velocity)return {title:'Orbital Velocity',caption:'Matched 720p stages with the same flight and camera',still:6.57,cues}
   if(compare)return {title:'Orbit Break',caption:'First WebGL prototype beside the painted stage',still:8.51,cues}
@@ -111,6 +121,11 @@ async function index(){
     const poster='posters/'+version+'.webp'
     await stillFrame(item.path,poster,Math.min(still,+meta.format.duration*.95))
     for(const [i,cue] of cues.entries()){
+      if(title==='Afterglow'){
+        cue.poster='posters/'+version+'-'+(i+1)+'.webp'
+        await stillFrame(item.path,cue.poster,cue.clean+[1.1,1.49,2.34,2.1,1.46,2.11,1.75,1.31][i],'arena')
+        continue
+      }
       if(title==='World Tour'){
         cue.poster='posters/'+version+'-'+(i+1)+'.webp'
         const offset=[2.26,1.35,5.94,6.47,7.49,2.13,8.26,10.95][i]

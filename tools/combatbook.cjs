@@ -17,6 +17,7 @@ async function capture(){
   try{
     await page.waitForFunction(()=>!!window.game)
     await page.addScriptTag({content:'Riot.spectrumLoad='+load.toString()})
+    await page.addScriptTag({path:resolve(__dirname,'../demos/light-replay.js')})
     const shots=clips().flatMap(ch=>ch.shots.filter(s=>s.trial===7))
     const result=await page.evaluate(shots=>{
       const p=game.paint,{Paint,cream,gold,ink,fighters,active,moves}=Riot
@@ -59,8 +60,9 @@ async function capture(){
         ui.label('0'+(id+1),x+w-12,cut+17,12,gold,'right')
       }
       if(shots.length!==fighters.length)throw Error('Incomplete roster')
-      const g=Riot.viewStage(7,33,33,-1,true)
-      p.renderer='split';p.begin(g.tick);p.backdrop(g);p.world.front()
+      const {g}=Riot.lightReplay.replay()(22)
+      p.renderer='split';p.begin(g.tick);p.fight(g,null)
+      if(p.world.fallback||p.world.basic||p.world.noInk)throw Error('Cinema unavailable')
       return [board.toDataURL(),p.c.canvas.toDataURL('image/webp',.96)].map(x=>x.split(',')[1])
     },shots)
     save('signatures.png',result[0]);save('split.webp',result[1])
@@ -96,7 +98,7 @@ async function capture(){
           const g=v.view()
           p.renderer='gpu'
           p.begin(g.tick);p.fight(g,null)
-          if(p.world.fallback)throw Error('WebGL 2 required for Orbit Break')
+          if(p.world.fallback||p.world.basic||p.world.noInk)throw Error('Cinema unavailable')
           const x=left+j*(w+m)
           const mid=(g.point(0).x+g.point(1).x)*.5
           const l=Math.round(Riot.clamp(320+(mid-g.camera.x)*g.camera.zoom-w/2,0,640-w))
@@ -112,13 +114,12 @@ async function capture(){
       return board.toDataURL().split(',')[1]
     })
     save('specials.png',specials)
-    // Leave the historical comparison pictures untouched. Render the same
-    // six views for the current two modes.
-    await page.addScriptTag({path:resolve(__dirname,'../demos/orbit-replay.js')})
-    const velocity=await page.evaluate(()=>{
-      const {Paint,cream,ink,aqua,gold,orbitReplay:{draw,replay}}=Riot
+    // Leave the historical comparison pictures untouched. Every stage
+    // gets the same poses, lens and geometry on both sides of the spread.
+    const pairs=await page.evaluate(()=>{
+      const {Paint,cream,ink,aqua,gold,lightReplay:{draw,replay,chart}}=Riot
       const seek=replay(),p=game.paint,book=document.createElement('canvas')
-      const frames=[124,391,991,1351,1558,2131]
+      const frames=chart.sections.map((s,i)=>s.start+[22,85,18,80,25,78,89,61][i])
       book.width=2560;book.height=frames.length*800
       const c=book.getContext('2d'),ui=new Paint(c,p.img)
       c.scale(2,2);c.imageSmoothingEnabled=false
@@ -138,7 +139,7 @@ async function capture(){
       }
       return book.toDataURL('image/webp',.98).split(',')[1]
     })
-    save('orbit-light.webp',velocity)
+    save('afterglow.webp',pairs)
   }finally{await browser.close()}
 }
 capture().catch(e=>{console.error(e);process.exitCode=1})

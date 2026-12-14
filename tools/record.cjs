@@ -13,6 +13,7 @@ const listen=process.argv.includes('--listen')
 const remix=process.argv.includes('--remix')
 const classic=process.argv.includes('--classic')||remix
 const edits=[
+  ['afterglow','afterglow','Afterglow',7810],
   ['voyage','grandtour','World Tour',7930],
   ['compare','comparison','Orbital Velocity (Canvas vs WebGL)',19100],
   ['parade','parade','Pixel Parade',10150],
@@ -116,6 +117,7 @@ async function record(){
     const page=run.page
     await page.waitForFunction(()=>!!window.game)
     if(compare)await page.addScriptTag({path:path.join(root,'demos/orbit-replay.js')})
+    if(layout==='afterglow')await page.addScriptTag({path:path.join(root,'demos/light-replay.js')})
     if(spectrum)await page.addScriptTag({content:'Riot.spectrumLoad='+tour.load.toString()})
     if(!classic)await page.evaluate(tour.install,{fights,frames,proof})
     else await page.evaluate(({fights,starts,cuts})=>{

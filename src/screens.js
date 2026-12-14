@@ -62,9 +62,9 @@
       this.zone(x,y-1,w+12,h+1,'choice',index)
     }
     scenerySwitch(a,x,y,home=false){
-      const fallback=!home&&a.renderer!=='classic'&&this.world?.fallback
-      const label=home?'3D tour':fallback?'WebGL unavailable':'Scenery'
-      const status=home?'WebGL 2':fallback?'2D':a.renderer==='classic'?'Vector':a.renderer==='gpu'?'WebGL 2':'Split'
+      const fallback=!home&&this.world?.fallback
+      const label=home?'3D tour':fallback?'WebGL unavailable':'Lighting'
+      const status=home?'WebGL 2':fallback?'2D':a.renderer==='classic'||this.world?.basic?'Base':a.renderer==='gpu'?'Cinema':'Split'
       this.bar(x,y,178,24,ink+'ed',8)
       this.bar(x-4,y,3,24,gold,8)
       this.glyph(R.binding('G',this.scheme),x+19,y+12,15)

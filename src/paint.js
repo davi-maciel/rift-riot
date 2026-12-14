@@ -224,7 +224,9 @@
       if(!this[key]){
         const canvas=document.createElement('canvas')
         canvas.width=w;canvas.height=h
-        this[key]=canvas.getContext('2d')
+        // Keep the same nearest-neighbour sampling on both upload planes
+        // even when a debugger or proof capture reads back several frames.
+        this[key]=canvas.getContext('2d',{willReadFrequently:false})
       }
       const c=this[key]
       c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.imageSmoothingEnabled=false
@@ -280,13 +282,17 @@
     }
     fight(g,labels=['1P','CPU']){
       const display=this.c,t=g.tick,cam=g.camera
-      const floor=this.backdrop(g)
+      if(!this.world&&R.Sets?.cinema)this.world=new R.World(this)
+      const lit=this.world?.plan?.(g)
+      const floor=lit||this.backdrop(g)
       // Snap the entire action layer once, after applying the camera. Every
       // combat pixel lands on the same grid, including on fractional zoom.
       const plane=this.c=this.raster('actionLayer')
       const superActive=g.cast().some(f=>f.action?.m.cost&&R.active(f.action))
       if(superActive){
-        this.rect(0,0,640,360,'#100735ad')
+        const base=lit?this.renderer==='split'?320:0:640
+        if(base)this.rect(0,0,base,360,'#100735ad')
+        if(base<640)this.rect(base,0,640-base,360,'#10073573')
         this.streaks(t,320,178,'#9fcaff65')
       }
       // Rasterize in native units first. Fractional transforms on fillRect
@@ -297,7 +303,27 @@
       c.save()
       c.translate(wide?16:Math.round(x),wide?528:Math.round(y))
       const cast=R.renderCast(g).sort((a,b)=>(a.role==='point')-(b.role==='point')||!!a.action-!!b.action)
-      for(const f of cast){
+      // Same pose, grid and camera as the original action. Isolate bodies
+      // so that effects never inherit a cheek highlight or cast a shadow.
+      let mask
+      if(lit){
+        mask=this.raster('bodyLayer')
+        const body=this.c=wide?this.raster('bodyWide',992,624):mask
+        body.save();body.setTransform(c.getTransform())
+        for(const f of cast){
+          const alt=f.side&&f.id===g.point(0).id?'alt':null
+          this.sprite(f.id,R.pose(f,g),f.x,-f.y,f.dir,f.def.scale,1,alt)
+        }
+        body.restore()
+        if(wide)mask.drawImage(body.canvas,x-16*cam.zoom,y-528*cam.zoom,992*cam.zoom,624*cam.zoom)
+        this.c=c
+      }
+      c.save()
+      if(lit&&this.renderer==='split'){
+        const edge=wide?(320-x)/cam.zoom:320-Math.round(x)
+        c.beginPath();c.rect(-1400,-800,1400+edge,1700);c.clip()
+      }
+      if(!lit||this.renderer==='split')for(const f of cast){
         const k=R.pose(f,g)
         const mirror=g.stage===7
         if(g.stage===2||g.stage===0||mirror){
@@ -315,6 +341,7 @@
         this.circle(f.x,0,w,'#06001969',0,.149)
         this.circle(f.x,0,w*.68,'#07041f9c',0,.15)
       }
+      c.restore()
       for(const f of cast)this.aura(f,g,R.pose(f,g))
       for(const f of cast)if(this.behind(f))this.moveFX(f,g)
       for(const f of cast)this.actor(f,g)
@@ -323,8 +350,11 @@
       c.restore()
       if(wide)plane.drawImage(c.canvas,x-16*cam.zoom,y-528*cam.zoom,992*cam.zoom,624*cam.zoom)
       this.c=display
-      display.save();display.imageSmoothingEnabled=false
-      display.drawImage(plane.canvas,0,0,640,360);display.restore()
+      if(lit)this.world.draw(g,{action:plane.canvas,body:mask.canvas})
+      else{
+        display.save();display.imageSmoothingEnabled=false
+        display.drawImage(plane.canvas,0,0,640,360);display.restore()
+      }
       this.world.front()
       if(g.light&&!this.lowFX)this.rect(0,0,640,360,'rgba(255,251,214,'+g.light*.06+')')
       if(labels)this.hud(g,labels)

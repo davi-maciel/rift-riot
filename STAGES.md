@@ -22,9 +22,66 @@ In a fight, press Esc and set **Motion** to **Reduced** to turn off deck bobbing
 
 ## Eight arenas in WebGL 2
 
-Press **G** or **L2 / LT** on the title screen to start in orbit. The same button at arena select, in the tour or in a paused fight cycles through **WebGL 2**, **Split** and **Vector**. The game remembers the last full view. If WebGL becomes unavailable, the vector renderer continues the same scene with simpler shapes.
+Press **G** or **L2 / LT** on the title screen to start in orbit. The same button at arena select, in the tour or in a paused fight cycles through **Cinema**, **Split** and **Base**. The game remembers the last full view. It can use Base on devices that cannot run the additional lighting passes. If WebGL becomes unavailable, the vector renderer continues the scene with simpler shapes.
 
 [World Tour](demos/Rift%20Riot%20v10%20-%20World%20Tour.mp4) shows all eight stages. The [device](src/device.js) draws procedural skies, solid meshes, water, platforms and light. Waves and polished surfaces pick up moving objects from the current frame. The geometry and all its moving parts come from code. Even the small stage covers in the menus come from the active renderer.
+
+### Lighting in motion
+
+[Watch v11 · Afterglow](demos/Rift%20Riot%20v11%20-%20Afterglow.mp4) · [Try Light Lab](demos/lighting.html) · [Inspect eight matched pairs](docs/afterglow.webp)
+
+[![Sunset Line in the in-game Split view](docs/split.webp)](docs/afterglow.webp)
+
+Open `demos/lighting.html` in the extracted repository. Each side redraws the same simulated frame using the [replay inputs](demos/light-replay.js). The MP4 supplies optional sound. The desk opens paused at 720p per side. Try 1440p for a close look at a still. Use **Solo** to draw one full view while playing. **Both** and **Wipe** draw both views.
+
+| Control | Keyboard or pointer | DualShock 4 |
+|---|---|---|
+| Start or pause | Space | ✕ |
+| Step a frame | Left / right arrow | D-pad left / right |
+| Choose an arena | Scene thumbnail | D-pad up / down |
+| Wipe, both or solo | 1 / 2 / 3 | △ |
+| Move the divider | Drag | Left stick |
+| Swap views | X | □ |
+| Loop an arena | L | R3 |
+| Hide or reveal the names | B | ○ |
+| Vote first, tie or second | Q / W / E | L1 / Options / R1 |
+| Add or remove a light | T | L2 |
+| Move the light | Drag or WASD | Left stick |
+| Change colour | Swatches or [ / ] | L1 / R1 |
+| Front or back light | Front / Back or R | R2 |
+| Light intensity | Power slider or − / + | Right stick up / down |
+
+Try dragging a cyan light from the train up to Kairo’s face. Flip it behind him and look at his jacket. **Power** controls the lamp’s strength. The light stays with the viewer as you scrub. Changing layouts or starting a blind test removes it. The experiment leaves your match and settings alone.
+
+| Arena | First look in the reel | What to watch |
+|---|---:|---|
+| Sunset Line | 0:00 | Long sunset shadows track each foot and separate from the fighter during a jump. |
+| Moonfall | 0:11 | Moonlight breaks across the gate and the fox. Warm lanterns light the edges of the rail. |
+| Neon Ward | 0:22 | Two searchlights sweep through rain during the outage. Moving headlights and shop signs reflect in the street. |
+| Titan Falls | 0:32 | The canopy casts moving patches of shade on the fighters. Sunbeams catch the spray by the guardian. |
+| Cloud Express | 0:43 | The key light changes direction as the train passes from sunset into a lightning storm. |
+| Hadal Lift | 0:56 | Moving bands of refracted light cross the shark, deck and costumes. The deep-sea lamps take over as the lift sinks. |
+| Furnace Rush | 1:08 | Each press stroke casts hot light back across the gears and the fight. |
+| Orbit Break | 1:20 | The accretion disk picks out silhouettes against the horizon and reflects in the flight deck. |
+
+The [light rigs](src/rig.js) attach lamps to the same transforms that move the scenery. Each arena has a main light, shadow colour, atmosphere and floor response. The [WebGL device](src/device.js) draws a light-space depth map and stores surface normals and material response alongside the scene. A second pass evaluates moving lights only inside their projected bounds. Supported devices use half-float colour targets for bright sources before the final highlight rolloff.
+
+The fighters are 2D pixel art. The [combat renderer](src/paint.js) supplies a separate body mask at the native 640 × 360 grid. The [lighting shaders](src/emulsion.js) estimate surface direction from the silhouette and painted details. They preserve the stepped outline and leave attack art on its own pixels. Live attack boxes, projectiles, impacts and team hypers cast coloured light. [Floor shading](src/film.js) projects the pose into shadows and reflections. The HUD is drawn last.
+
+The match runs at 60 simulation ticks per second. If display frames start arriving late, the game can lower the internal resolution of the scenery and restore detail when timing stabilizes. The action and HUD keep their own sampling. The desk, stills and recorder use fixed resolutions for comparisons. For a performance sample, run `npm run stagepace -- --portable --sizes`. Each row reports stage resolution changes, observed display and simulation rates, and frame intervals after warm-up.
+
+### Lighting performance
+
+These [measurements](docs/lighting-timings.json) come from the portable game in headless Chrome 158.0.8127.108 using ANGLE Metal on an Apple M1. Two CPU teams fought on every stage with Cinema enabled. Each sample skips 70 frames for initial adjustment. The ranges below cover all eight arenas.
+
+| Output | Starting stage clock | Frames per arena | Average display fps by arena | Scenery width at the end | Intervals over 25 ms |
+|---|---:|---:|---:|---:|---:|
+| 1280 × 720 | 53 s | 270 | 60 | 1280 px | 0 of 2,160 |
+| 1920 × 1080 | 53 s | 270 | 58.07–60 | 1088–1920 px | 8 of 2,160 |
+| 2560 × 1440 | 53 s | 270 | 58.07–60 | 1280–1600 px | 17 of 2,160 |
+| 2560 × 1440 | 11 s | 690 | 56.02–59.15 | 960–1280 px | 132 of 5,520 |
+
+Combat averaged 60 ticks per second in every sample. The longer run crossed stage transitions, with the most late frames on Hadal Lift. At 1440p the output and interface kept their full resolution even when the background dropped to 960 × 540. These timings cover one active view. Light Lab can draw two full-resolution scenes at once, so playback there can be slower.
 
 ## Orbit Break in WebGL 2
 
@@ -74,7 +131,7 @@ The [sky shader](src/cosmos.js) uses a lookup table of light trajectories comput
 
 ### Timing the two renderers
 
-Run `npm run orbitcheck -- --portable --bench --sizes` in a WebGL 2 browser. The [measurements](docs/orbit-timings.json) used headless Chrome 158.0.8127.108 on an Apple M1 with ANGLE Metal. Each cell gives the median and 95th percentile of 72 batch averages in milliseconds per frame, pooled across three fresh browser sessions. Lower values mean less time to draw the same fight.
+The historical [v09 measurements](docs/orbit-timings.json) used headless Chrome 158.0.8127.108 on an Apple M1 with ANGLE Metal. Each cell gives the median and 95th percentile of 72 batch averages in milliseconds per frame, pooled across three fresh browser sessions. Lower values mean less time to draw the same fight. In the current checkout, `npm run orbitcheck -- --portable --bench --sizes` compares the two lighting modes.
 
 | Per-view resolution | Canvas 2D median / p95 | WebGL 2 median / p95 |
 |---|---:|---:|
@@ -90,7 +147,7 @@ Run `npm run orbitcheck -- --portable --pace` to check the cadence of the 1440p 
 
 After that change, each renderer completed two runs of 2,319 frames, one after the throughput test and one in a new browser. Both had a median interval of 16.7 ms, a maximum of 16.8 ms and zero intervals over 25 ms. This test excludes loading and shader compilation. It cannot measure physical display or controller latency. The live viewer draws both backgrounds simultaneously and can cost more than a match.
 
-**Keep the shared combat and pixel-art renderer.** Use WebGL 2 where spatial effects like the gate, ring shadows and bending light justify the extra work. Keep the painted version available as the default and fallback. This experiment covers one arena on one computer.
+That experiment covered one arena on one computer. The v10 rebuild carried the WebGL approach into the other seven arenas. The original painted scene remains available in the v09 viewer.
 
 ## Moving platforms
 

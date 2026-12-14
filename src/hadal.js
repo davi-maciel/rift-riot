@@ -256,6 +256,7 @@
     s.line([[20,-33,0],[29,-58,0],[49,-72,0],[76,-71,-6],[89,-58,-9],lure],2.43,0x693061,GEM)
     s.dot(...lure,9.3,0xffdb37,LAMP)
     s.flare(lure[0],lure[1],-23,57,0xffea11,.94+.28*sin(5*t))
+    s.illuminate(lure[0],lure[1],-27,187,0xd6ff33,1.55+.32*sin(5*t),.98)
     s.glow(lure[0],lure[1],-23,131,0x76ef4d,.26)
   }
   function sub(s,w){
@@ -280,6 +281,8 @@
       const a=.22+.31*sin(t*2.)
       s.light(42+106*cos(a),8+106*sin(a),-12,68,107,0xfff077,.62,a-PI*.5,2)
       s.flare(42,8,-18,27,0xffbb42,.82)
+      s.illuminate(46,8,-21,152,0xffcc4c,1.26,.66)
+      s.illuminate(42+139*cos(a),8+139*sin(a),-31,113,0xffeeb2,.52,.21)
       for(let i=0;i<18;i++){
         const k=mod(e*1.7+hash(i),1),r=1.71+3.68*hash(i+88)
         s.light(-56-k*74,-k*k*42+sin(i+e*5)*6,0,r,r,light,.78,0,1)
@@ -335,6 +338,7 @@
           s.ball(0,-r-6,-14,29,7.14,6,0x933f80,SCALE)
           s.ball(0,r+4,-13,27,6,7,0x6b285c,SCALE)
           s.glow(0,0,-21,43,iris,.43*(1-blink))
+          s.illuminate(0,0,-25,113,iris,.98*(1-blink),.61)
           s.flare(d*9,-6,-18,9,light,1-blink)
         },0,-d*.11,-.52*d)
         for(let i=0;i<7;i++){
@@ -355,6 +359,7 @@
       s.put('diamond',0,-33,-62,31,42,14,0xa93977,GOLD)
       s.put('diamond',0,-33,-70,19,31,8,light,GEM)
       s.flare(0,-33,-79,42,light,.65+.23*k+min(1,pulse))
+      s.illuminate(0,-34,-95,185,light,.75+.24*k+min(1,pulse),.48)
     },1,.07,.13*cos(t*.96),.05*sin(t))
     for(let d of [-1,1])for(let i=0;i<3;i++){
       const u=smooth(.3+i*.51,3.4+i*.73,e)

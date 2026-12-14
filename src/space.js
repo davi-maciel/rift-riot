@@ -325,6 +325,7 @@
           s.cut(79,-6,-22,11,1.4,2,0x99c0ff,METAL)
           s.box(74,-1,-21,1.5,9,1.8,0xddffff,LAMP)
           s.glow(73,0,-27,22,cyan,.38+.14*sin(i*2.36-t*5)+warp*.29)
+          if(i%10===0)s.illuminate(72,0,-32,96,cyan,.83+.33*warp,.34)
         },0,0,tau*i/30-t*.56-warp*1.6)
       }
       s.light(0,0,12,89,89,cyan,.86+warp,0,10)
@@ -399,6 +400,7 @@
       })
     }
     s.text('07',3,0,-10.8,5.5,0xffffff)
+    s.illuminate(-43,0,-12,121,0x17bcff,1.42,.64)
   }
   function cruiser(s,t){
     s.put('cruiser',0,0,0,1,1,1,steel,DECK)
@@ -524,6 +526,7 @@
       }
       s.light(0,87,-12,84,74,0x8bff25,lock*.79,0,2)
       s.flare(0,16,-7,35,0x8dff4a,.64+lock)
+      s.illuminate(0,37,-27,201,0x7eff23,.36+lock,.66)
       for(let i=0;i<6;i++)s.light(0,21+mod(22*i-e*92,115),-15,18+4*i,5,0xbfff63,lock*.7,0,6)
     },1,.13+.12*cos(e),0,-.09*sin(e*2.1)-.21*depart)
   }

@@ -452,6 +452,7 @@
     const recording=location.hash==='#capture'
     let last=performance.now(),dt=0,ratio=0,dirty=true
     const interval=1000/60
+    const detail=R.Sets?.Detail&&new R.Sets.Detail()
     // The action layer is always 640 x 360. Composite it once, directly
     // into the display's pixel grid, with the HUD drawn at display density.
     // Leave small screens some downsampling for the type, and bound memory
@@ -470,6 +471,10 @@
     }
     function animate(time){
       if(dirty||ratio!==window.devicePixelRatio)fit()
+      if(detail){
+        const arena=a.screen==='fight'?a.game?.stage:a.screen==='stage'||a.screen==='tour'?a.index:null
+        a.paint.stageWidth=detail.step(time-last,canvas.width,arena==null?null:arena+'/'+a.renderer)
+      }
       dt+=clampElapsed(time-last);last=time
       while(dt>=interval){a.update();dt-=interval}
       a.paint.draw(a)

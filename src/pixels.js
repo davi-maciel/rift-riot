@@ -333,20 +333,22 @@
     emblem(id,t,x,y,dir,s){
       if(id!==3&&id!==5)return
       const c=this.c
-      c.save();c.translate(round(x),round(y));c.scale(s*dir,s)
+      // A fractional canvas scale would antialias the tiny horizontal
+      // runs differently when the action plane is clipped for Split.
+      c.save();c.translate(round(x),round(y));c.scale(dir,1)
       if(id===3){
-        const h=-108+round(2*sin(t*.11))
-        oval(c,-8,h,43,36,'#712575',3)
-        oval(c,-8,h,42,35,gold,2)
-        oval(c,-8,h,37,30,'#ffb931',1)
+        const h=round((-108+round(2*sin(t*.11)))*s)
+        oval(c,-8,h,43*s,36*s,'#712575',3)
+        oval(c,-8,h,42*s,35*s,gold,2)
+        oval(c,-8,h,37*s,30*s,'#ffb931',1)
         for(let i=0;i<12;i++){
           const a=i*PI/6+t*.014,u=cos(a),v=sin(a),r=abs(sin(t*.07+i*1.5))*7
-          line(c,-8+44*u,h+37*v,-8+(48+r)*u,h+(41+r)*v,2,i%3?gold:white)
+          line(c,-8+44*s*u,h+37*s*v,-8+(48+r)*s*u,h+(41+r)*s*v,2,i%3?gold:white)
         }
       }else{
         for(let i=0;i<3;i++){
           const a=t*.048+i*tau/3
-          paper(c,-47+24*cos(a),-119+31*sin(a),i===1?12:8,t*.4+i*3,cos(a)>0?1:-1)
+          paper(c,(-47+24*cos(a))*s,(-119+31*sin(a))*s,(i===1?12:8)*s,t*.4+i*3,cos(a)>0?1:-1)
         }
       }
       c.restore()

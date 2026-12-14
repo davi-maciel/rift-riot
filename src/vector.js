@@ -99,7 +99,7 @@
     if(w.s===2)base=shade(base,1-w.params.illumination[2]*.78)
     if(!lit.has(k)&&z>180)base=tint(base,hue(w.params.haze,0),min(.62,z*w.params.haze[3]*.47))
     const css=color(base)
-    if(n==='torus'||n==='hoop'){
+    if(n==='torus'||n==='hoop'||n==='loop'){
       if(sx*abs(u)<.36)return
       c.beginPath()
       const m=sx>15?28:12

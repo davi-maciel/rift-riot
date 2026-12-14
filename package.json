@@ -19,6 +19,8 @@
     "viewcheck": "node tools/viewcheck.cjs",
     "combatbook": "node tools/combatbook.cjs",
     "stagebook": "node tools/stagebook.cjs",
+    "stagepace": "node tools/stagepace.cjs",
+    "lightcheck": "node tools/lightcheck.cjs",
     "orbitcheck": "node tools/orbitcheck.cjs",
     "pixelcheck": "node tools/pixelcheck.cjs",
     "art": "node tools/atlas.cjs && node tools/atlas.cjs art/evolution/spirits spirits && node tools/stances.cjs && node tools/evolution.cjs && node tools/effects.cjs && node tools/velocity.cjs"

@@ -164,6 +164,7 @@
           s.line([[69,-14,-13],[86,-12,-13],[111,4,-12]],1.52,trim,METAL)
           s.cut(111,7,-11,13,3,3,light,LAMP,-.16)
           s.flare(118,7,-14,24,light,1.1)
+          if(i===0&&size>.6)s.illuminate(117,7,-27,261,light,w.low?.68:1.4,.72)
           s.light(140,7,-13,62,4,light,.67)
         }else{
           s.cut(0,0,0,257,36,32,body,METAL)
@@ -273,6 +274,7 @@
           return
         }
         const fade=smooth(1.86,.56,a)
+        s.illuminate(0,0,-20,355,c,1.55*smooth(1.14,.01,a),.94)
         s.glow(0,0,0,62,c,1.36*(1-smooth(.03,.36,a))+.16*fade)
         for(let j=0;j<52;j++){
           const b=tau*j/52+hash(i+j+15)*.087,l=31+hash(i+j)*39
@@ -337,6 +339,7 @@
         s.dot(x,y,-32,1.85,i%2?cream:0xff5297,LAMP)
         s.glow(x,y,-34,9,i%2?gold:0xff335b,k)
       }
+      s.illuminate(16,-57,-67,133,0xff9644,.95,.22)
       for(let i=0;i<3;i++){
         const a=t*126/60*PI+i,x=-4+i*28
         s.group(x,-33-2*abs(sin(a)),-34,()=>{
@@ -377,6 +380,7 @@
     s.rod([-50,0,0],[-75,0,0],3.4,gold,METAL)
     S.fan(s,t*14,-75,0,0,15,0x8c5c37,4,0,1.06)
     if(hero)s.group(-41,-18,-12,()=>S.cat(s,t),0,0,.06*sin(t*2.9),1.8)
+    s.illuminate(-36,-36,-58,142,0xffb061,1.04,.22)
     s.flare(60,0,-17,13,cream,.7)
   }
   function plane(s,w){

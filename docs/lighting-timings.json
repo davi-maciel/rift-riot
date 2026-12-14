@@ -1,0 +1,59 @@
+{
+  "renderer": "Cinema, portable game, Apple M1, Chrome 158.0.8127.108 headless, ANGLE Metal",
+  "setup": "Two CPU teams, seed 597, adaptive scenery, 60 Hz simulation. One browser per command. Skip 70 animation frames on each stage before measurement.",
+  "fields": {
+    "width": "Requested output width in pixels (16:9)",
+    "buffer": "Measured WebGL drawing buffer width in pixels",
+    "changes": "[frame index including warmup, internal scenery width in pixels]",
+    "frames": "Number of display intervals measured",
+    "fps": "Displayed frames per second",
+    "simulation": "Match ticks per second",
+    "p95": "95th percentile frame interval in ms",
+    "late": "Count of frame intervals over 25 ms",
+    "error": "WebGL error code (0 = NO_ERROR)"
+  },
+  "runs": [
+    {
+      "command": "SAMPLES=270 START=53 npm run stagepace -- --portable --sizes",
+      "measurements": [
+        {"arena":"Sunset Line","width":1280,"changes":[[0,1280]],"frames":270,"fps":60,"simulation":60,"p95":16.7,"late":0,"error":0,"buffer":1280},
+        {"arena":"Moonfall","width":1280,"changes":[[0,1280]],"frames":270,"fps":60,"simulation":60,"p95":16.7,"late":0,"error":0,"buffer":1280},
+        {"arena":"Neon Ward","width":1280,"changes":[[0,1280]],"frames":270,"fps":60,"simulation":60,"p95":16.8,"late":0,"error":0,"buffer":1280},
+        {"arena":"Titan Falls","width":1280,"changes":[[0,1280]],"frames":270,"fps":60,"simulation":60,"p95":16.7,"late":0,"error":0,"buffer":1280},
+        {"arena":"Cloud Express","width":1280,"changes":[[0,1280]],"frames":270,"fps":60,"simulation":60,"p95":16.7,"late":0,"error":0,"buffer":1280},
+        {"arena":"Hadal Lift","width":1280,"changes":[[0,1280]],"frames":270,"fps":60,"simulation":60,"p95":16.7,"late":0,"error":0,"buffer":1280},
+        {"arena":"Furnace Rush","width":1280,"changes":[[0,1280]],"frames":270,"fps":60,"simulation":60,"p95":16.8,"late":0,"error":0,"buffer":1280},
+        {"arena":"Orbit Break","width":1280,"changes":[[0,1280]],"frames":270,"fps":60,"simulation":60,"p95":16.8,"late":0,"error":0,"buffer":1280},
+        {"arena":"Sunset Line","width":1920,"changes":[[0,1920],[62,1440]],"frames":270,"fps":60,"simulation":60,"p95":16.7,"late":0,"error":0,"buffer":1920},
+        {"arena":"Moonfall","width":1920,"changes":[[0,1920],[132,1440]],"frames":270,"fps":58.07,"simulation":60,"p95":16.8,"late":8,"error":0,"buffer":1920},
+        {"arena":"Neon Ward","width":1920,"changes":[[0,1920],[20,1600],[64,1280]],"frames":270,"fps":60,"simulation":60,"p95":16.7,"late":0,"error":0,"buffer":1920},
+        {"arena":"Titan Falls","width":1920,"changes":[[0,1920],[20,1440],[64,1088]],"frames":270,"fps":60,"simulation":60,"p95":16.7,"late":0,"error":0,"buffer":1920},
+        {"arena":"Cloud Express","width":1920,"changes":[[0,1920],[34,1440]],"frames":270,"fps":60,"simulation":60,"p95":16.7,"late":0,"error":0,"buffer":1920},
+        {"arena":"Hadal Lift","width":1920,"changes":[[0,1920]],"frames":270,"fps":60,"simulation":60,"p95":16.7,"late":0,"error":0,"buffer":1920},
+        {"arena":"Furnace Rush","width":1920,"changes":[[0,1920],[62,1440]],"frames":270,"fps":60,"simulation":60,"p95":16.8,"late":0,"error":0,"buffer":1920},
+        {"arena":"Orbit Break","width":1920,"changes":[[0,1920],[46,1600]],"frames":270,"fps":60,"simulation":60,"p95":16.8,"late":0,"error":0,"buffer":1920},
+        {"arena":"Sunset Line","width":2560,"changes":[[0,2560],[21,1600]],"frames":270,"fps":59.56,"simulation":60,"p95":16.7,"late":2,"error":0,"buffer":2560},
+        {"arena":"Moonfall","width":2560,"changes":[[0,2560],[12,1600],[110,1280]],"frames":270,"fps":58.07,"simulation":60,"p95":16.8,"late":7,"error":0,"buffer":2560},
+        {"arena":"Neon Ward","width":2560,"changes":[[0,2560],[20,1600]],"frames":270,"fps":60,"simulation":60,"p95":16.7,"late":0,"error":0,"buffer":2560},
+        {"arena":"Titan Falls","width":2560,"changes":[[0,2560],[12,1600],[56,1280]],"frames":270,"fps":60,"simulation":60,"p95":16.7,"late":0,"error":0,"buffer":2560},
+        {"arena":"Cloud Express","width":2560,"changes":[[0,2560],[20,1600]],"frames":270,"fps":59.56,"simulation":60,"p95":16.8,"late":2,"error":0,"buffer":2560},
+        {"arena":"Hadal Lift","width":2560,"changes":[[0,2560],[20,1600]],"frames":270,"fps":60,"simulation":60,"p95":16.7,"late":0,"error":0,"buffer":2560},
+        {"arena":"Furnace Rush","width":2560,"changes":[[0,2560],[20,1600]],"frames":270,"fps":58.7,"simulation":60,"p95":16.8,"late":6,"error":0,"buffer":2560},
+        {"arena":"Orbit Break","width":2560,"changes":[[0,2560],[20,1600]],"frames":270,"fps":60,"simulation":60,"p95":16.7,"late":0,"error":0,"buffer":2560}
+      ]
+    },
+    {
+      "command": "WIDTH=2560 SAMPLES=690 START=11 npm run stagepace -- --portable 3 7 0 2 4 1 6 5",
+      "measurements": [
+        {"arena":"Titan Falls","width":2560,"changes":[[0,2560],[20,1600],[64,1280],[346,960]],"frames":690,"fps":58.56,"simulation":60,"p95":16.8,"late":13,"error":0,"buffer":2560},
+        {"arena":"Orbit Break","width":2560,"changes":[[0,2560],[12,1600],[740,1280]],"frames":690,"fps":58.89,"simulation":60,"p95":16.8,"late":10,"error":0,"buffer":2560},
+        {"arena":"Sunset Line","width":2560,"changes":[[0,2560],[20,1600],[370,960]],"frames":690,"fps":57.74,"simulation":60,"p95":16.8,"late":14,"error":0,"buffer":2560},
+        {"arena":"Neon Ward","width":2560,"changes":[[0,2560],[20,1600],[550,1280]],"frames":690,"fps":57.74,"simulation":60,"p95":16.8,"late":24,"error":0,"buffer":2560},
+        {"arena":"Cloud Express","width":2560,"changes":[[0,2560],[12,1600],[74,1280],[374,1088]],"frames":690,"fps":59.15,"simulation":60,"p95":16.8,"late":7,"error":0,"buffer":2560},
+        {"arena":"Moonfall","width":2560,"changes":[[0,2560],[20,1600],[64,1280],[364,960]],"frames":690,"fps":57.66,"simulation":60,"p95":16.8,"late":13,"error":0,"buffer":2560},
+        {"arena":"Furnace Rush","width":2560,"changes":[[0,2560],[20,1600],[64,1280],[274,1088],[340,960]],"frames":690,"fps":57.03,"simulation":60,"p95":16.8,"late":20,"error":0,"buffer":2560},
+        {"arena":"Hadal Lift","width":2560,"changes":[[0,2560],[20,1920],[140,1600],[184,1280],[232,1088],[352,960]],"frames":690,"fps":56.02,"simulation":60,"p95":16.8,"late":31,"error":0,"buffer":2560}
+      ]
+    }
+  ]
+}

@@ -22,7 +22,7 @@
       const {name}=gl.getActiveUniform(p,i)
       const u=gl.getUniformLocation(p,name)
       if(name in bindings)gl.uniform1i(u,bindings[name])
-      else uniforms[name]=u
+      else uniforms[name.replace(/\[0\]$/,'')]=u
     }
     return {p,uniforms}
   }
@@ -41,10 +41,10 @@
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap)
     return id
   }
-  function target(gl,slot,w,h,depth=false){
+  function target(gl,slot,w,h,depth=false,format=gl.RGBA8,mips=!depth){
     const fbo=gl.createFramebuffer()
     gl.bindFramebuffer(gl.FRAMEBUFFER,fbo)
-    const image=texture(gl,slot,w,h,gl.RGBA8,depth?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR)
+    const image=texture(gl,slot,w,h,format,mips?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR)
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,image,0)
     const z=depth?texture(gl,slot+1,w,h,gl.DEPTH_COMPONENT24,gl.NEAREST):null
     if(z)gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,z,0)
@@ -52,10 +52,29 @@
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
     return {fbo,image,z,w,h,slot}
   }
+  function shadowMap(gl,w,h){
+    const fbo=gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fbo)
+    const image=texture(gl,6,w,h,gl.DEPTH_COMPONENT24,gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,image,0)
+    gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE)
+    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Light depth target unavailable')
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+    return {fbo,image,w,h,slot:6}
+  }
+  const define=(text,name)=>text.replace('#version 300 es','#version 300 es\n#define '+name)
   function free(gl,obj){
     if(!obj)return
     gl.deleteTexture(obj.image);if(obj.z)gl.deleteTexture(obj.z)
     gl.deleteFramebuffer(obj.fbo)
+    if(obj.material)gl.deleteTexture(obj.material)
+    if(obj.receive)gl.deleteFramebuffer(obj.receive)
+  }
+  const surfaces=['main','preview','glow','aerial','halation','scaled']
+  function releaseTargets(gl,pool){
+    if(pool)for(const name of surfaces)free(gl,pool[name])
   }
   function setupBatch(gl,b){
     const vao=gl.createVertexArray()
@@ -92,12 +111,17 @@
     setup(){
       const {gl}=this
       this.layout=new Map()
-      this.main=this.preview=this.glow=null
-      const inputs={grain:0,paths:1,mirror:2,scatter:3,image:4,depthMap:5}
+      this.main=this.preview=this.glow=this.aerial=this.halation=this.scaled=null
+      this.standby=null
+      this.cinema=null;this.cinemaError=null;this.lightPass=null
+      this.hdr=!!gl.getExtension('EXT_color_buffer_float')
+      const inputs=this.inputs={grain:0,paths:1,mirror:2,scatter:3,image:4,depthMap:5,
+        blockers:6,aerial:7,bodies:8,actionInk:9,litInk:10,halation:11,material:12,scaled:13}
       this.sky=program(gl,S.fullscreen,S.sky(),inputs)
       this.mesh=program(gl,S.solidVertex,S.solidFragment,inputs)
       this.effects=program(gl,S.solidVertex,S.particleFragment,inputs)
       this.final=program(gl,S.fullscreen,S.finish,inputs)
+      this.present=program(gl,S.fullscreen,S.present,inputs)
       // Values for procedural noise and geodesics. Neither table contains
       // projected artwork. Seed is fixed and independent of the combat RNG.
       let state=0x9ebace5
@@ -115,17 +139,79 @@
       gl.disable(gl.CULL_FACE);gl.disable(gl.DITHER)
       gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
     }
-    resize(w,h){
+    cinemaSetup(){
+      if(this.cinema)return true
+      if(this.cinemaError||this.lost)return false
+      const {gl,inputs}=this
+      try{
+        const depth=program(gl,define(S.solidVertex,'LIGHT_CAMERA'),S.depthOnly,inputs)
+        const solid=program(gl,S.solidVertex,define(S.solidFragment,'CINEMA'),inputs)
+        const cast=program(gl,S.fullscreen,S.actors,inputs)
+        const lamps=program(gl,S.lampVertex,S.lampFragment,inputs)
+        const air=program(gl,S.fullscreen,S.air,inputs)
+        const bloom=program(gl,S.fullscreen,S.bloom,inputs)
+        const display=program(gl,S.fullscreen,define(S.finish,'CINEMA'),inputs)
+        this.shadow=shadowMap(gl,2048,1536)
+        this.body=texture(gl,8,640,360,gl.RGBA8,gl.LINEAR_MIPMAP_LINEAR)
+        this.ink=texture(gl,9,640,360,gl.RGBA8,gl.NEAREST)
+        this.cast=target(gl,10,640,360)
+        this.cinema={depth,solid,cast,air,bloom,display,lamps}
+        return true
+      }catch(err){
+        this.cinemaError=err.message
+        console.warn('Base lighting only.',err.message)
+        return false
+      }
+    }
+    resize(displayW,displayH,w,h,lit,paired){
       const {canvas,gl}=this
-      if(this.main&&canvas.width===w&&canvas.height===h)return
-      free(gl,this.main);free(gl,this.preview);free(gl,this.glow)
-      if(canvas.width!==w)canvas.width=w
-      if(canvas.height!==h)canvas.height=h
-      if(gl.drawingBufferWidth!==w||gl.drawingBufferHeight!==h)throw Error('Insufficient GPU memory for requested display size')
-      this.main=target(gl,4,w,h,true)
+      const same=this.main&&canvas.width===displayW&&canvas.height===displayH&&this.main.w===w&&this.main.h===h
+      if(!paired||!same){releaseTargets(gl,this.standby);this.standby=null}
+      if(same&&this.lightPass===lit)return
+      // A/B playback switches pipelines twice per tick. Keep one set of
+      // targets per format while comparing, then release the inactive set.
+      // Base keeps its original 8-bit clipping and Cinema keeps HDR.
+      if(same&&paired){
+        const parked=this.standby
+        this.standby=Object.fromEntries(surfaces.map(k=>[k,this[k]]))
+        if(parked){
+          Object.assign(this,parked)
+          this.lightPass=lit
+          for(const name of surfaces){
+            const t=this[name]
+            if(t)bind(gl,t.slot,t.image)
+          }
+          bind(gl,5,this.main.z)
+          if(lit)bind(gl,12,this.main.material)
+          return
+        }
+      }else releaseTargets(gl,this)
+      for(const name of surfaces)this[name]=null
+      if(canvas.width!==displayW)canvas.width=displayW
+      if(canvas.height!==displayH)canvas.height=displayH
+      if(gl.drawingBufferWidth!==displayW||gl.drawingBufferHeight!==displayH)throw Error('Insufficient GPU memory for requested display size')
+      if(w<displayW)this.scaled=target(gl,13,w,h,false,gl.RGBA8,false)
+      const format=this.hdr&&lit?gl.RGBA16F:gl.RGBA8
+      this.main=target(gl,4,w,h,true,format)
       const width=Math.min(800,Math.ceil(w/2)),height=Math.ceil(width*h/w)
-      this.preview=target(gl,2,width,height)
-      this.glow=target(gl,3,width,height)
+      this.preview=target(gl,2,width,height,false,format)
+      this.glow=target(gl,3,width,height,false,format)
+      if(lit){
+        const targetImage=this.main
+        gl.bindFramebuffer(gl.FRAMEBUFFER,targetImage.fbo)
+        targetImage.material=texture(gl,12,w,h,gl.RGBA8,gl.NEAREST)
+        gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,targetImage.material,0)
+        if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Surface properties unavailable')
+        // Blend light into the existing HDR colour attachment with the
+        // normal and depth buffers both detached, ready to be sampled.
+        targetImage.receive=gl.createFramebuffer()
+        gl.bindFramebuffer(gl.FRAMEBUFFER,targetImage.receive)
+        gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,targetImage.image,0)
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+        this.halation=target(gl,11,width,height,false,format)
+        this.aerial=target(gl,7,Math.ceil(width*.6),Math.ceil(height*.6),false,format,false)
+      }
+      this.lightPass=lit
       gl.viewport(0,0,w,h)
     }
     use(prog,params){
@@ -134,8 +220,8 @@
       for(const name in prog.uniforms){
         const u=prog.uniforms[name],a=params[name]
         if(name==='district')gl.uniform1i(u,a)
-        else if(a.length===4)gl.uniform4fv(u,a)
-        else gl.uniform3fv(u,a)
+        else if(a.length===3)gl.uniform3fv(u,a)
+        else gl.uniform4fv(u,a)
       }
     }
     copy(dst){
@@ -146,42 +232,115 @@
       bind(gl,dst.slot,dst.image)
       gl.generateMipmap(gl.TEXTURE_2D)
     }
-    render(scene,w,h,params){
+    drawTarget(target,program,params,mips=false){
+      const {gl}=this
+      gl.bindFramebuffer(gl.FRAMEBUFFER,target.fbo);gl.viewport(0,0,target.w,target.h)
+      gl.bindVertexArray(null)
+      this.use(program,params)
+      gl.drawArrays(gl.TRIANGLES,0,3)
+      if(mips){bind(gl,target.slot,target.image);gl.generateMipmap(gl.TEXTURE_2D)}
+    }
+    upload(scene){
+      // There can be two batches of the same shape, one above the water
+      // and another in the foreground. Each keeps its buffer for reuse by
+      // both the light camera and the main camera.
+      const {gl}=this
+      let triangles=0,instances=0,calls=0
+      for(const [key,b] of scene.cache){
+        if(!b.count)continue
+        let mesh=this.layout.get(key)
+        if(!mesh){mesh=setupBatch(gl,b);this.layout.set(key,mesh)}
+        gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer)
+        if(mesh.size<b.data.byteLength){
+          mesh.size=b.data.byteLength;gl.bufferData(gl.ARRAY_BUFFER,mesh.size,gl.DYNAMIC_DRAW)
+        }
+        gl.bufferSubData(gl.ARRAY_BUFFER,0,b.data,0,b.count*S.stride)
+        triangles+=mesh.count*b.count/3;instances+=b.count;calls++
+      }
+      this.stats={triangles,instances,calls}
+    }
+    drawBatch(scene,pass){
+      const {gl}=this
+      for(const [key,b] of scene.cache){
+        if(!b.count||b.pass!==pass)continue
+        const mesh=this.layout.get(key)
+        gl.bindVertexArray(mesh.vao)
+        gl.drawElementsInstanced(gl.TRIANGLES,mesh.count,mesh.type,0,b.count)
+      }
+    }
+    sunPass(scene,params){
+      const {gl,shadow}=this
+      gl.bindFramebuffer(gl.FRAMEBUFFER,shadow.fbo)
+      gl.viewport(0,0,shadow.w,shadow.h)
+      gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true)
+      gl.clear(gl.DEPTH_BUFFER_BIT)
+      gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.34,3)
+      this.use(this.cinema.depth,params)
+      this.drawBatch(scene,0);this.drawBatch(scene,2)
+      gl.disable(gl.POLYGON_OFFSET_FILL);gl.disable(gl.DEPTH_TEST)
+    }
+    pointPass(params){
+      const {gl,main}=this
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0])
+      if(!params.film[0])return
+      gl.bindFramebuffer(gl.FRAMEBUFFER,main.receive)
+      gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND)
+      gl.blendFunc(gl.ONE,gl.ONE)
+      gl.bindVertexArray(null)
+      this.use(this.cinema.lamps,params)
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,params.film[0])
+      gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+      gl.enable(gl.DEPTH_TEST)
+      gl.bindFramebuffer(gl.FRAMEBUFFER,main.fbo)
+    }
+    inkPass(layers,params){
+      const {gl}=this
+      // Both textures are top row first. Keep ordinary non-premultiplied
+      // colour here so the final pass can use exact texelFetch at any size.
+      bind(gl,8,this.body)
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,layers.body)
+      gl.generateMipmap(gl.TEXTURE_2D)
+      bind(gl,9,this.ink)
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,layers.action)
+      this.drawTarget(this.cast,this.cinema.cast,params,true)
+    }
+    render(scene,w,h,params,lit=false,layers=null,split=false){
       const {gl}=this
       if(this.lost||gl.isContextLost())return null
-      this.resize(w,h)
-      gl.bindFramebuffer(gl.FRAMEBUFFER,this.main.fbo)
-      gl.bindVertexArray(null)
+      const sw=Math.min(w,scene.w.p.stageWidth||w),sh=Math.round(h*sw/w)
+      this.resize(w,h,sw,sh,lit,split||scene.w.p.paired)
+      params.windowPx[0]=sw;params.windowPx[1]=sh
+      params.optics[2]=this.scaled?1:0;params.optics[3]=layers&&lit?1:0
+      this.upload(scene)
+      this.stats.width=sw;this.stats.height=sh;this.stats.cinema=lit
+      if(lit){
+        this.sunPass(scene,params)
+        if(layers)this.inkPass(layers,params)
+      }
       gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND)
-      this.use(this.sky,params)
-      gl.drawArrays(gl.TRIANGLES,0,3)
+      this.drawTarget(this.main,this.sky,params)
       gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST)
-      let triangles=0,instances=0,calls=0
       for(let pass=0;pass<4;pass++){
         if(pass===2)this.copy(this.preview)
         if(pass&1){gl.enable(gl.BLEND);gl.depthMask(false)}
         else{gl.disable(gl.BLEND);gl.depthMask(true)}
-        this.use(pass&1?this.effects:this.mesh,params)
-        for(const b of scene.cache.values()){
-          if(!b.count||b.pass!==pass)continue
-          let mesh=this.layout.get(b.model)
-          if(!mesh){mesh=setupBatch(gl,b);this.layout.set(b.model,mesh)}
-          gl.bindVertexArray(mesh.vao)
-          gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer)
-          if(mesh.size<b.data.byteLength){
-            mesh.size=b.data.byteLength;gl.bufferData(gl.ARRAY_BUFFER,mesh.size,gl.DYNAMIC_DRAW)
-          }
-          gl.bufferSubData(gl.ARRAY_BUFFER,0,b.data,0,b.count*S.stride)
-          gl.drawElementsInstanced(gl.TRIANGLES,mesh.count,mesh.type,0,b.count)
-          triangles+=mesh.count*b.count/3;instances+=b.count;calls++
+        if(lit&&!(pass&1)){
+          gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1])
+          gl.clearBufferfv(gl.COLOR,1,[0,0,0,0])
         }
+        this.use(pass&1?this.effects:lit?this.cinema.solid:this.mesh,params)
+        this.drawBatch(scene,pass)
+        if(lit&&!(pass&1))this.pointPass(params)
       }
-      this.stats={triangles,instances,calls}
       gl.disable(gl.BLEND);gl.depthMask(true);gl.disable(gl.DEPTH_TEST)
       this.copy(this.glow)
-      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindVertexArray(null)
-      this.use(this.final,params)
-      gl.drawArrays(gl.TRIANGLES,0,3)
+      if(lit){
+        this.drawTarget(this.halation,this.cinema.bloom,params,true)
+        this.drawTarget(this.aerial,this.cinema.air,params)
+      }
+      const display={fbo:null,w,h}
+      this.drawTarget(this.scaled||display,lit?this.cinema.display:this.final,params)
+      if(this.scaled)this.drawTarget(display,this.present,params)
       return this.canvas
     }
   }

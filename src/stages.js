@@ -16,6 +16,52 @@
     }}
   }
   let device,reason
+  // Only real-time displays provide timing samples. Replays, exports and
+  // the tour covers always use the requested resolution on every frame.
+  const levels=[960,1088,1280,1440,1600,1920,2240,2560]
+  class Detail{
+    constructor(){this.profile=new Map()}
+    step(ms,width,key){
+      if(!key){this.key=null;return width}
+      if(width!==this.width){
+        this.width=width;this.key=null;this.profile.clear()
+        this.levels=levels.filter(w=>w<width).concat(width)
+      }
+      if(this.key!==key){
+        this.key=key
+        if(!this.profile.has(key))this.profile.set(key,{index:this.levels.length-1,delay:8})
+        this.mode=this.profile.get(key)
+        this.clear()
+      }
+      const a=this.mode
+      if(ms<1||ms>135)return this.levels[a.index]
+      if(a.delay>0){a.delay--;return this.levels[a.index]}
+      const large=this.levels[a.index]>1600,samples=large?14:18
+      this.n++;this.cost+=ms
+      if(ms>22)this.misses++
+      // A sustained run of double intervals is enough to resize early
+      // during the introduction on high-density displays.
+      if(this.n===samples||large&&this.n===6&&this.misses>=5){
+        if(this.misses>=(large?2:3)&&a.index>0){
+          const factor=Math.min(large?.84:.91,Math.max(.52,Math.sqrt((large?13.3:14.6)*this.n/this.cost)))
+          const budget=this.levels[a.index]*factor
+          let target=a.index-1
+          while(target>0&&this.levels[target]>budget+48)target--
+          a.index=target;a.delay=large?8:12;this.stable=0
+          a.probe=Math.min(80,(a.probe||14)*1.4)
+        }else{
+          this.stable=this.misses?0:this.stable+1
+          if(this.stable>(a.probe||14)&&a.index+1<this.levels.length){
+            a.index++;a.delay=12;this.stable=0
+          }
+        }
+        this.n=this.cost=this.misses=0
+      }
+      return this.levels[a.index]
+    }
+    clear(){this.n=this.cost=this.misses=this.stable=0}
+  }
+  S.Detail=Detail
   function getDevice(){
     if(!device&&!reason)try{device=new S.Device()}catch(err){
       reason=err.message;console.warn('Using vector scenery.',reason)
@@ -26,6 +72,7 @@
     constructor(paint){
       this.p=paint;this.c=paint.c
       this.list=new S.BatchList()
+      this.rig=new S.Rig()
     }
     warp(){return smooth(.18,.49,this.change)*(1-smooth(.67,.94,this.change))}
     state(g){
@@ -77,53 +124,106 @@
       this.state(g)
       const scene=this.list
       scene.begin(this)
+      this.rig.begin(this)
       this.lighting(0xffd9a9,0x8aa9fc,0x7a516b,0x9c86b1,.00041,[.7,-.68,-.47],[485,91])
       S.scenes[this.s]?.(scene,this)
       S.buildDeck(scene,this)
+      this.rig.finish()
     }
-    draw(g){
+    // Cinema needs the action plane before the final resolve. The other
+    // paths keep the original immediate background / sprite draw order.
+    plan(g){
+      const mode=this.p.renderer
+      if(mode==='classic'||mode==='vector'||this.gpuError||this.noInk)return
+      this.gpu=getDevice()
+      if(!this.gpu?.cinemaSetup())return
+      this.state(g)
+      return this.floor
+    }
+    draw(g,layers){
       this.prepare(g)
       const {c,p,list,params}=this
       const {width,height}=c.canvas,mode=p.renderer||'gpu'
       params.windowPx=[width,height,this.z,0]
-      this.fallback=false
-      let view
-      if(mode!=='classic'&&!this.gpuError){
-        try{
-          this.gpu=getDevice()
-          if(!this.gpu)this.gpuError=reason
-          else view=this.gpu.render(list,width,height,params)
-        }catch(e){
-          this.gpuError=e.message
-          console.warn('Using vector scenery.',e.message)
+      params.film[2]=layers?1:0
+      const image=(view,overlay)=>{
+        c.imageSmoothingEnabled=true
+        c.drawImage(view,0,0,640,360)
+        if(overlay){
+          c.imageSmoothingEnabled=false
+          c.drawImage(overlay,0,0,640,360)
         }
       }
-      this.fallback=mode!=='classic'&&!view
       c.save()
-      c.imageSmoothingEnabled=true
-      if(!view||mode==='split')S.fallback(c,p,this)
-      if(view){
-        if(mode==='split'){
-          c.save();c.beginPath();c.rect(320,0,320,360);c.clip()
-        }
-        c.drawImage(view,0,0,640,360)
-        if(mode==='split'){
-          c.restore()
-          p.rect(319.5,0,1,360,'#fff6e6')
-          for(const [i,label] of ['VECTOR','WEBGL 2'].entries()){
-            const x=280+i*80
-            p.bar(x-34,245,68,15,'#100929dd')
-            p.label(label,x,252,9,i?R.aqua:R.cream,'center')
+      let drawn=false
+      this.basic=false
+      if(mode!=='vector'&&!this.gpuError){
+        const device=this.gpu=getDevice()
+        if(!device)this.gpuError=reason
+        if(device&&!device.lost){
+          const lit=mode!=='classic'&&!(this.noInk&&g.teams)&&device.cinemaSetup()
+          this.basic=mode!=='classic'&&!lit
+          const split=lit&&mode==='split'
+          try{
+            if(split){
+              const base=device.render(list,width,height,params,false,null,true)
+              if(base)image(base,layers?.action)
+            }
+            const view=device.render(list,width,height,params,lit,layers,split)
+            if(view){
+              if(!split)image(view,!lit&&layers?.action)
+              if(split){
+                c.imageSmoothingEnabled=true
+                c.drawImage(view,width/2,0,width/2,height,320,0,320,360)
+              }
+              drawn=true
+            }
+          }catch(e){
+            // Preserve a playable game if the host blocks an offscreen
+            // texture upload or only implements part of the WebGL 2 API.
+            if(lit&&!device.lost){
+              if(e.name==='SecurityError')this.noInk=true
+              else{device.cinemaError=e.message;device.cinema=null}
+              console.warn('Using base lighting.',e.message)
+              try{
+                const view=device.render(list,width,height,params)
+                if(view){image(view,layers?.action);drawn=true;this.basic=true}
+              }catch(error){this.gpuError=error.message}
+            }else if(!device.lost)this.gpuError=e.message
           }
         }
+      }
+      this.fallback=mode!=='vector'&&!drawn
+      if(!drawn){
+        S.fallback(c,p,this)
+        if(layers){c.imageSmoothingEnabled=false;c.drawImage(layers.action,0,0,640,360)}
       }
       c.restore()
       return this.floor
     }
     front(){
+      this.weather()
+      const p=this.p
+      if(p.renderer!=='split'||this.basic||this.fallback)return
+      p.rect(319.5,0,1,360,'#fff6e6')
+      for(const [i,label] of ['BASE','CINEMA'].entries()){
+        const x=280+i*80
+        p.bar(x-34,74,68,15,'#100929dd')
+        p.label(label,x,81,9,i?R.aqua:R.cream,'center')
+      }
+    }
+    weather(){
       if(this.low)return
       const {s,t,c}=this
       // Close weather streaks can cross the action, unlike the depth layer.
+      // Explicit outlines keep coverage stable across a second canvas
+      // composite. Subpixel stroke coverage can depend on batch boundaries.
+      const trail=(x,y,dx,dy,width,color)=>{
+        const k=width/(2*Math.hypot(dx,dy)),a=k*dy,b=-k*dx
+        c.fillStyle=color;c.beginPath()
+        c.moveTo(x+a,y+b);c.lineTo(x-a,y-b)
+        c.lineTo(x+dx-a,y+dy-b);c.lineTo(x+dx+a,y+dy+b);c.fill()
+      }
       c.save()
       for(let i=0;i<({1:11,2:28,3:8,4:13,5:11,6:24}[s]||0);i++){
         const u=hash(i+7),a=hash(i+371),v=mod(i*29.3+t*(18+35*u),410)
@@ -136,14 +236,14 @@
         }else if(s===2||s===4){
           const y=s===4?209+a*133:mod(v*7.,410)-30
           if(s===4)x=mod(x-470*t,720)-30
-          c.strokeStyle=s===2?'#b9efff55':'#fcf8ff6e';c.lineWidth=.39+.4*u
-          c.beginPath();c.moveTo(x,y);c.lineTo(x-(s===2?5:30),y+(s===2?15+u*8:1));c.stroke()
+          trail(x,y,s===2?-5:-30,s===2?15+u*8:1,.39+.4*u,s===2?'#b9efff55':'#fcf8ff6e')
         }else if(s===5){
-          c.strokeStyle='#bcfaff77';c.lineWidth=.8
-          c.beginPath();c.arc(x+sin(t+i)*9,382-v,1+u*2.5,0,Math.PI*2);c.stroke()
+          const cx=x+sin(t+i)*9,cy=382-v,r=1+u*2.5
+          c.fillStyle='#bcfaff77';c.beginPath()
+          c.arc(cx,cy,r+.4,0,2*PI);c.moveTo(cx+r-.4,cy)
+          c.arc(cx,cy,r-.4,0,2*PI);c.fill('evenodd')
         }else{
-          c.strokeStyle='#ffc560be';c.lineWidth=.5+u
-          c.beginPath();c.moveTo(x,382-v);c.lineTo(x+2*u,382-v-5*u);c.stroke()
+          trail(x,382-v,2*u,-5*u,.5+u,'#ffc560be')
         }
       }
       c.restore()

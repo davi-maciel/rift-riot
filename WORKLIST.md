@@ -14,9 +14,16 @@ The current pass covers the controls, animation, combat and stage requests. Chec
 ## Lighting experiment
 
 - [x] Save a playable baseline of the 3D stage rebuild for direct comparisons.
-- [ ] Design distinct moving light sources, atmospheric scattering, shadows and reflections for each location.
-- [ ] Connect the light on the fighters and floor to the environment, hit flashes, projectiles and supers. Preserve the pixel grid and hard edges.
-- [ ] Compare matched moments before and after, check combat visibility, motion settings and GPU cost, then publish a separately numbered recording.
+- [x] Design distinct moving light sources, atmospheric scattering, shadows and reflections for each location.
+- [x] Connect the light on the fighters and floor to the environment, hit flashes, projectiles and supers. Preserve the pixel grid and hard edges.
+- [x] Compare matched moments before and after, check combat visibility, motion settings and GPU cost, then publish a separately numbered recording.
+
+## Afterglow verification
+
+- Inspect [all eight matched pairs](docs/afterglow.webp) or move a lamp in [Light Lab](demos/lighting.html). The paused game and Stage Tour offer the same Base, Cinema and Split views.
+- All 91 automated tests passed. They include the four chapters of each stage, reduced motion, light positions throughout the replay and repeatable seeking. The [browser checks](tools/lightcheck.cjs) also compare the two halves of Split against full frames, check for changes to the match and verify flat, aligned fighter pixels at two different scenery resolutions.
+- Tested offline, over HTTP, with and without floating-point render targets, and with a blocked sprite upload. The controller checks use a simulated standard gamepad. See the [M1 frame timings](STAGES.md#lighting-performance).
+- [Afterglow](demos/Rift%20Riot%20v11%20-%20Afterglow.mp4) contains 5,577 frames and a stereo mix of the eight arenas. The full decode and all eleven [SHA-256 checks](demos/SHA256SUMS) passed.
 
 ## World Tour verification
 

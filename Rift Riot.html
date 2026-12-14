@@ -1707,7 +1707,9 @@ globalThis.Riot = {}
       if(!this[key]){
         const canvas=document.createElement('canvas')
         canvas.width=w;canvas.height=h
-        this[key]=canvas.getContext('2d')
+        // Keep the same nearest-neighbour sampling on both upload planes
+        // even when a debugger or proof capture reads back several frames.
+        this[key]=canvas.getContext('2d',{willReadFrequently:false})
       }
       const c=this[key]
       c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.imageSmoothingEnabled=false
@@ -1763,13 +1765,17 @@ globalThis.Riot = {}
     }
     fight(g,labels=['1P','CPU']){
       const display=this.c,t=g.tick,cam=g.camera
-      const floor=this.backdrop(g)
+      if(!this.world&&R.Sets?.cinema)this.world=new R.World(this)
+      const lit=this.world?.plan?.(g)
+      const floor=lit||this.backdrop(g)
       // Snap the entire action layer once, after applying the camera. Every
       // combat pixel lands on the same grid, including on fractional zoom.
       const plane=this.c=this.raster('actionLayer')
       const superActive=g.cast().some(f=>f.action?.m.cost&&R.active(f.action))
       if(superActive){
-        this.rect(0,0,640,360,'#100735ad')
+        const base=lit?this.renderer==='split'?320:0:640
+        if(base)this.rect(0,0,base,360,'#100735ad')
+        if(base<640)this.rect(base,0,640-base,360,'#10073573')
         this.streaks(t,320,178,'#9fcaff65')
       }
       // Rasterize in native units first. Fractional transforms on fillRect
@@ -1780,7 +1786,27 @@ globalThis.Riot = {}
       c.save()
       c.translate(wide?16:Math.round(x),wide?528:Math.round(y))
       const cast=R.renderCast(g).sort((a,b)=>(a.role==='point')-(b.role==='point')||!!a.action-!!b.action)
-      for(const f of cast){
+      // Same pose, grid and camera as the original action. Isolate bodies
+      // so that effects never inherit a cheek highlight or cast a shadow.
+      let mask
+      if(lit){
+        mask=this.raster('bodyLayer')
+        const body=this.c=wide?this.raster('bodyWide',992,624):mask
+        body.save();body.setTransform(c.getTransform())
+        for(const f of cast){
+          const alt=f.side&&f.id===g.point(0).id?'alt':null
+          this.sprite(f.id,R.pose(f,g),f.x,-f.y,f.dir,f.def.scale,1,alt)
+        }
+        body.restore()
+        if(wide)mask.drawImage(body.canvas,x-16*cam.zoom,y-528*cam.zoom,992*cam.zoom,624*cam.zoom)
+        this.c=c
+      }
+      c.save()
+      if(lit&&this.renderer==='split'){
+        const edge=wide?(320-x)/cam.zoom:320-Math.round(x)
+        c.beginPath();c.rect(-1400,-800,1400+edge,1700);c.clip()
+      }
+      if(!lit||this.renderer==='split')for(const f of cast){
         const k=R.pose(f,g)
         const mirror=g.stage===7
         if(g.stage===2||g.stage===0||mirror){
@@ -1798,6 +1824,7 @@ globalThis.Riot = {}
         this.circle(f.x,0,w,'#06001969',0,.149)
         this.circle(f.x,0,w*.68,'#07041f9c',0,.15)
       }
+      c.restore()
       for(const f of cast)this.aura(f,g,R.pose(f,g))
       for(const f of cast)if(this.behind(f))this.moveFX(f,g)
       for(const f of cast)this.actor(f,g)
@@ -1806,8 +1833,11 @@ globalThis.Riot = {}
       c.restore()
       if(wide)plane.drawImage(c.canvas,x-16*cam.zoom,y-528*cam.zoom,992*cam.zoom,624*cam.zoom)
       this.c=display
-      display.save();display.imageSmoothingEnabled=false
-      display.drawImage(plane.canvas,0,0,640,360);display.restore()
+      if(lit)this.world.draw(g,{action:plane.canvas,body:mask.canvas})
+      else{
+        display.save();display.imageSmoothingEnabled=false
+        display.drawImage(plane.canvas,0,0,640,360);display.restore()
+      }
       this.world.front()
       if(g.light&&!this.lowFX)this.rect(0,0,640,360,'rgba(255,251,214,'+g.light*.06+')')
       if(labels)this.hud(g,labels)
@@ -2159,20 +2189,22 @@ globalThis.Riot = {}
     emblem(id,t,x,y,dir,s){
       if(id!==3&&id!==5)return
       const c=this.c
-      c.save();c.translate(round(x),round(y));c.scale(s*dir,s)
+      // A fractional canvas scale would antialias the tiny horizontal
+      // runs differently when the action plane is clipped for Split.
+      c.save();c.translate(round(x),round(y));c.scale(dir,1)
       if(id===3){
-        const h=-108+round(2*sin(t*.11))
-        oval(c,-8,h,43,36,'#712575',3)
-        oval(c,-8,h,42,35,gold,2)
-        oval(c,-8,h,37,30,'#ffb931',1)
+        const h=round((-108+round(2*sin(t*.11)))*s)
+        oval(c,-8,h,43*s,36*s,'#712575',3)
+        oval(c,-8,h,42*s,35*s,gold,2)
+        oval(c,-8,h,37*s,30*s,'#ffb931',1)
         for(let i=0;i<12;i++){
           const a=i*PI/6+t*.014,u=cos(a),v=sin(a),r=abs(sin(t*.07+i*1.5))*7
-          line(c,-8+44*u,h+37*v,-8+(48+r)*u,h+(41+r)*v,2,i%3?gold:white)
+          line(c,-8+44*s*u,h+37*s*v,-8+(48+r)*s*u,h+(41+r)*s*v,2,i%3?gold:white)
         }
       }else{
         for(let i=0;i<3;i++){
           const a=t*.048+i*tau/3
-          paper(c,-47+24*cos(a),-119+31*sin(a),i===1?12:8,t*.4+i*3,cos(a)>0?1:-1)
+          paper(c,(-47+24*cos(a))*s,(-119+31*sin(a))*s,(i===1?12:8)*s,t*.4+i*3,cos(a)>0?1:-1)
         }
       }
       c.restore()
@@ -2657,7 +2689,7 @@ globalThis.Riot = {}
       pts.forEach((p,i)=>this.vert(p,dir,i===1||i===2?1:0,i>1?1:0))
       for(let i=2;i<pts.length;i++)this.tri(start,start+i-1,start+i)
     }
-    grid(nx,ny,fn,flip=false,flat=false){
+    grid(nx,ny,fn,flip=false,flat=false,poles=false){
       const rows=[]
       for(let j=0;j<=ny;j++){
         const row=[]
@@ -2680,10 +2712,14 @@ globalThis.Riot = {}
           if(flat){
             const quad=[rows[j-1][i-1][0],rows[j-1][i][0],p,rows[j][i-1][0]]
             if(flip)quad.reverse()
-            this.face(quad.slice(0,3));this.face([quad[0],quad[2],quad[3]])
+            // The first and last rings of a sphere meet at a point.
+            // Omit the zero-area triangle in each polar quad.
+            if(!poles||j!==(flip?ny:1))this.face(quad.slice(0,3))
+            if(!poles||j!==(flip?1:ny))this.face([quad[0],quad[2],quad[3]])
           }else{
             const d=start+j*(nx+1)+i,a=d-nx-2,b=a+1,c=d-1
-            this.tri(a,b,d);this.tri(a,d,c)
+            if(!poles||j!==1)this.tri(a,b,d)
+            if(!poles||j!==ny)this.tri(a,d,c)
           }
         }
       }
@@ -2725,30 +2761,32 @@ globalThis.Riot = {}
       const n=[cos(a)*m,sin(b),sin(a)*m]
       const s=1+rock*(.29*sin(n[0]*4.7+1.1)+.35*sin(n[1]*5.8-n[2]*3)+.26*cos(n[2]*7-n[0]*3))
       return [n.map(t=>s*exp(t)),rock?null:norm(n.map(t=>Math.sign(t)*Math.pow(abs(t),2-power)))]
-    },true,flat)
+    },true,flat,true)
   }
-  orb('bead',8,5);orb('orb',18,11);orb('sphere',32,18)
+  orb('bead',8,4);orb('oval',12,7);orb('orb',18,11);orb('sphere',32,18)
   orb('pod',18,12,.63);orb('rock',13,8,.81,.34,true);orb('bush',11,7,1,.19,true)
   orb('pebble',8,5,.78,.46,true);orb('jewel',7,4,1,0,true)
   // Cylinder axis is local Z. Radii taper from the near cap to the far one.
   function cylinder(name,n,k=1){
     const g=new Model(name)
-    for(let i=0;i<n;i++){
-      const a=i*tau/n,b=(i+1)*tau/n
-      const p=[cos(a),sin(a),-.5],q=[cos(b),sin(b),-.5]
-      const u=[k*p[0],k*p[1],.5],v=[k*q[0],k*q[1],.5]
-      const dirs=[a,b,b,a].map(d=>norm([cos(d),sin(d),1-k]))
-      const base=g.verts.length/8
-      ;[p,q,v,u].forEach((t,j)=>g.vert(t,dirs[j],(i+Number(j===1||j===2))/n,j>1?1:0))
-      g.tri(base,base+1,base+2);g.tri(base+2,base+3,base)
-      g.face([[0,0,-.5],q,p],[0,0,-1])
-      if(k)g.face([[0,0,.5],u,v],[0,0,1])
+    // Keep normals split at the rim, and share vertices within each of
+    // the three surfaces. A stage can contain over a thousand small rods.
+    const front=g.vert([0,0,-.5],[0,0,-1]),back=g.vert([0,0,.5],[0,0,1])
+    for(let i=0;i<=n;i++){
+      const a=i*tau/n,x=cos(a),y=sin(a),v=norm([x,y,1-k])
+      const p=[x,y,-.5],q=[k*x,k*y,.5]
+      const base=g.vert(p,v,i/n,0)
+      g.vert(q,v,i/n,1);g.vert(p,[0,0,-1],.5+.5*x,.5+.5*y);g.vert(q,[0,0,1],.5+.5*x,.5+.5*y)
+      if(!i)continue
+      g.tri(base-4,base,base+1);g.tri(base+1,base-3,base-4)
+      g.tri(front,base+2,base-2)
+      if(k)g.tri(back,base-1,base+3)
     }
   }
-  cylinder('bar',8);cylinder('drum',24);cylinder('hub',40);cylinder('tip',14,.005)
+  cylinder('bar',7);cylinder('drum',20);cylinder('hub',40);cylinder('tip',11,.005)
   cylinder('bell',16,.58);cylinder('taper',9,.33)
-  for(const [name,n] of [['torus',44],['hoop',22]]){
-    new Model(name).grid(n,8,(u,v)=>{
+  for(const [name,n,sides] of [['torus',44,8],['hoop',20,6],['loop',14,5]]){
+    new Model(name).grid(n,sides,(u,v)=>{
       const a=u*tau,b=v*tau
       // Set the minor radius in the vertex shader for each instance.
       return [[cos(a),sin(a),0],[cos(a)*cos(b),sin(a)*cos(b),sin(b)],u,v]
@@ -2887,11 +2925,16 @@ globalThis.Riot = {}
     }
     box(x,y,z,w,h,d,c,m=0,rz=0,ry=0,rx=0,k=0){this.put('box',x,y,z,w,h,d,c,m,rx,ry,rz,k)}
     cut(x,y,z,w,h,d,c,m=0,rz=0,ry=0,rx=0,k=0){this.put('cut',x,y,z,w,h,d,c,m,rx,ry,rz,k)}
-    ball(x,y,z,w,h,d,c,m=0,rz=0,ry=0,rx=0,k=0){this.put('orb',x,y,z,w,h,d,c,m,rx,ry,rz,k)}
+    ball(x,y,z,w,h,d,c,m=0,rz=0,ry=0,rx=0,k=0){
+      // Use local part size so an animated parent never changes its mesh
+      // in the middle of a pan. Keep large silhouettes round.
+      const r=max(abs(w),abs(h),abs(d))
+      this.put(r<=4.4?'bead':r<=10.1?'oval':'orb',x,y,z,w,h,d,c,m,rx,ry,rz,k)
+    }
     dot(x,y,z,r,c,m=0,k=0){this.put('bead',x,y,z,r,r,r,c,m,0,0,0,k)}
     disc(x,y,z,r,d,c,m=0,rx=0,ry=0,k=0){this.put(r>19?'hub':'drum',x,y,z,r,r,d,c,m,rx,ry,0,k)}
     ring(x,y,z,r,t,c,m=1,rx=0,ry=0,rz=0,k=0){
-      this.put(r>10?'torus':'hoop',x,y,z,r,r,r,c,m,rx,ry,rz,k,t/r)
+      this.put(r>10?'torus':r>5.3?'hoop':'loop',x,y,z,r,r,r,c,m,rx,ry,rz,k,t/r)
     }
     rod(a,b,r,c,m=0,type='bar',k=0){
       const u=b[0]-a[0],v=b[1]-a[1],w=b[2]-a[2],len=hypot(u,v,w)
@@ -2987,6 +3030,389 @@ globalThis.Riot = {}
 
 </script>
 <script>
+// Lighting directors. Positions use the same lens and matrix stack as the
+// scenery. Each lamp follows its parent, including tilt, dolly and parallax.
+'use strict'
+;((R)=>{
+  const S=R.Sets,{norm,point,tint,smooth,mod,mix}=S
+  const {hypot,cos,sin,abs,min,max}=Math
+  const scenic=10,count=scenic+9
+  const rgb=c=>[(c>>16&255)/255,(c>>8&255)/255,(c&255)/255]
+  const dye=s=>typeof s==='string'?parseInt(s.slice(1),16):s
+  const bolts=[0xff5724,0x20d7ff,0x42dfff,0xe24bff,0x54aaff,0xff4777,0xb936ff,0xcbff25]
+  const impact={hit:1.3,guard:.83,burst:1.2,frost:.62,phase:.65,lift:.53,ring:.34,launch:.8}
+  function row(v,center,span){
+    return [v[0]/span,v[1]/span,v[2]/span,-(v[0]*center[0]+v[1]*center[1]+v[2]*center[2])/span]
+  }
+  class Rig{
+    constructor(){
+      this.positions=new Float32Array(count*4)
+      this.colors=new Float32Array(count*4)
+    }
+    begin(w){
+      this.w=w;this.total=0;this.limit=scenic
+    }
+    lamp(x,y,z,radius,c,strength,mist=.4){
+      if(this.total>=this.limit||strength<.004||radius<1||z< -550)return
+      const k=1+z/S.focal
+      if(abs(x-320)>340*k+radius||abs(y-146)>248*k+radius)return
+      const a=this.total++*4,p=this.positions,h=this.colors
+      p[a]=x;p[a+1]=y;p[a+2]=z;p[a+3]=radius
+      h[a]=(c>>16&255)*strength/255;h[a+1]=(c>>8&255)*strength/255
+      h[a+2]=(c&255)*strength/255;h[a+3]=mist
+    }
+    combat(){
+      const {g,low,floor,ox,oy}=this.w
+      if(!g.teams||low)return
+      const z=floor.zoom,left=floor.x-ox-g.camera.x*z,ground=floor.y-oy
+      const add=(x,y,r,col,i,fog=.3)=>this.lamp(left+x*z,ground-y*z,-21*z,z*r,col,i,fog)
+      // The active hit box is also the light source. Remote pillars, assists
+      // and simultaneous team hypers each use their own target and colour.
+      for(const f of g.cast()){
+        const a=f.action,m=a?.m
+        if(!m||m.rank<5||m.throw||a.t<=0||a.t>=m.start+m.active)continue
+        const box=R.attackbox(f),color=bolts[f.id]
+        if(a.t<m.start){
+          const strength=smooth(0,m.start,a.t)
+          add(f.x+27*f.dir,f.y+76,m.cost?169:121,color,strength*(m.cost?1.25:.74))
+        }else if(box){
+          const s=smooth(m.active+1,m.active-min(6,m.active*.37),a.t-m.start)
+          if(m.type==='beam'){
+            for(let j=0;j<3;j++)add(f.x+f.dir*(72+201*j),f.y+72,238,color,s*1.67,.56)
+          }else{
+            const r=m.cost?246:m.pillar?191:145
+            add(box.x,box.y,r,color,s*(m.cost?1.87:1.08),m.cost?.65:.29)
+          }
+        }
+      }
+      for(const s of g.shots)if(!s.dead)add(s.x,s.y,124+1.9*s.w,bolts[s.f.id],s.m.spread?.69:1.37,.62)
+      for(let i=g.fx.length-1;i>=0&&this.total<count;i--){
+        const fx=g.fx[i],level=impact[fx.kind]
+        if(!level)continue
+        const glow=level*(1-fx.age/fx.life)**2
+        if(glow>.04)add(fx.x,fx.y,109+42*min(2,fx.size),dye(fx.color),1.45*glow,.64)
+      }
+    }
+    finish(){
+      const w=this.w,{params:p,low,pan,air,s,t,change:q,reveal:b,age,late}=w
+      const {source,illumination}=p
+      let [x,y]=source
+      p.search=[0,0,0,0]
+      let tone=0xffffff,gain=1,soft=.45,ray=.4,haze=.4,star=.25
+      let dir=[-.59,-.7,.77],shade=0x516ca4,spill=0,reflect=.23
+      // Light angle controls both volumetric visibility and the length of
+      // cast shadows. The focal point can be offscreen, as under the sea.
+      if(s===0){
+        const night=smooth(.24,.85,q),d=1-night
+        x=mix(x,source[2],night);y=mix(y,source[3],night)
+        dir=[-.64,-.47-.39*night,1.04]
+        tone=tint(0xffb45f,0x8aafff,night);shade=tint(0x7451a6,0x3941ac,night)
+        gain=.76+.51*d;soft=.65;ray=.26+.54*d;haze=.24+.31*d;star=.17+.69*d;reflect=.59
+        this.lamp(652,169,42,405,0xff5366,.23+night*.19,.32)
+      }else if(s===1){
+        const eclipse=q*(1-b)
+        dir=[-.73,-.65,.91]
+        tone=tint(0x99caff,0xff7149,eclipse);shade=0x623696
+        gain=1.1;soft=.63;ray=.71;haze=.67;star=.47;reflect=.39
+        this.lamp(112-.58*pan,196+air*.46,113,342,0xf7433b,.58,.3)
+        this.lamp(545-.74*pan,105+air*.57,125,311,0xff7251,.62,.52)
+      }else if(s===2){
+        const dark=illumination[2],v=1-.94*dark
+        x=324;y=37;dir=[.3,-.83,.57]
+        shade=0x432977;tone=0x49cfff
+        gain=.56*v+.11;ray=.23*v;haze=.38*v;soft=.5;star=0;reflect=.82
+        this.lamp(33-.5*pan,98+air*.38,89,465,0xff1164,v*1.21,.63)
+        this.lamp(564-.48*pan,100+air*.38,74,442,0x06ccff,v*1.24,.68)
+        this.lamp(360,236,218,329,0x6c32ff,.65*v,.37)
+        // Two independently steered cones descend through the rain. Their
+        // centres briefly cross on the action plane during the blackout.
+        const sweep=smooth(13,14.04,age)*smooth(22.47,17.74,age)
+        p.search=[320+256*sin(t*1.74-.7)-.39*pan,320+218*cos(t*1.37+.4)-.39*pan,
+          14+39*sin(t*.84),sweep*(low?.38:.68+.46*dark)]
+      }else if(s===3){
+        dir=[.48,-1.19,.65]
+        shade=0x285b9d;tone=0xffedab
+        gain=1.14;ray=.94;haze=.89;star=.58;soft=.77;reflect=.12
+        this.lamp(381+56*sin(t*.72),310,159,380,0x00efd9,.36,.38)
+      }else if(s===4){
+        x=mix(x,source[2],b)-.084*pan;y=mix(y,source[3],b)+.097*air
+        dir=[mix(-.78,.53,b),-.72+.29*q-.52*b,1.07]
+        tone=tint(tint(0xffeaa7,0xff9963,q),0x79b8ff,b);shade=tint(0x6a659e,0x3a367b,b)
+        spill=low?0:Math.pow(max(0,cos(t*1.29)),54)*b
+        gain=1.16-.36*b+spill*1.19;ray=.83-.29*b;haze=.56+.29*b;star=.72-.41*b;soft=.64;reflect=.31
+        if(spill)this.lamp(sin(t*.648+2)>0?533:103,27,85,813,0x7aaaff,1.13*spill,.92)
+      }else if(s===5){
+        dir=[.27,-1.46,.53]
+        tone=tint(0x6ffaff,0x677aff,q);shade=tint(0x0b3971,0x3b2989,q)
+        gain=1.17-.43*q;soft=.65;ray=.81-.32*q;haze=.88-.29*q;star=0;reflect=.49
+        for(const d of [-1,1])this.lamp(320+d*242,291,68,286,0x00cbff,.62+.15*b,.79)
+      }else if(s===6){
+        const dt=late-R.encoreSound[6]/60
+        spill=low||dt<0?0:smooth(.73,0,mod(dt,3.74))
+        const caldera=smooth(.42,.95,q)*(1-b)
+        dir=[.27,-.57,1.03];x=mix(x,318,b);y=mix(y,174,b)
+        shade=tint(0x702047,0x36257d,b);tone=tint(0xff883a,0x92a2ff,b)
+        gain=.96+.22*caldera;soft=.62;ray=.31+.49*caldera;haze=.77;star=.15+.34*caldera;reflect=.33
+        for(const d of [-1,1])this.lamp(320+161*d,257+6*cos(4*t),154,417,0xff4405,
+          .73+.23*cos(2.13*t+d)+.31*caldera-.51*b+spill*1.18,.67)
+      }else{
+        const surge=illumination[1]
+        x=mix(mix(472-.09*pan,source[0],surge),source[2]-73,b)
+        y=mix(mix(173-min(age*2.7,35)+.12*air,source[1],surge),source[3]+33,b)
+        dir=[.67-.97*b,-.48,1.15]
+        tone=tint(tint(0xffbd7e,0x7de9ff,q),0xff8b35,b);shade=0x503e9c
+        gain=1.21+.23*surge;soft=.75;ray=.18+.52*surge;haze=.13;star=.53+.16*surge;reflect=.53
+        this.lamp(source[0],source[1],137,482,0x42acff,.46*(1-q)+.91*surge,.59)
+        this.lamp(552,145,181,528,0x6defff,.22+.53*q,.29)
+      }
+      const L=norm(dir),right=norm([L[2],0,-L[0]]),up=S.cross(right,L)
+      const centre=[320,143,443]
+      p.lightX=row(right,centre,1030)
+      p.lightY=row(up,centre,772.5)
+      p.lightZ=row(L,centre,-3720)
+      p.lightDir=L
+      p.sunlight=[...rgb(tone).map(v=>v*gain),soft]
+      p.penumbra=[...rgb(shade),reflect]
+      p.airlight=[x+w.ox*.46,y+w.oy*.46,ray,star]
+      p.optics=[haze,spill,0,0]
+      const set=this.total
+      this.limit=count-1
+      this.combat()
+      // Only the live lighting desk supplies an additional, movable lamp.
+      // Project its screen position onto the selected depth plane.
+      const work=w.p.workLight
+      if(work){
+        const k=1+work.z/S.focal
+        this.limit=count
+        this.lamp(320+(work.x-w.ox-320)*k,146+(work.y-w.oy-146)*k,
+          work.z,work.range,work.tint,work.strength,.39)
+      }
+      p.film=[this.total,set,0,0]
+      p.lampAt=this.positions;p.lampRGB=this.colors
+    }
+  }
+  S.BatchList.prototype.illuminate=function(x,y,z,r,color,intensity,mist){
+    const m=this.m,k=hypot(m[0],m[4],m[8])
+    this.w.rig.lamp(...point(m,x,y,z),k*r,color,intensity,mist)
+  }
+  S.Rig=Rig;S.lampLimit=count
+})(globalThis.Riot)
+
+</script>
+<script>
+// Material and light transport routines used by the cinematic programs.
+// The baseline programs compile without these routines or their samplers.
+'use strict'
+;((S)=>{
+  S.cinema=true
+  S.rigUniforms=`
+    uniform vec4 lightX, lightY, lightZ;
+    uniform vec4 film, sunlight, penumbra, airlight, optics, search;
+    uniform vec3 lightDir;
+    uniform vec4 lampAt[${S.lampLimit}],lampRGB[${S.lampLimit}];
+    vec3 keySpace(vec3 p){
+      vec4 q=vec4(p,1.);
+      return vec3(dot(q,lightX),dot(q,lightY),dot(q,lightZ));
+    }
+  `
+  S.photometry=`
+    precision highp sampler2DShadow;
+    uniform sampler2DShadow blockers;
+    // Sample the same pair of searchlights for atmospheric scattering,
+    // the late street reflections, and the opaque pixels of the cast.
+    vec3 sweepLight(vec3 pos){
+      float h=1.+(pos.y+cam.w-floorLine.y)/374.;
+      vec2 x=mix(vec2(56.,584.)-.35*cam.x,search.xy,h);
+      vec2 z=mix(vec2(171.,98.),vec2(search.z,-search.z),h);
+      vec2 r=vec2(16.)+max(h,0.)*vec2(67.,82.);
+      vec2 dx=pos.x-x,dz=pos.z-z;
+      vec2 d=(dx*dx+dz*dz)/(r*r);
+      vec2 k=.5*exp2(-d*2.8)+.32*exp2(-d*.67)+.36*(1.-smoothstep(vec2(.55),vec2(1.),d));
+      return (k.x*vec3(.12,.51,1.)+k.y*vec3(1.,.076,.281))*search.w;
+    }
+    // A tent of four bilinear hardware comparison taps. Position offsets
+    // are in world units, so resolution changes do not shift the boundary.
+    float sunlightAt(vec3 q,vec3 n){
+      vec3 p=.5+.5*keySpace(q+n*1.01+lightDir*.46);
+      float border=max(abs(p.x-.5),abs(p.y-.5));
+      if(border>=.5)return 1.;
+      vec2 d=1.03/vec2(textureSize(blockers,0));
+      float a=texture(blockers,p+vec3(d*vec2(-.84,-.41),0.));
+      a+=texture(blockers,p+vec3(d*vec2(.41,-.84),0.));
+      a+=texture(blockers,p+vec3(d*vec2(.84,.41),0.));
+      a+=texture(blockers,p+vec3(d*vec2(-.41,.84),0.));
+      return mix(.25*a,1.,smoothstep(.44,.5,border));
+    }
+    // Light patterns turn with their caster and continue onto the fighters.
+    // Sky train sleepers, the island canopy, and refracted sunlight.
+    float cookie(vec3 pos){
+      vec2 p=keySpace(pos).xy*vec2(103.,77.25);
+      if(district==3){
+        vec2 d=vec2(.47,-.17)*time;
+        float shadow=f3(.17*p+d)+.16*n2(p+d*1.6);
+        return .48+.52*smoothstep(.37,.63,shadow);
+      }
+      if(district==5){
+        vec2 q=p*.29+vec2(.27*time,-.31*time);
+        float a=f3(q+.8*noise2(q.yx+.4*time));
+        float b=f3(.88*q+1.3*noise2(q.xy-.21*time));
+        float line=1.-smoothstep(.0,.077,abs(.47*a+.53*b-.52));
+        return mix(.49+.40*a+.68*line*line,.88,progress);
+      }
+      if(district==4){
+        float v=cos(.146*p.x+time*3.54);
+        return 1.-.34*smoothstep(.85,.94,v)*(.78+.22*cos(time*.7));
+      }
+      if(district==6&&finale<.95){
+        return .81+.19*cos(.27*p.y+.021*p.x+time*2.42);
+      }
+      return 1.;
+    }
+    float attenuation(float u){
+      float t=max(0.,1.-u);
+      return t*t/(.92+6.*u);
+    }
+    // The material pass leaves a compact normal and light response. The
+    // light pass can skip the sky and every occluded fragment.
+    vec4 receiver(vec3 n,float diffuse,float shine){
+      n/=dot(abs(n),vec3(1.));
+      vec2 xy=n.z<0.?(1.-abs(n.yx))*mix(vec2(-1.),vec2(1.),step(vec2(0.),n.xy)):n.xy;
+      return vec4(xy*.5+.5,shine,diffuse);
+    }
+    // Subpixel thickness on shiny bevels, deliberately broader on stone.
+    vec3 keyLighting(vec3 q,vec3 n,vec3 eye,vec3 base,float metal,float shine,float emission,
+                     inout vec3 direct,inout vec3 spec){
+      float visibility=sunlightAt(q,n)*cookie(q);
+      float shadow=sat(1.-visibility)*sunlight.w;
+      float facing=dot(n,lightDir);
+      float ambientFace=sat(.48-.52*n.y);
+      float edge=1.-sat(dot(n,eye));
+      float side=smoothstep(-.39,.76,facing);
+      vec3 key=sunlight.rgb*visibility;
+      vec3 env=mix(bounce,ambient,ambientFace);
+      vec3 fill=penumbra.rgb*(.31+.13*ambientFace);
+      vec3 wrapped=env*(.25+.12*ambientFace)+fill*.47+key*(.12+.7*side);
+      direct=mix(direct,wrapped,.58);
+      direct*=mix(vec3(1.),vec3(.31)+.28*penumbra.rgb,shadow);
+      float cosine=max(0.,dot(reflect(-eye,n),lightDir));
+      spec=mix(spec*(1.-shadow),key*shine*(.35*pow(cosine,8.)+1.07*pow(cosine,59.)),.47);
+      float rim=pow(edge,2.14)*smoothstep(-.26,.44,facing);
+      vec3 glint=key*(.52+.31*metal)*rim;
+      return glint*(1.-.82*sat(emission));
+    }
+  `
+  S.planeLight=`
+    uniform sampler2D bodies,litInk;
+    // Intersect the reverse key ray at the deck with the vertical action
+    // plane. This keeps the cast silhouette attached to the actual stance,
+    // and naturally separates an airborne character from the floor.
+    vec3 floorLight(vec3 col,vec3 q,vec2 p,vec2 warp,float soft){
+      if(film.z<.5)return col;
+      float ground=floorLine.y;
+      float z=max(.35,floorLine.z);
+      float altitude=-q.z*(-lightDir.y)/max(.24,lightDir.z);
+      vec2 d=vec2(q.x+cam.z+altitude*lightDir.x/(-lightDir.y),ground-altitude);
+      if(altitude>-.5&&d.x>0.&&d.x<640.&&d.y>0.){
+        float level=.95+2.5*smoothstep(0.,164.*z,altitude);
+        float mask=textureLod(bodies,d/vec2(640.,360.),level).a;
+        vec3 tint=vec3(.17)+.22*penumbra.rgb;
+        col*=mix(vec3(1.),tint,mask*(.47+.39*sunlight.w)*sat(1.-altitude*.0025));
+      }
+      float h=p.y-ground;
+      // Screened contact at the two soles. Mip coverage measures the shape
+      // of the nearby feet instead of planting an ellipse under the actor.
+      if(abs(h)<18.*z){
+        vec2 uv=vec2(p.x,ground-3.*z)/vec2(640.,360.);
+        float feet=textureLod(bodies,uv,2.88).a;
+        float body=textureLod(bodies,uv-vec2(0.,.023*z),4.51).a;
+        float contact=feet*bell(abs(h+1.)/(2.5*z))+body*.77*bell(abs(h+1.)/(6.*z));
+        col*=1.-sat(contact)*vec3(.78,.81,.73);
+      }
+      if(h>=0.){
+        float width=penumbra.w;
+        vec2 offset=warp*vec2(3.5,24.)*(.18+.82*sat(h/48.));
+        vec2 coord=vec2(p.x,ground-h*1.52)+offset;
+        if(coord.y>0.){
+          float level=.38+1.82*sat(h/48.)+.64*(1.-width);
+          vec4 value=textureLod(litInk,coord/vec2(640.,360.),level);
+          float gloss=width*sat(1.-h/(116.*z))*(.81+.32*warp.x+.13*soft);
+          vec3 dye=.76+.25*ambient;
+          col=mix(col,value.rgb*dye+.11*col,value.a*gloss);
+        }
+      }
+      return col;
+    }
+  `
+})(globalThis.Riot.Sets)
+
+;((S)=>{
+  S.halo=`
+    uniform sampler2D halation;
+    vec3 glare(vec2 uv,vec3 bright){
+      vec3 b=textureLod(halation,uv,.64).rgb*.29+textureLod(halation,uv,2.04).rgb*.44+
+             textureLod(halation,uv,3.73).rgb*.58+textureLod(halation,uv,5.13).rgb*.71;
+      // Directional energy produces long streaks from wet chrome, glass and
+      // the transit rings. These samples all come from the current HDR frame.
+      if(district==2||district==6||district==7||district==4){
+        vec3 striation=vec3(0.);
+        for(int i=0;i<5;i++){
+          float x=float(i)+.5;
+          vec2 s=vec2(.00256*x*x,0.);
+          striation+=(textureLod(halation,uv+s,1.+x*.24).rgb+
+                       textureLod(halation,uv-s,1.+x*.24).rgb)/(2.+x);
+        }
+        b+=striation*vec3(.31,.49,.72);
+      }
+      float scatterScale=district==7?.51:(district==5?.54:district==0?.69:.83);
+      return scatterScale*(b*(.77+.17*power)+.34*bright);
+    }
+  `
+  S.grading=`
+    ${S.halo}
+    uniform sampler2D aerial,litInk;
+    vec3 rolloff(vec3 c){
+      c=max(vec3(0.),c);
+      float maxV=max(max(c.r,c.g),c.b);
+      // A shared highlight rolloff prevents a saturated lamp from turning
+      // to flat white. Only a small core goes all the way to paper white.
+      vec3 shoulder=min(c,vec3(.68))+.32*(1.-exp(-3.125*max(vec3(0.),c-.68)));
+      return mix(shoulder,mix(c/max(.001,maxV),vec3(1.),smoothstep(1.68,4.5,maxV)),.24*smoothstep(1.,1.85,maxV));
+    }
+    vec3 hazeAt(vec2 v,float z){
+      // Joint bilateral upsample. A dark foreground edge can interrupt a
+      // shaft without borrowing the colour of the scenery behind it.
+      vec2 dim=vec2(textureSize(aerial,0));
+      vec2 coord=v*dim-.5,cell=floor(coord),f=fract(coord);
+      vec3 sum=vec3(0.);float total=0.;
+      for(int j=0;j<4;j++){
+        vec2 k=vec2(j&1,j>>1),w=mix(1.-f,f,k);
+        vec4 s=textureLod(aerial,(cell+k+.5)/dim,0.);
+        float weight=(.01+w.x*w.y)/(.043+abs(s.w-z));
+        sum+=s.rgb*weight;total+=weight;
+      }
+      return sum/total;
+    }
+    vec3 grade(vec2 p,vec3 c,vec2 uv,float depth,vec3 bright,float radial){
+      vec3 fog=hazeAt(uv,depth);
+      vec3 sun=sunlight.rgb;
+      float grey=lum(c);
+      vec3 tint=penumbra.rgb;
+      vec3 masked=vec3(smoothstep(.055,.72,grey));
+      // Differentiate the temperature of shaded and sunlit materials while
+      // preserving night skies. Aim for dense shadows with legible detail.
+      c*=mix(.73+.18*tint,.975+.064*sun,masked);
+      c+=(.015*tint+.0025)*sat(1.-3.*grey);
+      c=mix(vec3(lum(c)),c,1.18);
+      if(optics.z<.5)c+=glare(uv,bright);
+      c+=fog*(1.-.33*sat(grey));
+      c*=1.-.53*radial*radial;
+      return c;
+    }
+  `
+})(globalThis.Riot.Sets)
+
+</script>
+<script>
 // Procedural materials. All surface patterns are derived from coordinates,
 // time and a repeatable noise table. No art textures enter this renderer.
 'use strict'
@@ -3055,6 +3481,9 @@ globalThis.Riot = {}
   S.solidVertex=`#version 300 es
     #define VERTEX
     ${S.uniforms}
+    #ifdef LIGHT_CAMERA
+    ${S.rigUniforms}
+    #endif
     layout(location=0) in vec3 position;
     layout(location=1) in vec3 normal;
     layout(location=2) in vec2 st;
@@ -3091,20 +3520,34 @@ globalThis.Riot = {}
       mat3 basis=transpose(mat3(row0.xyz,row1.xyz,row2.xyz));
       vec3 sc=vec3(length(basis[0]),length(basis[1]),length(basis[2]));
       vec3 location=basis*q+vec3(row0.w,row1.w,row2.w);
+      #ifdef LIGHT_CAMERA
+      // Spray, glowing gas and water surfaces are translucent to the key.
+      bool clear=(paint.a>=20.&&paint.a<=22.)||paint.a==30.;
+      gl_Position=clear?vec4(2.,2.,2.,1.):vec4(keySpace(location),1.);
+      #else
       world=location;tex=st;local=sc*q;
       N=normalize(basis*(n/max(sc*sc,vec3(.000001)))+vec3(0.,0.,-1e-10));
       float z=1.+location.z/580.;
       vec2 p=(location.xy-lens)+(lens+cam.zw-vec2(320.,180.))*z;
       gl_Position=vec4(p.x/320.,-p.y/180.,.9996*z-.815,z);
       ink=paint;custom=data;
+      #endif
     }`
   S.solidFragment=`#version 300 es
     ${S.uniforms}
     uniform sampler2D mirror;
+    #ifdef CINEMA
+    ${S.rigUniforms}
+    ${S.photometry}
+    ${S.planeLight}
+    #endif
     in vec3 world,N,local;
     in vec2 tex;
     flat in vec4 ink,custom;
-    out vec4 color;
+    layout(location=0) out vec4 color;
+    #ifdef CINEMA
+    layout(location=1) out vec4 properties;
+    #endif
     vec3 reflection(vec2 p,float d){
       return textureLod(mirror,vec2(clamp(p.x/640.,0.,1.),1.-clamp(p.y/360.,0.,1.)),d).rgb*1.66667;
     }
@@ -3310,7 +3753,15 @@ globalThis.Riot = {}
         if(kind==27)base*=.89+.10*cos((tex.x+tex.y)*24.-time*2.1);
         emission=1.15;
       }else if(kind==20||kind==21){
-        color=vec4(liquid(p,base,max(0.,p.y-id),kind)*.6,1.);return;
+        vec3 water=liquid(p,base,max(0.,p.y-id),kind);
+        #ifdef CINEMA
+        if(kind==20){
+          float vis=sunlightAt(world,normal);
+          water*=.79+.21*vis;
+        }
+        properties=kind==20?receiver(normal,.33,.77):vec4(0.);
+        #endif
+        color=vec4(water*.6,1.);return;
       }else if(kind==22||kind==30){
         vec2 q=vec2(tex.x*13.+id,3.73*sqrt(max(.0,tex.y))-.9*time);
         float v=n2(q*vec2(1.,.69));
@@ -3332,6 +3783,9 @@ globalThis.Riot = {}
       vec3 reflected=mix(bounce,ambient,smoothstep(-.28,.4,-env.y));
       reflected+=sun*.38*bell((env.y+.18)*14.);
       reflected+=vec3(.27,.51,.64)*bell((env.y-.31)*27.);
+      #ifdef CINEMA
+      lit+=keyLighting(world,normal,v,base,metal,gloss,emission,vLight,spec);
+      #endif
       vec3 col=base*mix(vLight+vec3(.06),vec3(max(1.,emission)),sat(emission))+lit;
       col+=metal*(reflected*(.13+.53*rim)*mix(vec3(1.),base,.62)+base*.064)+spec;
       col+=sun*rim*(.25+.4*metal)*sat(.46+.54*dot(light,normal))*(1.-sat(emission));
@@ -3366,11 +3820,26 @@ globalThis.Riot = {}
         col=mix(col,ref,sat(clear*(.48+warp.y*.28+.22*rim)));
         col+=clear*vec3(.24,.17,.27)*bell((y+22.)*.18);
         col+=clear*vec3(.24,.67,.9)*sq(bell((p.x-source.x)*.014))*(.66+warp.x*.51)*(1.-illumination.z)*(district==2?.29:1.);
+        #ifdef CINEMA
+        if(world.z<145.)col=floorLight(col,world,p,warp,clear);
+        #endif
       }
       if(district==2&&kind!=19)col*=1.-.52*illumination.z;
+      #ifdef CINEMA
+      if(search.w>.0&&world.z<459.){
+        vec3 beam=sweepLight(world);
+        float top=sat(.24-.86*normal.y);
+        col+=beam*(.14+.47*top+.29*gloss)*(.25+.72*base);
+        if(normal.y<-.76)col+=beam*(.07+.13*n2(world.xz*.15));
+      }
+      #endif
       float fog=(1.-exp(-max(world.z-112.,0.)*haze.w));
       fog*=1.-.3*sat(emission);
       col=mix(col,haze.rgb,fog);
+      #ifdef CINEMA
+      float respond=(1.-.91*sat(emission))*(1.-fog);
+      properties=receiver(normal,(.09+.79*lum(base)+.055*metal)*respond,gloss*respond);
+      #endif
       color=vec4(.6*max(vec3(0.),col),1.);
     }`
 })(globalThis.Riot.Sets)
@@ -3440,6 +3909,15 @@ globalThis.Riot = {}
       float edge=1.-smoothstep(.91,1.05,max(abs(q.x),abs(q.y)));
       color=vec4(.6*base*f*amount*edge,sat(a*amount*edge));
     }`
+  S.lightBands=`
+    vec3 gatherGlow(vec2 v,out float localLight){
+      vec3 a=textureLod(scatter,v,1.15).rgb*1.666667;
+      vec3 b=textureLod(scatter,v,2.7).rgb*1.666667;
+      vec3 c=textureLod(scatter,v,4.3).rgb*1.666667;
+      localLight=lum(a);
+      return max(a-.64,vec3(0.))*.15+max(b-.51,vec3(0.))*.21+max(c-.36,vec3(0.))*.18;
+    }
+  `
   // Resolve at drawing-buffer density. The half-resolution pyramid supplies
   // broad light scatter and the depth texture supplies local contact shading.
   S.finish=`#version 300 es
@@ -3447,6 +3925,11 @@ globalThis.Riot = {}
     in vec2 uv;
     out vec4 color;
     uniform sampler2D image,depthMap,scatter;
+    ${S.lightBands}
+    #ifdef CINEMA
+    ${S.rigUniforms}
+    ${S.grading}
+    #endif
     vec3 sampleC(vec2 v){return texture(image,v).rgb*1.666667;}
     float depthC(vec2 v){return textureLod(depthMap,v,0.).r;}
     float occ(float q,float z){
@@ -3460,6 +3943,11 @@ globalThis.Riot = {}
       // Smooth edges of silhouettes, fine grating and thin antennae.
       vec3 a=sampleC(v+vec2(-1.,-1.)*px),b=sampleC(v+vec2(1.,-1.)*px);
       vec3 c=sampleC(v+vec2(-1.,1.)*px),d=sampleC(v+px);
+      #ifdef CINEMA
+      // Reuse the silhouette samples for a restrained detail boost before
+      // enlarging the scene. Never sharpen across fighting pixels.
+      vec3 detail=clamp((col-.25*(a+b+c+d))*.21,-.047,.047);
+      #endif
       float A=lum(a),B=lum(b),C=lum(c),D=lum(d);
       float lo=min(l,min(min(A,B),min(C,D))),hi=max(l,max(max(A,B),max(C,D)));
       if(hi-lo>max(.042,.115*hi)){
@@ -3471,10 +3959,12 @@ globalThis.Riot = {}
         float w=lum(wide);
         col=mix(col,w<lo||w>hi?tap:wide,.82);
       }
-      vec3 nearLight=textureLod(scatter,v,1.15).rgb*1.666667;
-      vec3 midLight=textureLod(scatter,v,2.7).rgb*1.666667;
-      vec3 farLight=textureLod(scatter,v,4.3).rgb*1.666667;
-      vec3 bright=max(nearLight-.64,vec3(0.))*.15+max(midLight-.51,vec3(0.))*.21+max(farLight-.36,vec3(0.))*.18;
+      vec3 bright=vec3(0.);
+      float localLight;
+      #ifdef CINEMA
+      if(optics.z<.5)
+      #endif
+        bright=gatherGlow(v,localLight);
       if(z<.998){
         vec2 stepSize=vec2(2.3/640.,2.3/360.);
         float concave=0.;
@@ -3488,11 +3978,16 @@ globalThis.Riot = {}
       }
       vec2 p=uv*vec2(640.,360.);
       float radial=distance((uv-.5)*vec2(1.,.72),vec2(0.));
+      #ifdef CINEMA
+      col=grade(p,col,v,z,bright,radial);
+      if(optics.z>.5)col+=detail;
+      #else
       col+=bright*(1.08+.23*power);
       col=col*.965+.017*col*col;
       col+=vec3(.014,.012,.041)*max(0.,1.-lum(col)*2.);
       col=mix(vec3(lum(col)),col,1.102);
       col*=1.-.31*radial*radial;
+      #endif
       float shade=0.;
       if(players.x> -200.){
         vec2 a=(p-players.xy)/vec2(79.,105.);
@@ -3503,9 +3998,317 @@ globalThis.Riot = {}
       }
       col*=1.-.16*smoothstep(.84,1.,uv.y);
       col+=vec3((hash(gl_FragCoord.xy)-.5)*.0045);
+      #ifdef CINEMA
+      col=rolloff(col);
+      if(film.z>.5&&optics.z<.5){
+        vec4 cel=texelFetch(litInk,ivec2(clamp(p,vec2(0.),vec2(639.,359.))),0);
+        col=mix(col,cel.rgb,cel.a);
+      }
+      #else
       // Leave soft shoulders in intense flares and in the plasma ring.
       col=min(col,vec3(.74))+.26*(1.-exp(-max(vec3(0.),col-.74)*3.84615));
+      #endif
       color=vec4(max(vec3(0.),col),1.);
+    }`
+})(globalThis.Riot.Sets)
+
+</script>
+<script>
+// Offscreen work for Cinema. Body lighting runs at the fighting game's native
+// grid. Haze uses a separate target, independent of the display resolution.
+'use strict'
+;((S)=>{
+  S.actors=`#version 300 es
+    ${S.uniforms}
+    ${S.rigUniforms}
+    ${S.photometry}
+    uniform sampler2D bodies,actionInk;
+    out vec4 colour;
+    float contour(vec2 p,float d){return textureLod(bodies,p/vec2(640.,360.),d).a;}
+    vec2 bevel(vec2 p,float r,float level){
+      vec2 u=vec2(r,0.),v=u.yx;
+      return vec2(contour(p-u,level)-contour(p+u,level),contour(p-v,level)-contour(p+v,level));
+    }
+    float heightAt(vec2 p){
+      vec4 c=textureLod(bodies,p/vec2(640.,360.),.86);
+      return lum(c.rgb)*c.a;
+    }
+    void main(){
+      vec2 px=gl_FragCoord.xy;
+      ivec2 i=ivec2(px);
+      vec4 src=texelFetch(actionInk,i,0),cover=texelFetch(bodies,i,0);
+      if(cover.a<.05||src.a<.05){colour=src;return;}
+      // Never shade an energy cel, the flash on a hit, or a foreground
+      // afterimage as if it were part of the costume underneath.
+      float actor=(1.-smoothstep(.04,.27,length(src.rgb-cover.rgb)))*cover.a;
+      if(actor<.01){colour=src;return;}
+      vec2 fillet=bevel(px,1.,0.);
+      vec2 shape=bevel(px,3.,1.58);
+      vec2 volume=bevel(px,8.,3.07);
+      vec2 u=vec2(1.5,0.),v=u.yx;
+      vec2 relief=vec2(heightAt(px-u)-heightAt(px+u),heightAt(px-v)-heightAt(px+v));
+      vec3 normal=normalize(vec3(.95*volume+shape*.84+.55*fillet+.71*relief,-1.));
+      vec2 axis=normalize(lightDir.xy);
+      vec3 pos=vec3(px-cam.zw,0.);
+      float edge=sat(length(fillet)),inside=sat(length(shape));
+      float back=sat(dot(axis,normal.xy));
+      float f=lum(src.rgb),gloss=smoothstep(.32,.93,f);
+      vec3 pigment=src.rgb;
+      float visibility=.58+.42*sunlightAt(pos,vec3(0.,0.,-1.));
+      visibility*=cookie(pos);
+      vec3 key=sunlight.rgb*visibility;
+      float knee=smoothstep(-.51,.81,dot(axis,normal.xy));
+      vec3 fill=mix(penumbra.rgb,ambient,.53);
+      vec3 halfTone=vec3(.689)+.231*fill+key*(.055+.199*knee);
+      vec3 result=pigment*halfTone;
+      result+=mix(fill,bounce,max(0.,normal.y))*.057*(.29+f);
+      // Broad form light and a narrow two-tone highlight on the original
+      // staircase edge. The outer dark ink stays intact on the unlit side.
+      float contourLight=.68*edge+.26*inside+.16*sat(length(volume));
+      float stepLight=floor(4.*smoothstep(.06,.79,back)+.5)*.25;
+      result+=key*((.089+.13*gloss)*back+contourLight*(.105+.67*stepLight));
+      result+=bounce*(.061+.29*edge)*max(0.,normal.y);
+      result+=penumbra.rgb*(1.-knee)*(.13*inside+.11*edge);
+      // Point lights can cross in front of the cast. Penetration into a
+      // silhouette is limited so the ink still reads during a bright hit.
+      vec3 spill=vec3(0.);
+      for(int j=0;j<${S.lampLimit};j++){
+        if(j>=int(film.x))break;
+        vec4 lamp=lampAt[j];vec3 ray=lamp.xyz-pos;
+        float dist=dot(ray,ray),nd=dist/(lamp.w*lamp.w);
+        if(nd>=1.)continue;
+        vec3 dir=ray*inversesqrt(max(.003,dist));
+        float h=max(0.,dot(normal.xy,dir.xy)-min(0.,dir.z)*.5);
+        float facing=smoothstep(-.18,.85,h);
+        float spec=pow(max(0.,dot(reflect(vec3(0.,0.,1.),normal),dir)),11.);
+        vec3 energy=lampRGB[j].rgb*attenuation(nd);
+        spill+=energy*((.12+.78*facing)*(.059+.69*pigment+.31*gloss)
+                 +facing*(edge*.78+inside*.31)+spec*(.18+gloss*.46));
+      }
+      result+=spill/(1.+.65*spill);
+      if(search.w>.0)result+=sweepLight(pos)*(.09+.28*pigment+.57*edge+.29*inside)*(.67-.44*normal.y);
+      result+=sunlight.rgb*optics.y*.31*(.16+knee);
+      // Keep true white and the darkest ink of a battle-readable face.
+      result=mix(result,max(pigment*.97,result),.8*gloss);
+      result=max(pigment*.63,result);
+      result=min(result,vec3(.9))+.10*(1.-exp(-10.*max(vec3(0.),result-.9)));
+      colour=vec4(mix(src.rgb,result,actor),src.a);
+    }`
+})(globalThis.Riot.Sets)
+
+;((S)=>{
+  S.bloom=`#version 300 es
+    ${S.uniforms}
+    in vec2 uv;
+    uniform sampler2D image;
+    out vec4 color;
+    void main(){
+      vec2 v=vec2(uv.x,1.-uv.y);
+      vec3 light=texture(image,v).rgb*1.666667;
+      float a=lum(light)*.7+.3*max(light.r,max(light.g,light.b));
+      float bright=max(0.,a-.72);
+      float falloff=bright/(1.+.34*bright);
+      color=vec4(min(vec3(2.4),light)*(.39*falloff),1.);
+    }`
+  S.air=`#version 300 es
+    ${S.uniforms}
+    ${S.rigUniforms}
+    ${S.photometry}
+    in vec2 uv;
+    uniform sampler2D depthMap,scatter;
+    ${S.lightBands}
+    ${S.halo}
+    out vec4 color;
+    void main(){
+      vec2 v=vec2(uv.x,1.-uv.y),p=uv*vec2(640.,360.);
+      float z=textureLod(depthMap,v,0.).r;
+      float stopAt=min(2600.,236.35/max(.00001,.9998-z));
+      vec3 ray=vec3((p-lens-cam.zw)/580.,1.);
+      vec3 eye=vec3(lens,-580.);
+      vec2 delta=airlight.xy-p;
+      float jitter=hash(floor(gl_FragCoord.xy));
+      float mist=0.,shaft=0.;
+      vec3 col=vec3(0.);
+      // Integrate towards the first solid in view space. Both occlusion and
+      // anisotropic scattering follow the same light seen by the meshes.
+      float start=312.,lengthZ=max(.0,min(2050.,stopAt)-start);
+      float advance=lengthZ/14.;
+      vec3 stepVec=ray*advance;
+      vec3 first=eye+ray*(start+advance*jitter);
+      vec3 uvw=.5+.5*keySpace(first);
+      vec3 deltaLight=.5*vec3(dot(stepVec,lightX.xyz),dot(stepVec,lightY.xyz),dot(stepVec,lightZ.xyz));
+      for(int i=0;i<14;i++){
+        float f=float(i);
+        vec3 coord=uvw+deltaLight*f;
+        float visible=texture(blockers,coord);
+        float weight=.47+.53*n2(coord.xy*vec2(11.,9.)+time*.17);
+        if(district==3||district==5){
+          float leaf=n2(coord.xy*vec2(44.,32.)+vec2(.17,-.27)*time);
+          weight*=.27+1.1*smoothstep(.28,.71,leaf);
+        }
+        mist+=visible*weight;
+      }
+      mist*=lengthZ/19200.;
+      float d=length(delta);
+      float cone=exp2(-.0056*d);
+      // Sky openings are resolved against the camera depth, so bridge stays,
+      // aircraft, pagoda roofs and a swimmer can break up a shaft in motion.
+      if(d<534.&&airlight.z>.05){
+        for(int j=0;j<21;j++){
+          float t=(float(j)+jitter)/21.;
+          vec2 q=p+delta*t*.93;
+          vec2 tc=vec2(q.x/640.,1.-q.y/360.);
+          float depth=textureLod(depthMap,tc,0.).r;
+          vec3 image=textureLod(scatter,tc,.74).rgb*1.66667;
+          float l=lum(image),visible=smoothstep(.88,.991,depth);
+          if(district==5)visible=smoothstep(.75,.969,depth);
+          float radiance=smoothstep(.33,1.12,l)*visible;
+          shaft+=radiance*(.81-.31*t);
+        }
+        shaft*=.106*cone*ramp(534.,410.,d);
+      }
+      vec3 key=sunlight.rgb;
+      col+=key*airlight.z*shaft*.48*smoothstep(.67,.96,z);
+      col+=mix(.29*ambient,key,.69)*mist*optics.x*(.069+.23*cone);
+      // Restrict the second integral to the searchlight volume in front
+      // of the buildings. Near cars and pillars occlude the cones.
+      if(search.w>.0){
+        float span=clamp(stopAt-397.,0.,456.);
+        vec3 glow=vec3(0.);
+        for(int k=0;k<16;k++){
+          float depth=397.+span*(float(k)+.32+.36*jitter)/16.;
+          glow+=sweepLight(eye+ray*depth);
+        }
+        col+=glow*span*.000101;
+      }
+      // Integrate the visible segment through each spherical pool of light.
+      // The far intersection is clipped by the current depth, including
+      // when the lamp is traveling behind the railing.
+      vec3 unitRay=normalize(ray);
+      for(int j=0;j<${S.lampLimit};j++){
+        if(j>=int(film.x))break;
+        vec4 s=lampAt[j];vec3 offset=s.xyz-eye;
+        float t=dot(offset,unitRay),r=s.w*.69;
+        float gap=dot(offset,offset)-t*t;
+        if(gap>=r*r)continue;
+        float chord=sqrt(max(0.,r*r-gap));
+        float travel=clamp((stopAt/unitRay.z-t+chord)/(2.*chord+.001),0.,1.);
+        float a=sat(1.-gap/(r*r));
+        vec4 tint=lampRGB[j];
+        float scattering=j<int(film.y)?.29:.4;
+        col+=tint.rgb*(travel*a*a*a*tint.w*scattering);
+      }
+      // Aperture response is driven by the visible sky, never by a fixed
+      // overlay. An object crossing the source naturally extinguishes it.
+      if(airlight.w>.001){
+        vec2 src=airlight.xy/vec2(640.,360.);
+        float sum=0.;
+        for(int k=0;k<7;k++){
+          float a=float(k)*.8976;
+          vec2 sampleAt=vec2(src.x,1.-src.y)+vec2(cos(a)*.017,sin(a)*.029);
+          vec3 c=textureLod(scatter,sampleAt,2.).rgb;
+          sum+=smoothstep(.26,.69,lum(c))*smoothstep(.72,.98,textureLod(depthMap,sampleAt,0.).r);
+        }
+        float aperture=airlight.w*sum/7.;
+        vec2 fromCentre=airlight.xy-vec2(320.,180.);
+        vec2 a=p-vec2(320.,180.);
+        float ghost=length(a+.68*fromCentre);
+        float ghost2=length(a+.21*fromCentre);
+        col+=aperture*key*(.16*bell(delta.x/175.)*bell(delta.y/2.1)+.09*bell(ghost2*.13));
+        col+=aperture*vec3(.12,.34,.55)*(.087*bell((ghost-37.)*.41)+.058*ramp(36.,30.,ghost));
+      }
+      // Broad glare has very little high-frequency content. When the
+      // scene is scaled, gather its long taps on the haze grid and let
+      // the existing joint upsample restore the edges of occluders.
+      if(optics.z>.5){
+        float localLight;
+        vec3 bright=gatherGlow(v,localLight);
+        col+=glare(v,bright)/(1.-.33*sat(localLight));
+      }
+      color=vec4(col,z);
+    }`
+  S.depthOnly=`#version 300 es
+    precision highp float;
+    void main(){}
+  `
+})(globalThis.Riot.Sets)
+
+;((S)=>{
+  // Each instance is the conservative screen bound of one sphere. All
+  // illuminated surfaces come from the camera depth, including wet pavement
+  // under a moving vehicle. Fragments outside the light cost a single test.
+  S.lampVertex=`#version 300 es
+    #define VERTEX
+    ${S.uniforms}
+    ${S.rigUniforms}
+    flat out vec4 lamp,tone;
+    void main(){
+      lamp=lampAt[gl_InstanceID];tone=lampRGB[gl_InstanceID];
+      vec2 corner=2.*vec2(gl_VertexID&1,gl_VertexID>>1)-1.;
+      float distanceZ=580.+lamp.z;
+      vec2 offset=(lamp.xy-lens)*580./distanceZ;
+      vec2 extent=lamp.w*(vec2(580.)+abs(offset))/max(.1,distanceZ-lamp.w);
+      vec2 pixel=clamp(lens+offset+cam.zw+extent*corner,vec2(-1.),vec2(641.,361.));
+      gl_Position=vec4(pixel/vec2(320.,-180.)+vec2(-1.,1.),0.,1.);
+    }`
+  S.lampFragment=`#version 300 es
+    ${S.uniforms}
+    uniform sampler2D material,depthMap,bodies;
+    uniform vec4 film;
+    flat in vec4 lamp,tone;
+    out vec4 light;
+    void main(){
+      ivec2 tc=ivec2(gl_FragCoord.xy);
+      float depth=texelFetch(depthMap,tc,0).r;
+      float size=.4075/max(.00001,.9998-depth);
+      vec2 px=gl_FragCoord.xy/windowPx.xy*vec2(640.,-360.)+vec2(0.,360.);
+      vec3 ray=vec3(px-cam.zw-lens,580.);
+      vec3 pos=vec3(lens,-580.)+ray*size;
+      vec3 delta=lamp.xyz-pos;
+      float d2=dot(delta,delta),fall=d2/(lamp.w*lamp.w);
+      if(fall>=1.)discard;
+      vec4 prop=texelFetch(material,tc,0);
+      vec2 enc=prop.xy*2.-1.;
+      vec3 n=vec3(enc,1.-abs(enc.x)-abs(enc.y));
+      n.xy-=sign(n.xy)*max(0.,-n.z);
+      n=normalize(n);
+      vec3 direction=delta*inversesqrt(max(.001,d2));
+      float x=max(0.,dot(reflect(normalize(ray),n),direction));
+      float gloss=.46*pow(x,7.)+1.24*pow(x,41.);
+      float diff=.22+.78*max(0.,dot(n,direction));
+      float a=sq(1.-fall)/(.92+6.*fall);
+      // Trace the segment from the receiver to the moving lamp. A body
+      // occludes the light only when it actually crosses the action plane.
+      if(film.z>.5&&pos.z*lamp.z<0.){
+        vec2 p=mix(pos.xy,lamp.xy,-pos.z/delta.z)+cam.zw;
+        vec2 uv=p/vec2(640.,360.);
+        if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.)))){
+          float level=1.3+2.1*sat(abs(pos.z)*.012);
+          a*=1.-.86*textureLod(bodies,uv,level).a;
+        }
+      }
+      light=vec4(tone.rgb*(1.77*diff*prop.w+prop.z*gloss)*a*.6,0.);
+    }`
+})(globalThis.Riot.Sets)
+
+;((S)=>{
+  // When the display cannot sustain the frame budget, reconstruct scenery
+  // only. The original 640x360 action is read once per native display pixel.
+  S.present=`#version 300 es
+    ${S.uniforms}
+    in vec2 uv;
+    uniform vec4 optics;
+    uniform sampler2D scaled,litInk;
+    out vec4 color;
+    void main(){
+      vec2 v=vec2(uv.x,1.-uv.y);
+      vec3 c=texture(scaled,v).rgb;
+      if(optics.w>.5){
+        ivec2 p=ivec2(clamp(uv*vec2(640.,360.),vec2(0.),vec2(639.,359.)));
+        vec4 ink=texelFetch(litInk,p,0);
+        c=mix(c,ink.rgb,ink.a);
+      }
+      color=vec4(c,1.);
     }`
 })(globalThis.Riot.Sets)
 
@@ -4188,6 +4991,7 @@ globalThis.Riot = {}
           s.cut(79,-6,-22,11,1.4,2,0x99c0ff,METAL)
           s.box(74,-1,-21,1.5,9,1.8,0xddffff,LAMP)
           s.glow(73,0,-27,22,cyan,.38+.14*sin(i*2.36-t*5)+warp*.29)
+          if(i%10===0)s.illuminate(72,0,-32,96,cyan,.83+.33*warp,.34)
         },0,0,tau*i/30-t*.56-warp*1.6)
       }
       s.light(0,0,12,89,89,cyan,.86+warp,0,10)
@@ -4262,6 +5066,7 @@ globalThis.Riot = {}
       })
     }
     s.text('07',3,0,-10.8,5.5,0xffffff)
+    s.illuminate(-43,0,-12,121,0x17bcff,1.42,.64)
   }
   function cruiser(s,t){
     s.put('cruiser',0,0,0,1,1,1,steel,DECK)
@@ -4387,6 +5192,7 @@ globalThis.Riot = {}
       }
       s.light(0,87,-12,84,74,0x8bff25,lock*.79,0,2)
       s.flare(0,16,-7,35,0x8dff4a,.64+lock)
+      s.illuminate(0,37,-27,201,0x7eff23,.36+lock,.66)
       for(let i=0;i<6;i++)s.light(0,21+mod(22*i-e*92,115),-15,18+4*i,5,0xbfff63,lock*.7,0,6)
     },1,.13+.12*cos(e),0,-.09*sin(e*2.1)-.21*depart)
   }
@@ -4465,7 +5271,7 @@ globalThis.Riot = {}
   }
   // Curved sheet of water, widening as it falls. The foam and fine spray
   // move independently of the longitude streaks on its surface.
-  new S.Model('fall').grid(18,24,(u,v)=>{
+  new S.Model('fall').grid(12,18,(u,v)=>{
     const x=u-.5,z=(1-Math.exp(-v*26))*.34+v*v*.49+.04*sin(32*u)+.03*cos(58*u)
     return [[x*(1+.31*v*v),v,-z],null,u,v]
   },true)
@@ -4720,6 +5526,7 @@ globalThis.Riot = {}
           s.line([[69,-14,-13],[86,-12,-13],[111,4,-12]],1.52,trim,METAL)
           s.cut(111,7,-11,13,3,3,light,LAMP,-.16)
           s.flare(118,7,-14,24,light,1.1)
+          if(i===0&&size>.6)s.illuminate(117,7,-27,261,light,w.low?.68:1.4,.72)
           s.light(140,7,-13,62,4,light,.67)
         }else{
           s.cut(0,0,0,257,36,32,body,METAL)
@@ -4829,6 +5636,7 @@ globalThis.Riot = {}
           return
         }
         const fade=smooth(1.86,.56,a)
+        s.illuminate(0,0,-20,355,c,1.55*smooth(1.14,.01,a),.94)
         s.glow(0,0,0,62,c,1.36*(1-smooth(.03,.36,a))+.16*fade)
         for(let j=0;j<52;j++){
           const b=tau*j/52+hash(i+j+15)*.087,l=31+hash(i+j)*39
@@ -4893,6 +5701,7 @@ globalThis.Riot = {}
         s.dot(x,y,-32,1.85,i%2?cream:0xff5297,LAMP)
         s.glow(x,y,-34,9,i%2?gold:0xff335b,k)
       }
+      s.illuminate(16,-57,-67,133,0xff9644,.95,.22)
       for(let i=0;i<3;i++){
         const a=t*126/60*PI+i,x=-4+i*28
         s.group(x,-33-2*abs(sin(a)),-34,()=>{
@@ -4933,6 +5742,7 @@ globalThis.Riot = {}
     s.rod([-50,0,0],[-75,0,0],3.4,gold,METAL)
     S.fan(s,t*14,-75,0,0,15,0x8c5c37,4,0,1.06)
     if(hero)s.group(-41,-18,-12,()=>S.cat(s,t),0,0,.06*sin(t*2.9),1.8)
+    s.illuminate(-36,-36,-58,142,0xffb061,1.04,.22)
     s.flare(60,0,-17,13,cream,.7)
   }
   function plane(s,w){
@@ -5251,13 +6061,13 @@ globalThis.Riot = {}
     for(const [a,b,start,end,rise] of leaps){
       if(t<a){
         const wait=a-t,curl=max(1-smooth(0,.21,since),smooth(.33,0,wait))
-        if(wait<.71)dir=Math.sign(end-start)
-        const turning=wait<1&&end>start&&start<0?sin(smooth(1,.46,wait)*PI):0
-        return {x,y:-53.2,dir,stretch:0,curl,u:0,turning,phase:'rail'}
+        const next=Math.sign(end-start),turn=smooth(1,.46,wait)
+        const yaw=mix(dir<0?PI:0,next<0?PI:0,turn)
+        return {x,y:-53.2,dir:turn<.5?dir:next,stretch:0,curl,u:0,yaw,phase:'rail'}
       }
       if(t<=b){
         const u=(t-a)/(b-a),h=4*u*(1-u)
-        return {x:mix(start,end,u),y:-53.2-rise*h,dir:Math.sign(end-start),stretch:h,curl:1-smooth(0,.21,h),u,turning:0,phase:'leap'}
+        return {x:mix(start,end,u),y:-53.2-rise*h,dir:Math.sign(end-start),stretch:h,curl:1-smooth(0,.21,h),u,yaw:end<start?PI:0,phase:'leap'}
       }
       x=end;since=t-b;dir=Math.sign(end-start)
     }
@@ -5265,7 +6075,7 @@ globalThis.Riot = {}
   }
   loft('plume',[[-37,-9,.01,.01],[-32,-5,2.13,2],[-25,-2,5.6,4],[-18,-1,7,5],[-10,0,6,4],[-4,0,4,3],[0,0,1.1,1.1]],15)
   function fox(s,w){
-    const {x,y,dir,stretch:h,curl,u,turning,phase}=foxPath(w.t)
+    const {x,y,stretch:h,curl,u,yaw,phase}=foxPath(w.t)
     if(phase==='away')return
     const t=w.t,fur=0xffebff,cold=0x91b7f1,iris=0x0e1232
     s.plane(()=>{
@@ -5313,7 +6123,8 @@ globalThis.Riot = {}
           s.ball(foot[0]+1,...foot.slice(1),3.73,2,2.4,fur)
         }
         s.glow(1,-19,12,70,0x549dff,.32)
-      },0,turning*PI*.45,0,dir*1.09,1.09,1.09)
+        s.illuminate(-11,-25,-17,112,0x75efff,.52+.12*cos(t*2),.38)
+      },0,yaw,0,1.09,1.09,1.09)
     })
   }
 
@@ -5341,6 +6152,7 @@ globalThis.Riot = {}
     s.put('fin',-11,-30,0,69,29,6,bright,SCALE,0,PI,-.04)
     s.light(0,0,-22,134,64,bright,.38)
     s.glow(14,1,15,97,0xffc345,.53)
+    s.illuminate(11,7,-18,151,0xff983b,.87,.36)
   }
   function spirits(s,w){
     const {ending:e,t}=w
@@ -5405,6 +6217,7 @@ globalThis.Riot = {}
         s.glow(-15,0,-20,59,0x45dedd,.37)
         s.dot(61,2,0,9,0xffda55,GEM)
         s.flare(61,2,-11,29,0xff933c,.94)
+        s.illuminate(57,0,-34,187,0xff773c,1.17,.67)
       },0,.08,-.12+.39*cos(e*1.57))
     })
   }
@@ -5714,6 +6527,10 @@ globalThis.Riot = {}
     s.rod([-24,-26,-14],[-26,-13,-17],2.24,color,METAL)
     s.cut(-13,9,-21,87,5,5,ink,METAL)
     s.box(-8,11,-23,119,1.63,5,accent,LAMP)
+    if(!cab){
+      s.illuminate(93,-4,-31,239,ice,.93,.64)
+      s.illuminate(-14,15,-41,177,accent,.78,.47)
+    }
     for(let d of [-1,1]){
       s.cut(7,-3,22*d,74,2,2,accent,LAMP,-.1)
       s.cut(-4,-4,22*d,67,2,2,aqua,LAMP,.16)
@@ -5740,6 +6557,7 @@ globalThis.Riot = {}
         const c=j===1?blue:red,k=sin(t*7.21)*j*.45+.56
         s.cut(-9+j*9,-34,0,13,6,12,shade(c,k),LAMP)
         s.flare(-9+j*9,-34,-7,46,c,k)
+        if(!s.w.low)s.illuminate(-9+j*9,-34,-29,246,c,k*1.09,.5)
       }
       s.text('09',-7,-3,-26,12,ice)
     }else{
@@ -5761,6 +6579,7 @@ globalThis.Riot = {}
     s.box(-32,-30,-9,21,4,1,lemon,LAMP)
     s.cut(26,-26,-1,14,8,11,ice,LAMP)
     s.flare(32,-26,-7,31,aqua,.82)
+    s.illuminate(33,-24,-18,153,aqua,.93,.61)
     s.glow(-45,-23,-9,13,red,.89)
     s.rod([-5,-21,-4],[10,-39,-4],10,0x4635aa,LEATHER,'drum')
     s.ball(11,-45,0,13,12,12,lemon,METAL)
@@ -5774,10 +6593,38 @@ globalThis.Riot = {}
   // hits, jumps and projectiles without capturing the game into a texture.
   function puppet(s,t,f,x,y,a,dir,col){
     s.group(x,y,0,()=>{
-      const arm=a?10:2.8+sin(t*4),color=f?.flash?0xfffdbe:col
-      s.put('pod',0,-15,0,5.1,7,3.74,color,SCREEN)
+      const arm=a?10:2.8+sin(t*4),color=f?.flash?0xfffdbe:col,id=f?.id??(dir>0?0:4)
+      const wobble=sin(5*t+.4*x)
+      s.put('pod',0,-15,0,id===2?7.6:5.1,7,3.74,color,SCREEN)
       s.cut(0,-22,0,9,8,7,ink)
       s.cut(0,-23,-2,10,3,4,color,SCREEN)
+      // Tiny silhouette cues remain readable even after a tag or assist.
+      if(id===0){
+        s.cut(4,-21,-1,8,4,6,color,SCREEN)
+        for(let i=0;i<3;i++)s.rod([-2,-25+i*2,0],[-10,-30+4*i+wobble,0],3,lemon,SCREEN,'tip')
+      }else if(id===1){
+        s.line([[-2,-25,0],[-8,-29,0],[-14,-25+wobble,0],[-16,-16+3*wobble,1]],3,color,SCREEN)
+      }else if(id===2){
+        for(const d of [-1,1])s.cut(d*6,-16,d,7,7,6,color,SCREEN)
+        s.dot(0,-14,-4,2.4,aqua,SCREEN)
+      }else if(id===3){
+        s.ball(-4,-26,1,7.3,6.8,4,color,SCREEN)
+        s.ring(-5,-17,4,10.3,1,lemon,SCREEN)
+      }else if(id===4){
+        for(const d of [-1,1])s.dot(d*4,-26,1,2.6,color,SCREEN)
+        s.line([[-4,-12,1],[-13,-9,1],[-18,-13+wobble*3,1]],2.5,color,SCREEN)
+      }else if(id===5){
+        for(const d of [-1,1])s.rod([-2,-25,0],[-6+d*4,-31,1],3.6,pink,SCREEN,'tip')
+        s.ball(-6,-19,2,5,10,3,ink)
+      }else if(id===6){
+        s.rod([0,-21,1],[-5,-33,1],7,color,SCREEN,'tip')
+        s.rod([0,-17,4],[-8,-1,3],5.7,color,SCREEN)
+      }else{
+        for(const d of [-1,1]){
+          s.dot(d*4,-26,0,3,color,SCREEN)
+          s.dot(d*4+1,-26,-2,1.32,lemon,LAMP)
+        }
+      }
       s.rod([4,-17,0],[6+arm,-18+sin(t*7.2),0],2.08,color,SCREEN)
       s.dot(6+arm,-18,-1,2.93,ice,LAMP)
       s.rod([-3,-16,-3],[-6,-10,-5],1.99,color,SCREEN)
@@ -5911,7 +6758,7 @@ globalThis.Riot = {}
     }
   `
   // Curved leaves with a central vein, serrated margins and a folded tip.
-  new S.Model('frond').grid(15,6,(u,v,i)=>{
+  new S.Model('frond').grid(12,2,(u,v,i)=>{
     const a=(v-.5)*2,k=sin(u*PI)**.69
     return [[u,-.45*sin(u*PI)+.29*u*u+abs(a)*.106,a*k*(i%3===0?.72:1)]]
   },true)
@@ -6059,6 +6906,7 @@ globalThis.Riot = {}
         s.put('brow',0,6+open,-4,47,13,16,stone,ROCK,.12,0,.1*d,d*3+2)
         s.cut(0,-open-.9,-14,42,1.9,3,bronze,GOLD)
         s.flare(0,0,-17,44,0x1dffe0,power*.64)
+        s.illuminate(look*8,0,-21,107,0x15ffdc,.99*power,.66)
         s.light(0,0,-19,81,3.31,0x60ffec,power*.47)
       },0,-d*.26,-d*.14)
       ear(s,w,d)
@@ -6131,6 +6979,7 @@ globalThis.Riot = {}
     if(float>0)s.at(x,y-21-83*float+sin(t*2)*3.6,541,()=>{
       s.light(0,58,0,44,48,0x5fffcf,.63,PI,2)
       s.glow(0,0,20,89,0x0affbe,.62)
+      s.illuminate(0,0,-16,202,emerald,1.67+.21*sin(2.7*t),.93)
       for(let j=0;j<3;j++){
         s.group(0,0,0,()=>{
           const r=32+13*j
@@ -6578,6 +7427,7 @@ globalThis.Riot = {}
         s.disc(11,20,13*d,5.1,4,navy)
       }
       s.flare(53,0,0,15,cream,.64)
+      s.illuminate(49,1,-17,138,0xffb84c,1.07,.31)
     },.89,.43*sin(2*e)+tau*smooth(3.2,5.13,e),.11,.41*cos(e*2.2))
   }
   function clipper(s,w,id){
@@ -6608,6 +7458,7 @@ globalThis.Riot = {}
         s.cut(x,19,0,21,6,21,aqua,LAMP)
         s.light(x,36,0,19,24,aqua,.91,PI,7)
         s.flare(x,17,-13,23,aqua,.84)
+        s.illuminate(x,21,-19,106,aqua,.99,.73)
       }
       s.rod([78,-5,0],[114,-29,0],1.93,gold,GOLD)
       s.dot(114,-29,0,3,cream,LAMP)
@@ -6962,6 +7813,7 @@ globalThis.Riot = {}
     s.line([[20,-33,0],[29,-58,0],[49,-72,0],[76,-71,-6],[89,-58,-9],lure],2.43,0x693061,GEM)
     s.dot(...lure,9.3,0xffdb37,LAMP)
     s.flare(lure[0],lure[1],-23,57,0xffea11,.94+.28*sin(5*t))
+    s.illuminate(lure[0],lure[1],-27,187,0xd6ff33,1.55+.32*sin(5*t),.98)
     s.glow(lure[0],lure[1],-23,131,0x76ef4d,.26)
   }
   function sub(s,w){
@@ -6986,6 +7838,8 @@ globalThis.Riot = {}
       const a=.22+.31*sin(t*2.)
       s.light(42+106*cos(a),8+106*sin(a),-12,68,107,0xfff077,.62,a-PI*.5,2)
       s.flare(42,8,-18,27,0xffbb42,.82)
+      s.illuminate(46,8,-21,152,0xffcc4c,1.26,.66)
+      s.illuminate(42+139*cos(a),8+139*sin(a),-31,113,0xffeeb2,.52,.21)
       for(let i=0;i<18;i++){
         const k=mod(e*1.7+hash(i),1),r=1.71+3.68*hash(i+88)
         s.light(-56-k*74,-k*k*42+sin(i+e*5)*6,0,r,r,light,.78,0,1)
@@ -7041,6 +7895,7 @@ globalThis.Riot = {}
           s.ball(0,-r-6,-14,29,7.14,6,0x933f80,SCALE)
           s.ball(0,r+4,-13,27,6,7,0x6b285c,SCALE)
           s.glow(0,0,-21,43,iris,.43*(1-blink))
+          s.illuminate(0,0,-25,113,iris,.98*(1-blink),.61)
           s.flare(d*9,-6,-18,9,light,1-blink)
         },0,-d*.11,-.52*d)
         for(let i=0;i<7;i++){
@@ -7061,6 +7916,7 @@ globalThis.Riot = {}
       s.put('diamond',0,-33,-62,31,42,14,0xa93977,GOLD)
       s.put('diamond',0,-33,-70,19,31,8,light,GEM)
       s.flare(0,-33,-79,42,light,.65+.23*k+min(1,pulse))
+      s.illuminate(0,-34,-95,185,light,.75+.24*k+min(1,pulse),.48)
     },1,.07,.13*cos(t*.96),.05*sin(t))
     for(let d of [-1,1])for(let i=0;i<3;i++){
       const u=smooth(.3+i*.51,3.4+i*.73,e)
@@ -7400,6 +8256,7 @@ globalThis.Riot = {}
         sparks(s,mod(t*1.21+i*.387,1.61),29,114,133,spark,i)
       }
       s.glow(0,-8,-3,106,lava,.53+.17*sin(t*7))
+      s.illuminate(0,-12,-51,419,lava,.85+.16*sin(t*4),.61)
       for(let i=-3;i<=3;i++){
         s.light(i*8,-21,0,24,45+15*sin(t*5+i),lava,.49,0,7,i)
         s.flare(i*10,1,0,13,cream,.47+.18*sin(t*7.8+i))
@@ -7480,12 +8337,15 @@ globalThis.Riot = {}
         s.box(0,5,-37,231,11,19,lava,LAMP)
         s.box(0,1,-44,222,5,8,cream,LAMP)
         s.light(0,0,-49,221,39,lava,.97)
+        const smash=dt>=0&&!low?smooth(.71,0,u):0
+        s.illuminate(0,-13,-55,321,0xff761c,.69+1.86*smash,.6)
         for(let d of [-1,1]){
           s.cut(133*d,25,-47,29,24,9,black,GRATE)
           s.disc(132*d,22,-54,7,7,gold,GOLD)
           if(dt>=0&&u<1.47){
             s.group(92*d,0,-51,()=>sparks(s,u,31,178,182,spark,d,d))
             s.flare(69*d,0,-53,94,cream,1.18*smooth(.74,0,u))
+            s.illuminate(69*d,-17,-67,223,0xffec9b,.89*smash,.62)
           }
         }
       })
@@ -7657,7 +8517,7 @@ globalThis.Riot = {}
       const {name}=gl.getActiveUniform(p,i)
       const u=gl.getUniformLocation(p,name)
       if(name in bindings)gl.uniform1i(u,bindings[name])
-      else uniforms[name]=u
+      else uniforms[name.replace(/\[0\]$/,'')]=u
     }
     return {p,uniforms}
   }
@@ -7676,10 +8536,10 @@ globalThis.Riot = {}
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap)
     return id
   }
-  function target(gl,slot,w,h,depth=false){
+  function target(gl,slot,w,h,depth=false,format=gl.RGBA8,mips=!depth){
     const fbo=gl.createFramebuffer()
     gl.bindFramebuffer(gl.FRAMEBUFFER,fbo)
-    const image=texture(gl,slot,w,h,gl.RGBA8,depth?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR)
+    const image=texture(gl,slot,w,h,format,mips?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR)
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,image,0)
     const z=depth?texture(gl,slot+1,w,h,gl.DEPTH_COMPONENT24,gl.NEAREST):null
     if(z)gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,z,0)
@@ -7687,10 +8547,29 @@ globalThis.Riot = {}
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
     return {fbo,image,z,w,h,slot}
   }
+  function shadowMap(gl,w,h){
+    const fbo=gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fbo)
+    const image=texture(gl,6,w,h,gl.DEPTH_COMPONENT24,gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,image,0)
+    gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE)
+    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Light depth target unavailable')
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+    return {fbo,image,w,h,slot:6}
+  }
+  const define=(text,name)=>text.replace('#version 300 es','#version 300 es\n#define '+name)
   function free(gl,obj){
     if(!obj)return
     gl.deleteTexture(obj.image);if(obj.z)gl.deleteTexture(obj.z)
     gl.deleteFramebuffer(obj.fbo)
+    if(obj.material)gl.deleteTexture(obj.material)
+    if(obj.receive)gl.deleteFramebuffer(obj.receive)
+  }
+  const surfaces=['main','preview','glow','aerial','halation','scaled']
+  function releaseTargets(gl,pool){
+    if(pool)for(const name of surfaces)free(gl,pool[name])
   }
   function setupBatch(gl,b){
     const vao=gl.createVertexArray()
@@ -7727,12 +8606,17 @@ globalThis.Riot = {}
     setup(){
       const {gl}=this
       this.layout=new Map()
-      this.main=this.preview=this.glow=null
-      const inputs={grain:0,paths:1,mirror:2,scatter:3,image:4,depthMap:5}
+      this.main=this.preview=this.glow=this.aerial=this.halation=this.scaled=null
+      this.standby=null
+      this.cinema=null;this.cinemaError=null;this.lightPass=null
+      this.hdr=!!gl.getExtension('EXT_color_buffer_float')
+      const inputs=this.inputs={grain:0,paths:1,mirror:2,scatter:3,image:4,depthMap:5,
+        blockers:6,aerial:7,bodies:8,actionInk:9,litInk:10,halation:11,material:12,scaled:13}
       this.sky=program(gl,S.fullscreen,S.sky(),inputs)
       this.mesh=program(gl,S.solidVertex,S.solidFragment,inputs)
       this.effects=program(gl,S.solidVertex,S.particleFragment,inputs)
       this.final=program(gl,S.fullscreen,S.finish,inputs)
+      this.present=program(gl,S.fullscreen,S.present,inputs)
       // Values for procedural noise and geodesics. Neither table contains
       // projected artwork. Seed is fixed and independent of the combat RNG.
       let state=0x9ebace5
@@ -7750,17 +8634,79 @@ globalThis.Riot = {}
       gl.disable(gl.CULL_FACE);gl.disable(gl.DITHER)
       gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
     }
-    resize(w,h){
+    cinemaSetup(){
+      if(this.cinema)return true
+      if(this.cinemaError||this.lost)return false
+      const {gl,inputs}=this
+      try{
+        const depth=program(gl,define(S.solidVertex,'LIGHT_CAMERA'),S.depthOnly,inputs)
+        const solid=program(gl,S.solidVertex,define(S.solidFragment,'CINEMA'),inputs)
+        const cast=program(gl,S.fullscreen,S.actors,inputs)
+        const lamps=program(gl,S.lampVertex,S.lampFragment,inputs)
+        const air=program(gl,S.fullscreen,S.air,inputs)
+        const bloom=program(gl,S.fullscreen,S.bloom,inputs)
+        const display=program(gl,S.fullscreen,define(S.finish,'CINEMA'),inputs)
+        this.shadow=shadowMap(gl,2048,1536)
+        this.body=texture(gl,8,640,360,gl.RGBA8,gl.LINEAR_MIPMAP_LINEAR)
+        this.ink=texture(gl,9,640,360,gl.RGBA8,gl.NEAREST)
+        this.cast=target(gl,10,640,360)
+        this.cinema={depth,solid,cast,air,bloom,display,lamps}
+        return true
+      }catch(err){
+        this.cinemaError=err.message
+        console.warn('Base lighting only.',err.message)
+        return false
+      }
+    }
+    resize(displayW,displayH,w,h,lit,paired){
       const {canvas,gl}=this
-      if(this.main&&canvas.width===w&&canvas.height===h)return
-      free(gl,this.main);free(gl,this.preview);free(gl,this.glow)
-      if(canvas.width!==w)canvas.width=w
-      if(canvas.height!==h)canvas.height=h
-      if(gl.drawingBufferWidth!==w||gl.drawingBufferHeight!==h)throw Error('Insufficient GPU memory for requested display size')
-      this.main=target(gl,4,w,h,true)
+      const same=this.main&&canvas.width===displayW&&canvas.height===displayH&&this.main.w===w&&this.main.h===h
+      if(!paired||!same){releaseTargets(gl,this.standby);this.standby=null}
+      if(same&&this.lightPass===lit)return
+      // A/B playback switches pipelines twice per tick. Keep one set of
+      // targets per format while comparing, then release the inactive set.
+      // Base keeps its original 8-bit clipping and Cinema keeps HDR.
+      if(same&&paired){
+        const parked=this.standby
+        this.standby=Object.fromEntries(surfaces.map(k=>[k,this[k]]))
+        if(parked){
+          Object.assign(this,parked)
+          this.lightPass=lit
+          for(const name of surfaces){
+            const t=this[name]
+            if(t)bind(gl,t.slot,t.image)
+          }
+          bind(gl,5,this.main.z)
+          if(lit)bind(gl,12,this.main.material)
+          return
+        }
+      }else releaseTargets(gl,this)
+      for(const name of surfaces)this[name]=null
+      if(canvas.width!==displayW)canvas.width=displayW
+      if(canvas.height!==displayH)canvas.height=displayH
+      if(gl.drawingBufferWidth!==displayW||gl.drawingBufferHeight!==displayH)throw Error('Insufficient GPU memory for requested display size')
+      if(w<displayW)this.scaled=target(gl,13,w,h,false,gl.RGBA8,false)
+      const format=this.hdr&&lit?gl.RGBA16F:gl.RGBA8
+      this.main=target(gl,4,w,h,true,format)
       const width=Math.min(800,Math.ceil(w/2)),height=Math.ceil(width*h/w)
-      this.preview=target(gl,2,width,height)
-      this.glow=target(gl,3,width,height)
+      this.preview=target(gl,2,width,height,false,format)
+      this.glow=target(gl,3,width,height,false,format)
+      if(lit){
+        const targetImage=this.main
+        gl.bindFramebuffer(gl.FRAMEBUFFER,targetImage.fbo)
+        targetImage.material=texture(gl,12,w,h,gl.RGBA8,gl.NEAREST)
+        gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,targetImage.material,0)
+        if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Surface properties unavailable')
+        // Blend light into the existing HDR colour attachment with the
+        // normal and depth buffers both detached, ready to be sampled.
+        targetImage.receive=gl.createFramebuffer()
+        gl.bindFramebuffer(gl.FRAMEBUFFER,targetImage.receive)
+        gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,targetImage.image,0)
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+        this.halation=target(gl,11,width,height,false,format)
+        this.aerial=target(gl,7,Math.ceil(width*.6),Math.ceil(height*.6),false,format,false)
+      }
+      this.lightPass=lit
       gl.viewport(0,0,w,h)
     }
     use(prog,params){
@@ -7769,8 +8715,8 @@ globalThis.Riot = {}
       for(const name in prog.uniforms){
         const u=prog.uniforms[name],a=params[name]
         if(name==='district')gl.uniform1i(u,a)
-        else if(a.length===4)gl.uniform4fv(u,a)
-        else gl.uniform3fv(u,a)
+        else if(a.length===3)gl.uniform3fv(u,a)
+        else gl.uniform4fv(u,a)
       }
     }
     copy(dst){
@@ -7781,42 +8727,115 @@ globalThis.Riot = {}
       bind(gl,dst.slot,dst.image)
       gl.generateMipmap(gl.TEXTURE_2D)
     }
-    render(scene,w,h,params){
+    drawTarget(target,program,params,mips=false){
+      const {gl}=this
+      gl.bindFramebuffer(gl.FRAMEBUFFER,target.fbo);gl.viewport(0,0,target.w,target.h)
+      gl.bindVertexArray(null)
+      this.use(program,params)
+      gl.drawArrays(gl.TRIANGLES,0,3)
+      if(mips){bind(gl,target.slot,target.image);gl.generateMipmap(gl.TEXTURE_2D)}
+    }
+    upload(scene){
+      // There can be two batches of the same shape, one above the water
+      // and another in the foreground. Each keeps its buffer for reuse by
+      // both the light camera and the main camera.
+      const {gl}=this
+      let triangles=0,instances=0,calls=0
+      for(const [key,b] of scene.cache){
+        if(!b.count)continue
+        let mesh=this.layout.get(key)
+        if(!mesh){mesh=setupBatch(gl,b);this.layout.set(key,mesh)}
+        gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer)
+        if(mesh.size<b.data.byteLength){
+          mesh.size=b.data.byteLength;gl.bufferData(gl.ARRAY_BUFFER,mesh.size,gl.DYNAMIC_DRAW)
+        }
+        gl.bufferSubData(gl.ARRAY_BUFFER,0,b.data,0,b.count*S.stride)
+        triangles+=mesh.count*b.count/3;instances+=b.count;calls++
+      }
+      this.stats={triangles,instances,calls}
+    }
+    drawBatch(scene,pass){
+      const {gl}=this
+      for(const [key,b] of scene.cache){
+        if(!b.count||b.pass!==pass)continue
+        const mesh=this.layout.get(key)
+        gl.bindVertexArray(mesh.vao)
+        gl.drawElementsInstanced(gl.TRIANGLES,mesh.count,mesh.type,0,b.count)
+      }
+    }
+    sunPass(scene,params){
+      const {gl,shadow}=this
+      gl.bindFramebuffer(gl.FRAMEBUFFER,shadow.fbo)
+      gl.viewport(0,0,shadow.w,shadow.h)
+      gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true)
+      gl.clear(gl.DEPTH_BUFFER_BIT)
+      gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.34,3)
+      this.use(this.cinema.depth,params)
+      this.drawBatch(scene,0);this.drawBatch(scene,2)
+      gl.disable(gl.POLYGON_OFFSET_FILL);gl.disable(gl.DEPTH_TEST)
+    }
+    pointPass(params){
+      const {gl,main}=this
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0])
+      if(!params.film[0])return
+      gl.bindFramebuffer(gl.FRAMEBUFFER,main.receive)
+      gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND)
+      gl.blendFunc(gl.ONE,gl.ONE)
+      gl.bindVertexArray(null)
+      this.use(this.cinema.lamps,params)
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,params.film[0])
+      gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+      gl.enable(gl.DEPTH_TEST)
+      gl.bindFramebuffer(gl.FRAMEBUFFER,main.fbo)
+    }
+    inkPass(layers,params){
+      const {gl}=this
+      // Both textures are top row first. Keep ordinary non-premultiplied
+      // colour here so the final pass can use exact texelFetch at any size.
+      bind(gl,8,this.body)
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,layers.body)
+      gl.generateMipmap(gl.TEXTURE_2D)
+      bind(gl,9,this.ink)
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,layers.action)
+      this.drawTarget(this.cast,this.cinema.cast,params,true)
+    }
+    render(scene,w,h,params,lit=false,layers=null,split=false){
       const {gl}=this
       if(this.lost||gl.isContextLost())return null
-      this.resize(w,h)
-      gl.bindFramebuffer(gl.FRAMEBUFFER,this.main.fbo)
-      gl.bindVertexArray(null)
+      const sw=Math.min(w,scene.w.p.stageWidth||w),sh=Math.round(h*sw/w)
+      this.resize(w,h,sw,sh,lit,split||scene.w.p.paired)
+      params.windowPx[0]=sw;params.windowPx[1]=sh
+      params.optics[2]=this.scaled?1:0;params.optics[3]=layers&&lit?1:0
+      this.upload(scene)
+      this.stats.width=sw;this.stats.height=sh;this.stats.cinema=lit
+      if(lit){
+        this.sunPass(scene,params)
+        if(layers)this.inkPass(layers,params)
+      }
       gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND)
-      this.use(this.sky,params)
-      gl.drawArrays(gl.TRIANGLES,0,3)
+      this.drawTarget(this.main,this.sky,params)
       gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST)
-      let triangles=0,instances=0,calls=0
       for(let pass=0;pass<4;pass++){
         if(pass===2)this.copy(this.preview)
         if(pass&1){gl.enable(gl.BLEND);gl.depthMask(false)}
         else{gl.disable(gl.BLEND);gl.depthMask(true)}
-        this.use(pass&1?this.effects:this.mesh,params)
-        for(const b of scene.cache.values()){
-          if(!b.count||b.pass!==pass)continue
-          let mesh=this.layout.get(b.model)
-          if(!mesh){mesh=setupBatch(gl,b);this.layout.set(b.model,mesh)}
-          gl.bindVertexArray(mesh.vao)
-          gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer)
-          if(mesh.size<b.data.byteLength){
-            mesh.size=b.data.byteLength;gl.bufferData(gl.ARRAY_BUFFER,mesh.size,gl.DYNAMIC_DRAW)
-          }
-          gl.bufferSubData(gl.ARRAY_BUFFER,0,b.data,0,b.count*S.stride)
-          gl.drawElementsInstanced(gl.TRIANGLES,mesh.count,mesh.type,0,b.count)
-          triangles+=mesh.count*b.count/3;instances+=b.count;calls++
+        if(lit&&!(pass&1)){
+          gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1])
+          gl.clearBufferfv(gl.COLOR,1,[0,0,0,0])
         }
+        this.use(pass&1?this.effects:lit?this.cinema.solid:this.mesh,params)
+        this.drawBatch(scene,pass)
+        if(lit&&!(pass&1))this.pointPass(params)
       }
-      this.stats={triangles,instances,calls}
       gl.disable(gl.BLEND);gl.depthMask(true);gl.disable(gl.DEPTH_TEST)
       this.copy(this.glow)
-      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindVertexArray(null)
-      this.use(this.final,params)
-      gl.drawArrays(gl.TRIANGLES,0,3)
+      if(lit){
+        this.drawTarget(this.halation,this.cinema.bloom,params,true)
+        this.drawTarget(this.aerial,this.cinema.air,params)
+      }
+      const display={fbo:null,w,h}
+      this.drawTarget(this.scaled||display,lit?this.cinema.display:this.final,params)
+      if(this.scaled)this.drawTarget(display,this.present,params)
       return this.canvas
     }
   }
@@ -7926,7 +8945,7 @@ globalThis.Riot = {}
     if(w.s===2)base=shade(base,1-w.params.illumination[2]*.78)
     if(!lit.has(k)&&z>180)base=tint(base,hue(w.params.haze,0),min(.62,z*w.params.haze[3]*.47))
     const css=color(base)
-    if(n==='torus'||n==='hoop'){
+    if(n==='torus'||n==='hoop'||n==='loop'){
       if(sx*abs(u)<.36)return
       c.beginPath()
       const m=sx>15?28:12
@@ -8019,6 +9038,52 @@ globalThis.Riot = {}
     }}
   }
   let device,reason
+  // Only real-time displays provide timing samples. Replays, exports and
+  // the tour covers always use the requested resolution on every frame.
+  const levels=[960,1088,1280,1440,1600,1920,2240,2560]
+  class Detail{
+    constructor(){this.profile=new Map()}
+    step(ms,width,key){
+      if(!key){this.key=null;return width}
+      if(width!==this.width){
+        this.width=width;this.key=null;this.profile.clear()
+        this.levels=levels.filter(w=>w<width).concat(width)
+      }
+      if(this.key!==key){
+        this.key=key
+        if(!this.profile.has(key))this.profile.set(key,{index:this.levels.length-1,delay:8})
+        this.mode=this.profile.get(key)
+        this.clear()
+      }
+      const a=this.mode
+      if(ms<1||ms>135)return this.levels[a.index]
+      if(a.delay>0){a.delay--;return this.levels[a.index]}
+      const large=this.levels[a.index]>1600,samples=large?14:18
+      this.n++;this.cost+=ms
+      if(ms>22)this.misses++
+      // A sustained run of double intervals is enough to resize early
+      // during the introduction on high-density displays.
+      if(this.n===samples||large&&this.n===6&&this.misses>=5){
+        if(this.misses>=(large?2:3)&&a.index>0){
+          const factor=Math.min(large?.84:.91,Math.max(.52,Math.sqrt((large?13.3:14.6)*this.n/this.cost)))
+          const budget=this.levels[a.index]*factor
+          let target=a.index-1
+          while(target>0&&this.levels[target]>budget+48)target--
+          a.index=target;a.delay=large?8:12;this.stable=0
+          a.probe=Math.min(80,(a.probe||14)*1.4)
+        }else{
+          this.stable=this.misses?0:this.stable+1
+          if(this.stable>(a.probe||14)&&a.index+1<this.levels.length){
+            a.index++;a.delay=12;this.stable=0
+          }
+        }
+        this.n=this.cost=this.misses=0
+      }
+      return this.levels[a.index]
+    }
+    clear(){this.n=this.cost=this.misses=this.stable=0}
+  }
+  S.Detail=Detail
   function getDevice(){
     if(!device&&!reason)try{device=new S.Device()}catch(err){
       reason=err.message;console.warn('Using vector scenery.',reason)
@@ -8029,6 +9094,7 @@ globalThis.Riot = {}
     constructor(paint){
       this.p=paint;this.c=paint.c
       this.list=new S.BatchList()
+      this.rig=new S.Rig()
     }
     warp(){return smooth(.18,.49,this.change)*(1-smooth(.67,.94,this.change))}
     state(g){
@@ -8080,53 +9146,106 @@ globalThis.Riot = {}
       this.state(g)
       const scene=this.list
       scene.begin(this)
+      this.rig.begin(this)
       this.lighting(0xffd9a9,0x8aa9fc,0x7a516b,0x9c86b1,.00041,[.7,-.68,-.47],[485,91])
       S.scenes[this.s]?.(scene,this)
       S.buildDeck(scene,this)
+      this.rig.finish()
     }
-    draw(g){
+    // Cinema needs the action plane before the final resolve. The other
+    // paths keep the original immediate background / sprite draw order.
+    plan(g){
+      const mode=this.p.renderer
+      if(mode==='classic'||mode==='vector'||this.gpuError||this.noInk)return
+      this.gpu=getDevice()
+      if(!this.gpu?.cinemaSetup())return
+      this.state(g)
+      return this.floor
+    }
+    draw(g,layers){
       this.prepare(g)
       const {c,p,list,params}=this
       const {width,height}=c.canvas,mode=p.renderer||'gpu'
       params.windowPx=[width,height,this.z,0]
-      this.fallback=false
-      let view
-      if(mode!=='classic'&&!this.gpuError){
-        try{
-          this.gpu=getDevice()
-          if(!this.gpu)this.gpuError=reason
-          else view=this.gpu.render(list,width,height,params)
-        }catch(e){
-          this.gpuError=e.message
-          console.warn('Using vector scenery.',e.message)
+      params.film[2]=layers?1:0
+      const image=(view,overlay)=>{
+        c.imageSmoothingEnabled=true
+        c.drawImage(view,0,0,640,360)
+        if(overlay){
+          c.imageSmoothingEnabled=false
+          c.drawImage(overlay,0,0,640,360)
         }
       }
-      this.fallback=mode!=='classic'&&!view
       c.save()
-      c.imageSmoothingEnabled=true
-      if(!view||mode==='split')S.fallback(c,p,this)
-      if(view){
-        if(mode==='split'){
-          c.save();c.beginPath();c.rect(320,0,320,360);c.clip()
-        }
-        c.drawImage(view,0,0,640,360)
-        if(mode==='split'){
-          c.restore()
-          p.rect(319.5,0,1,360,'#fff6e6')
-          for(const [i,label] of ['VECTOR','WEBGL 2'].entries()){
-            const x=280+i*80
-            p.bar(x-34,245,68,15,'#100929dd')
-            p.label(label,x,252,9,i?R.aqua:R.cream,'center')
+      let drawn=false
+      this.basic=false
+      if(mode!=='vector'&&!this.gpuError){
+        const device=this.gpu=getDevice()
+        if(!device)this.gpuError=reason
+        if(device&&!device.lost){
+          const lit=mode!=='classic'&&!(this.noInk&&g.teams)&&device.cinemaSetup()
+          this.basic=mode!=='classic'&&!lit
+          const split=lit&&mode==='split'
+          try{
+            if(split){
+              const base=device.render(list,width,height,params,false,null,true)
+              if(base)image(base,layers?.action)
+            }
+            const view=device.render(list,width,height,params,lit,layers,split)
+            if(view){
+              if(!split)image(view,!lit&&layers?.action)
+              if(split){
+                c.imageSmoothingEnabled=true
+                c.drawImage(view,width/2,0,width/2,height,320,0,320,360)
+              }
+              drawn=true
+            }
+          }catch(e){
+            // Preserve a playable game if the host blocks an offscreen
+            // texture upload or only implements part of the WebGL 2 API.
+            if(lit&&!device.lost){
+              if(e.name==='SecurityError')this.noInk=true
+              else{device.cinemaError=e.message;device.cinema=null}
+              console.warn('Using base lighting.',e.message)
+              try{
+                const view=device.render(list,width,height,params)
+                if(view){image(view,layers?.action);drawn=true;this.basic=true}
+              }catch(error){this.gpuError=error.message}
+            }else if(!device.lost)this.gpuError=e.message
           }
         }
+      }
+      this.fallback=mode!=='vector'&&!drawn
+      if(!drawn){
+        S.fallback(c,p,this)
+        if(layers){c.imageSmoothingEnabled=false;c.drawImage(layers.action,0,0,640,360)}
       }
       c.restore()
       return this.floor
     }
     front(){
+      this.weather()
+      const p=this.p
+      if(p.renderer!=='split'||this.basic||this.fallback)return
+      p.rect(319.5,0,1,360,'#fff6e6')
+      for(const [i,label] of ['BASE','CINEMA'].entries()){
+        const x=280+i*80
+        p.bar(x-34,74,68,15,'#100929dd')
+        p.label(label,x,81,9,i?R.aqua:R.cream,'center')
+      }
+    }
+    weather(){
       if(this.low)return
       const {s,t,c}=this
       // Close weather streaks can cross the action, unlike the depth layer.
+      // Explicit outlines keep coverage stable across a second canvas
+      // composite. Subpixel stroke coverage can depend on batch boundaries.
+      const trail=(x,y,dx,dy,width,color)=>{
+        const k=width/(2*Math.hypot(dx,dy)),a=k*dy,b=-k*dx
+        c.fillStyle=color;c.beginPath()
+        c.moveTo(x+a,y+b);c.lineTo(x-a,y-b)
+        c.lineTo(x+dx-a,y+dy-b);c.lineTo(x+dx+a,y+dy+b);c.fill()
+      }
       c.save()
       for(let i=0;i<({1:11,2:28,3:8,4:13,5:11,6:24}[s]||0);i++){
         const u=hash(i+7),a=hash(i+371),v=mod(i*29.3+t*(18+35*u),410)
@@ -8139,14 +9258,14 @@ globalThis.Riot = {}
         }else if(s===2||s===4){
           const y=s===4?209+a*133:mod(v*7.,410)-30
           if(s===4)x=mod(x-470*t,720)-30
-          c.strokeStyle=s===2?'#b9efff55':'#fcf8ff6e';c.lineWidth=.39+.4*u
-          c.beginPath();c.moveTo(x,y);c.lineTo(x-(s===2?5:30),y+(s===2?15+u*8:1));c.stroke()
+          trail(x,y,s===2?-5:-30,s===2?15+u*8:1,.39+.4*u,s===2?'#b9efff55':'#fcf8ff6e')
         }else if(s===5){
-          c.strokeStyle='#bcfaff77';c.lineWidth=.8
-          c.beginPath();c.arc(x+sin(t+i)*9,382-v,1+u*2.5,0,Math.PI*2);c.stroke()
+          const cx=x+sin(t+i)*9,cy=382-v,r=1+u*2.5
+          c.fillStyle='#bcfaff77';c.beginPath()
+          c.arc(cx,cy,r+.4,0,2*PI);c.moveTo(cx+r-.4,cy)
+          c.arc(cx,cy,r-.4,0,2*PI);c.fill('evenodd')
         }else{
-          c.strokeStyle='#ffc560be';c.lineWidth=.5+u
-          c.beginPath();c.moveTo(x,382-v);c.lineTo(x+2*u,382-v-5*u);c.stroke()
+          trail(x,382-v,2*u,-5*u,.5+u,'#ffc560be')
         }
       }
       c.restore()
@@ -8204,6 +9323,13 @@ globalThis.Riot = {}
     return canvas
   }
   R.load=async function(){
+    if(R.Sets?.cinema&&location.protocol==='file:'&&!globalThis.RiftFiles?.['effects.png']){
+      await new Promise(done=>{
+        const script=document.createElement('script')
+        script.src='assets/cast.js';script.onload=script.onerror=done
+        document.head.append(script)
+      })
+    }
     if(R.archivePaths&&location.protocol==='file:'&&!globalThis.RiftFiles?.['orbit/dustlane.webp']){
       await new Promise(done=>{
         const script=document.createElement('script')
@@ -8216,7 +9342,7 @@ globalThis.Riot = {}
     await Promise.all(['ImpactFace','Block','Tech','Condensed'].map(name=>document.fonts.load('16px '+name)))
     await Promise.all(items.map(async ([key,path])=>{
       const img=new Image()
-      img.src=globalThis.RiftSky?.[path]||R.asset(path)
+      img.src=globalThis.RiftCast?.[path]||globalThis.RiftSky?.[path]||R.asset(path)
       await img.decode()
       images[key]=img
       // Retain the decoded pixels of the large, infrequently drawn scenery.
@@ -9372,9 +10498,9 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
       this.zone(x,y-1,w+12,h+1,'choice',index)
     }
     scenerySwitch(a,x,y,home=false){
-      const fallback=!home&&a.renderer!=='classic'&&this.world?.fallback
-      const label=home?'3D tour':fallback?'WebGL unavailable':'Scenery'
-      const status=home?'WebGL 2':fallback?'2D':a.renderer==='classic'?'Vector':a.renderer==='gpu'?'WebGL 2':'Split'
+      const fallback=!home&&this.world?.fallback
+      const label=home?'3D tour':fallback?'WebGL unavailable':'Lighting'
+      const status=home?'WebGL 2':fallback?'2D':a.renderer==='classic'||this.world?.basic?'Base':a.renderer==='gpu'?'Cinema':'Split'
       this.bar(x,y,178,24,ink+'ed',8)
       this.bar(x-4,y,3,24,gold,8)
       this.glyph(R.binding('G',this.scheme),x+19,y+12,15)
@@ -10588,6 +11714,7 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
     const recording=location.hash==='#capture'
     let last=performance.now(),dt=0,ratio=0,dirty=true
     const interval=1000/60
+    const detail=R.Sets?.Detail&&new R.Sets.Detail()
     // The action layer is always 640 x 360. Composite it once, directly
     // into the display's pixel grid, with the HUD drawn at display density.
     // Leave small screens some downsampling for the type, and bound memory
@@ -10606,6 +11733,10 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
     }
     function animate(time){
       if(dirty||ratio!==window.devicePixelRatio)fit()
+      if(detail){
+        const arena=a.screen==='fight'?a.game?.stage:a.screen==='stage'||a.screen==='tour'?a.index:null
+        a.paint.stageWidth=detail.step(time-last,canvas.width,arena==null?null:arena+'/'+a.renderer)
+      }
       dt+=clampElapsed(time-last);last=time
       while(dt>=interval){a.update();dt-=interval}
       a.paint.draw(a)

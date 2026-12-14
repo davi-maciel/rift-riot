@@ -1,6 +1,7 @@
 * text=auto
 "Rift Riot.html" -text -diff linguist-generated=true
 assets/audio/local.js -text -diff linguist-generated=true
+assets/cast.js -text -diff linguist-generated=true
 assets/orbit/local.js -text -diff linguist-generated=true
 src/banks.js linguist-generated=true
 src/tiles.js linguist-generated=true

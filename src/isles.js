@@ -21,7 +21,7 @@
     }
   `
   // Curved leaves with a central vein, serrated margins and a folded tip.
-  new S.Model('frond').grid(15,6,(u,v,i)=>{
+  new S.Model('frond').grid(12,2,(u,v,i)=>{
     const a=(v-.5)*2,k=sin(u*PI)**.69
     return [[u,-.45*sin(u*PI)+.29*u*u+abs(a)*.106,a*k*(i%3===0?.72:1)]]
   },true)
@@ -169,6 +169,7 @@
         s.put('brow',0,6+open,-4,47,13,16,stone,ROCK,.12,0,.1*d,d*3+2)
         s.cut(0,-open-.9,-14,42,1.9,3,bronze,GOLD)
         s.flare(0,0,-17,44,0x1dffe0,power*.64)
+        s.illuminate(look*8,0,-21,107,0x15ffdc,.99*power,.66)
         s.light(0,0,-19,81,3.31,0x60ffec,power*.47)
       },0,-d*.26,-d*.14)
       ear(s,w,d)
@@ -241,6 +242,7 @@
     if(float>0)s.at(x,y-21-83*float+sin(t*2)*3.6,541,()=>{
       s.light(0,58,0,44,48,0x5fffcf,.63,PI,2)
       s.glow(0,0,20,89,0x0affbe,.62)
+      s.illuminate(0,0,-16,202,emerald,1.67+.21*sin(2.7*t),.93)
       for(let j=0;j<3;j++){
         s.group(0,0,0,()=>{
           const r=32+13*j

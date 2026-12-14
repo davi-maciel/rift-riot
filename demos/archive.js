@@ -143,7 +143,11 @@
   function display(left,right){
     twin=!!right
     scenePair=!!(twin&&left.cues[0]?.scene&&right.cues[0]?.scene)
-    $('#live').hidden=left.title!=='Orbital Velocity'
+    const lab=left.title==='Afterglow'
+    $('#live').hidden=!lab&&left.title!=='Orbital Velocity'
+    $('#live').href=lab?'lighting.html':'orbit.html'
+    fightStart.textContent=lab?'Comparison':'Fights'
+    scenery.textContent=lab?'Scenery':'Finales'
     loop.textContent=scenePair?'Loop scene':'Loop arena'
     pause()
     resetRepeat()

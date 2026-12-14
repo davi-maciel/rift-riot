@@ -66,6 +66,9 @@
   S.solidVertex=`#version 300 es
     #define VERTEX
     ${S.uniforms}
+    #ifdef LIGHT_CAMERA
+    ${S.rigUniforms}
+    #endif
     layout(location=0) in vec3 position;
     layout(location=1) in vec3 normal;
     layout(location=2) in vec2 st;
@@ -102,20 +105,34 @@
       mat3 basis=transpose(mat3(row0.xyz,row1.xyz,row2.xyz));
       vec3 sc=vec3(length(basis[0]),length(basis[1]),length(basis[2]));
       vec3 location=basis*q+vec3(row0.w,row1.w,row2.w);
+      #ifdef LIGHT_CAMERA
+      // Spray, glowing gas and water surfaces are translucent to the key.
+      bool clear=(paint.a>=20.&&paint.a<=22.)||paint.a==30.;
+      gl_Position=clear?vec4(2.,2.,2.,1.):vec4(keySpace(location),1.);
+      #else
       world=location;tex=st;local=sc*q;
       N=normalize(basis*(n/max(sc*sc,vec3(.000001)))+vec3(0.,0.,-1e-10));
       float z=1.+location.z/580.;
       vec2 p=(location.xy-lens)+(lens+cam.zw-vec2(320.,180.))*z;
       gl_Position=vec4(p.x/320.,-p.y/180.,.9996*z-.815,z);
       ink=paint;custom=data;
+      #endif
     }`
   S.solidFragment=`#version 300 es
     ${S.uniforms}
     uniform sampler2D mirror;
+    #ifdef CINEMA
+    ${S.rigUniforms}
+    ${S.photometry}
+    ${S.planeLight}
+    #endif
     in vec3 world,N,local;
     in vec2 tex;
     flat in vec4 ink,custom;
-    out vec4 color;
+    layout(location=0) out vec4 color;
+    #ifdef CINEMA
+    layout(location=1) out vec4 properties;
+    #endif
     vec3 reflection(vec2 p,float d){
       return textureLod(mirror,vec2(clamp(p.x/640.,0.,1.),1.-clamp(p.y/360.,0.,1.)),d).rgb*1.66667;
     }
@@ -321,7 +338,15 @@
         if(kind==27)base*=.89+.10*cos((tex.x+tex.y)*24.-time*2.1);
         emission=1.15;
       }else if(kind==20||kind==21){
-        color=vec4(liquid(p,base,max(0.,p.y-id),kind)*.6,1.);return;
+        vec3 water=liquid(p,base,max(0.,p.y-id),kind);
+        #ifdef CINEMA
+        if(kind==20){
+          float vis=sunlightAt(world,normal);
+          water*=.79+.21*vis;
+        }
+        properties=kind==20?receiver(normal,.33,.77):vec4(0.);
+        #endif
+        color=vec4(water*.6,1.);return;
       }else if(kind==22||kind==30){
         vec2 q=vec2(tex.x*13.+id,3.73*sqrt(max(.0,tex.y))-.9*time);
         float v=n2(q*vec2(1.,.69));
@@ -343,6 +368,9 @@
       vec3 reflected=mix(bounce,ambient,smoothstep(-.28,.4,-env.y));
       reflected+=sun*.38*bell((env.y+.18)*14.);
       reflected+=vec3(.27,.51,.64)*bell((env.y-.31)*27.);
+      #ifdef CINEMA
+      lit+=keyLighting(world,normal,v,base,metal,gloss,emission,vLight,spec);
+      #endif
       vec3 col=base*mix(vLight+vec3(.06),vec3(max(1.,emission)),sat(emission))+lit;
       col+=metal*(reflected*(.13+.53*rim)*mix(vec3(1.),base,.62)+base*.064)+spec;
       col+=sun*rim*(.25+.4*metal)*sat(.46+.54*dot(light,normal))*(1.-sat(emission));
@@ -377,11 +405,26 @@
         col=mix(col,ref,sat(clear*(.48+warp.y*.28+.22*rim)));
         col+=clear*vec3(.24,.17,.27)*bell((y+22.)*.18);
         col+=clear*vec3(.24,.67,.9)*sq(bell((p.x-source.x)*.014))*(.66+warp.x*.51)*(1.-illumination.z)*(district==2?.29:1.);
+        #ifdef CINEMA
+        if(world.z<145.)col=floorLight(col,world,p,warp,clear);
+        #endif
       }
       if(district==2&&kind!=19)col*=1.-.52*illumination.z;
+      #ifdef CINEMA
+      if(search.w>.0&&world.z<459.){
+        vec3 beam=sweepLight(world);
+        float top=sat(.24-.86*normal.y);
+        col+=beam*(.14+.47*top+.29*gloss)*(.25+.72*base);
+        if(normal.y<-.76)col+=beam*(.07+.13*n2(world.xz*.15));
+      }
+      #endif
       float fog=(1.-exp(-max(world.z-112.,0.)*haze.w));
       fog*=1.-.3*sat(emission);
       col=mix(col,haze.rgb,fog);
+      #ifdef CINEMA
+      float respond=(1.-.91*sat(emission))*(1.-fog);
+      properties=receiver(normal,(.09+.79*lum(base)+.055*metal)*respond,gloss*respond);
+      #endif
       color=vec4(.6*max(vec3(0.),col),1.);
     }`
 })(globalThis.Riot.Sets)
@@ -451,6 +494,15 @@
       float edge=1.-smoothstep(.91,1.05,max(abs(q.x),abs(q.y)));
       color=vec4(.6*base*f*amount*edge,sat(a*amount*edge));
     }`
+  S.lightBands=`
+    vec3 gatherGlow(vec2 v,out float localLight){
+      vec3 a=textureLod(scatter,v,1.15).rgb*1.666667;
+      vec3 b=textureLod(scatter,v,2.7).rgb*1.666667;
+      vec3 c=textureLod(scatter,v,4.3).rgb*1.666667;
+      localLight=lum(a);
+      return max(a-.64,vec3(0.))*.15+max(b-.51,vec3(0.))*.21+max(c-.36,vec3(0.))*.18;
+    }
+  `
   // Resolve at drawing-buffer density. The half-resolution pyramid supplies
   // broad light scatter and the depth texture supplies local contact shading.
   S.finish=`#version 300 es
@@ -458,6 +510,11 @@
     in vec2 uv;
     out vec4 color;
     uniform sampler2D image,depthMap,scatter;
+    ${S.lightBands}
+    #ifdef CINEMA
+    ${S.rigUniforms}
+    ${S.grading}
+    #endif
     vec3 sampleC(vec2 v){return texture(image,v).rgb*1.666667;}
     float depthC(vec2 v){return textureLod(depthMap,v,0.).r;}
     float occ(float q,float z){
@@ -471,6 +528,11 @@
       // Smooth edges of silhouettes, fine grating and thin antennae.
       vec3 a=sampleC(v+vec2(-1.,-1.)*px),b=sampleC(v+vec2(1.,-1.)*px);
       vec3 c=sampleC(v+vec2(-1.,1.)*px),d=sampleC(v+px);
+      #ifdef CINEMA
+      // Reuse the silhouette samples for a restrained detail boost before
+      // enlarging the scene. Never sharpen across fighting pixels.
+      vec3 detail=clamp((col-.25*(a+b+c+d))*.21,-.047,.047);
+      #endif
       float A=lum(a),B=lum(b),C=lum(c),D=lum(d);
       float lo=min(l,min(min(A,B),min(C,D))),hi=max(l,max(max(A,B),max(C,D)));
       if(hi-lo>max(.042,.115*hi)){
@@ -482,10 +544,12 @@
         float w=lum(wide);
         col=mix(col,w<lo||w>hi?tap:wide,.82);
       }
-      vec3 nearLight=textureLod(scatter,v,1.15).rgb*1.666667;
-      vec3 midLight=textureLod(scatter,v,2.7).rgb*1.666667;
-      vec3 farLight=textureLod(scatter,v,4.3).rgb*1.666667;
-      vec3 bright=max(nearLight-.64,vec3(0.))*.15+max(midLight-.51,vec3(0.))*.21+max(farLight-.36,vec3(0.))*.18;
+      vec3 bright=vec3(0.);
+      float localLight;
+      #ifdef CINEMA
+      if(optics.z<.5)
+      #endif
+        bright=gatherGlow(v,localLight);
       if(z<.998){
         vec2 stepSize=vec2(2.3/640.,2.3/360.);
         float concave=0.;
@@ -499,11 +563,16 @@
       }
       vec2 p=uv*vec2(640.,360.);
       float radial=distance((uv-.5)*vec2(1.,.72),vec2(0.));
+      #ifdef CINEMA
+      col=grade(p,col,v,z,bright,radial);
+      if(optics.z>.5)col+=detail;
+      #else
       col+=bright*(1.08+.23*power);
       col=col*.965+.017*col*col;
       col+=vec3(.014,.012,.041)*max(0.,1.-lum(col)*2.);
       col=mix(vec3(lum(col)),col,1.102);
       col*=1.-.31*radial*radial;
+      #endif
       float shade=0.;
       if(players.x> -200.){
         vec2 a=(p-players.xy)/vec2(79.,105.);
@@ -514,8 +583,16 @@
       }
       col*=1.-.16*smoothstep(.84,1.,uv.y);
       col+=vec3((hash(gl_FragCoord.xy)-.5)*.0045);
+      #ifdef CINEMA
+      col=rolloff(col);
+      if(film.z>.5&&optics.z<.5){
+        vec4 cel=texelFetch(litInk,ivec2(clamp(p,vec2(0.),vec2(639.,359.))),0);
+        col=mix(col,cel.rgb,cel.a);
+      }
+      #else
       // Leave soft shoulders in intense flares and in the plasma ring.
       col=min(col,vec3(.74))+.26*(1.-exp(-max(vec3(0.),col-.74)*3.84615));
+      #endif
       color=vec4(max(vec3(0.),col),1.);
     }`
 })(globalThis.Riot.Sets)
