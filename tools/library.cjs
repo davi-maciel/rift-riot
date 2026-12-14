@@ -11,6 +11,7 @@ const names=Riot.stages.map(s=>s.name)
 
 function details(release,meta){
   const {name,version}=release
+  const voyage=name.startsWith('World Tour')
   const tour=name.startsWith('Living Arenas')
   const second=name.startsWith('Second Wind')
   const groove=name.startsWith('In the Groove')
@@ -49,6 +50,11 @@ function details(release,meta){
       label:ch.tags.title.split(' • ')[0],time:+ch.start_time+.15,
       fight:+ch.start_time+intros[i]/60+.22,end:+ch.end_time
     }))
+  }else if(voyage){
+    cues=meta.chapters.map(ch=>({
+      label:ch.tags.title.split(' • ')[0],time:+ch.start_time+.22,
+      fight:+ch.start_time+2.34,end:+ch.end_time
+    }))
   }else if(groove){
     cues=meta.chapters.filter(ch=>ch.tags?.title?.includes(' • ')).map(ch=>({
       label:ch.tags.title.split(' • ')[0],time:+ch.start_time+.15,fight:+ch.start_time+.3,end:+ch.end_time
@@ -71,6 +77,7 @@ function details(release,meta){
     cues=(meta.chapters||[]).map(c=>({label:c.tags?.title||'Chapter',time:+c.start_time,fight:+c.start_time}))
   }
   const title=initial?'Original':name
+  if(voyage)return {title,caption:'All eight rebuilt 3D arenas, from first sight to finale',still:51.59,cues}
   if(velocity)return {title:'Orbital Velocity',caption:'Matched 720p stages with the same flight and camera',still:6.57,cues}
   if(compare)return {title:'Orbit Break',caption:'First WebGL prototype beside the painted stage',still:8.51,cues}
   const caption=parade?'All 32 specials with PS4 inputs and slow motion':spectrum?'Pixel specials, team hypers and a new view of Orbit Break':groove?'New stances, jump framing and PlayStation prompts':second?'Eight new scenes after the first knockout':tour?'Moving platforms, secrets and four new arenas':initial?'The first four arenas and eight fighters':classic?'New score, voices and combat sounds':'Gameplay recording'
@@ -83,7 +90,7 @@ async function stillFrame(file,out,seconds,scene=false){
   if(fs.existsSync(target))return
   // Each scene thumbnail shows the middle of the two views without the
   // header, progress bar or player UI.
-  const crop=scene?['-vf','crop=2560:720:0:96,scale=760:-1']:[]
+  const crop=scene==='arena'?['-vf','scale=464:-1']:scene?['-vf','crop=2560:720:0:96,scale=760:-1']:[]
   const bytes=execFileSync('ffmpeg',['-v','error','-ss',String(seconds),'-i',file,
     ...crop,'-frames:v','1','-f','image2pipe','-c:v','png','-'],{maxBuffer:8*1024*1024})
   const photo=await sharp(bytes).webp({quality:scene?84:95}).toBuffer()
@@ -104,6 +111,12 @@ async function index(){
     const poster='posters/'+version+'.webp'
     await stillFrame(item.path,poster,Math.min(still,+meta.format.duration*.95))
     for(const [i,cue] of cues.entries()){
+      if(title==='World Tour'){
+        cue.poster='posters/'+version+'-'+(i+1)+'.webp'
+        const offset=[2.26,1.35,5.94,6.47,7.49,2.13,8.26,10.95][i]
+        await stillFrame(item.path,cue.poster,cue.time+offset,'arena')
+        continue
+      }
       if(!cue.scene)continue
       cue.poster='posters/'+version+'-'+(i+1)+'.webp'
       const end=cues[i+1]?.time??+meta.format.duration

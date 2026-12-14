@@ -2,6 +2,13 @@
 // combatants. The other planes sample a fraction of that camera displacement.
 'use strict'
 ;((R)=>{
+  // Kept for the historical A/B player in demos/orbit.html only.
+  R.archivePaths=paths=>{
+    for(const id of ['dustlane','pelagos','crown','relay','tempest','keel','passage'])paths[id]='orbit/'+id+'.webp'
+    for(const id of ['skywhale','flukes','shark','fox','tide','reefDance','abyssDance','visitors','crew'])paths[id]='creatures/'+id+'.png'
+    R.places.forEach(name=>paths[name]='world/'+name+'.webp')
+    R.stages.forEach((_,i)=>paths['stage'+i]='stages/'+i+'.webp')
+  }
   const {fade,clamp,hash,tiles,shifts}=R
   const {sin,cos,abs,min,max,PI}=Math,tau=2*PI
   const mod=(n,size)=>(n%size+size)%size

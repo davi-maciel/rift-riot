@@ -13,6 +13,7 @@ const listen=process.argv.includes('--listen')
 const remix=process.argv.includes('--remix')
 const classic=process.argv.includes('--classic')||remix
 const edits=[
+  ['voyage','grandtour','World Tour',7930],
   ['compare','comparison','Orbital Velocity (Canvas vs WebGL)',19100],
   ['parade','parade','Pixel Parade',10150],
   ['spectrum','spectrum','Full Spectrum',7740],
@@ -110,7 +111,7 @@ async function record(){
   await once(server,'listening')
   let browser,encoder
   try{
-    const run=await open('http://127.0.0.1:'+server.address().port+'/#capture')
+    const run=await open('http://127.0.0.1:'+server.address().port+'/#capture',{archive:compare})
     browser=run.browser
     const page=run.page
     await page.waitForFunction(()=>!!window.game)

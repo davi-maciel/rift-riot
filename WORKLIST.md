@@ -2,6 +2,30 @@
 
 The current pass covers the controls, animation, combat and stage requests. Checked items have an implementation and a verification pass.
 
+## Eight 3D stages
+
+- [x] Make WebGL 2 the default for all eight arenas. Remove pixel images from the stages, vehicles, animals, platforms and stage previews. Preserve the original videos and v09 comparison.
+- [x] Rebuild Sunset Line, Moonfall, Neon Ward and Titan Falls with animated geometry, weather and individual finales.
+- [x] Rebuild Cloud Express, Hadal Lift, Furnace Rush and Orbit Break with moving platforms, articulated creatures and vehicles, and journeys in depth.
+- [x] Keep all eight discoveries, combat-driven transitions, reduced motion, parallax, wall and jump framing, and the existing pixel-art fighters and moves.
+- [x] Check every chapter and visitor in motion. Verify the native game, offline package, controller prompts, context fallback and browser performance.
+- [x] Record and publish a new numbered tour with the game music and a gallery of all eight stages.
+
+## Lighting experiment
+
+- [x] Save a playable baseline of the 3D stage rebuild for direct comparisons.
+- [ ] Design distinct moving light sources, atmospheric scattering, shadows and reflections for each location.
+- [ ] Connect the light on the fighters and floor to the environment, hit flashes, projectiles and supers. Preserve the pixel grid and hard edges.
+- [ ] Compare matched moments before and after, check combat visibility, motion settings and GPU cost, then publish a separately numbered recording.
+
+## World Tour verification
+
+- The [procedural stage tests](tests/stages.test.cjs) check finite geometry, all four phases, visitors, camera movement, repeatable animation and isolation from match state.
+- The [browser tests](tools/worldcheck.cjs) passed on source and portable versions. In Chrome 158 with an Apple M1, the opening and ending samples on each stage reached 60 frames per second at 720p. Recovery from an interrupted WebGL context and blocked-WebGL fallback passed as well.
+- [World Tour](demos/Rift%20Riot%20v10%20-%20World%20Tour.mp4) has eight musical chapters and 5,577 frames. Decoding the entire file and checking all ten original SHA-256 entries passed.
+
+## Earlier requests
+
 - [x] PlayStation 4 prompts. Show real button shapes in menus, moves, combos and training. Include automatic, Xbox and keyboard options and remember the selection.
 - [x] Jump camera. Separate the skyline's horizontal motion from the lens correction at a wall. Align the deck with the fighters and verify the edges of all eight stages.
 - [x] Revisit idle timing in motion. Keep distinct silhouettes, planted feet and small gestures, with a cadence between the first two passes.

@@ -16,8 +16,8 @@
     constructor(canvas,images){
       this.paint=new Screens(canvas.getContext('2d',{alpha:false}),images)
       this.sound=new Sound()
-      this.renderer='classic'
-      try{if(localStorage.getItem('riot.orbit')==='gpu')this.renderer='gpu'}catch{}
+      this.renderer='gpu'
+      try{if(localStorage.getItem('riot.scenery')==='classic')this.renderer='classic'}catch{}
       this.sightings=0
       try{this.sightings=Number(localStorage.getItem('riot.sightings'))&255}catch{}
       this.tick=0;this.mode=0;this.level=1;this.dummy=0;this.trial=0;this.cleared={};this.demo=null
@@ -193,13 +193,12 @@
           this.tourTick=0;this.cameo=-1;this.clean=false
           this.sound.music(7)
           this.renderer='gpu'
-        }else if((this.screen==='tour'||this.screen==='stage')&&this.index===7||
-                   this.screen==='pause'&&this.game.stage===7){
+        }else if(this.screen==='tour'||this.screen==='stage'||this.screen==='pause'){
           this.renderer=this.renderer==='classic'?'gpu':this.renderer==='gpu'?'split':'classic'
           this.sound.play('cursor')
         }else return
         if(this.renderer!=='split'){
-          try{localStorage.setItem('riot.orbit',this.renderer)}catch{}
+          try{localStorage.setItem('riot.scenery',this.renderer)}catch{}
         }
         return
       }
@@ -464,6 +463,8 @@
       if(canvas.width!==w||canvas.height!==h){
         canvas.width=w;canvas.height=h
       }
+      // Only upscale the finished frame with nearest sampling when the
+      // window exceeds the GPU budget, so the fighters keep sharp outlines.
       canvas.style.imageRendering=target>w?'pixelated':'auto'
       dirty=false
     }

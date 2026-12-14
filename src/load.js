@@ -1,14 +1,12 @@
 'use strict'
 ;((R)=>{
-  const paths={dustlane:'orbit/dustlane.webp',pelagos:'orbit/pelagos.webp',logo:'logo.png',title:'title.webp'}
-  for(const id of ['crown','relay','tempest','keel','passage'])paths[id]='orbit/'+id+'.webp'
+  const paths={logo:'logo.png',title:'title.webp'}
   R.asset=path=>globalThis.RiftFiles?.[path]||'assets/'+path
   paths.effects='effects.png'
   paths.signatures='signatures.png'
   paths.cutin='cutin.png'
-  for(const name of ['skywhale','flukes','shark','fox','tide','reefDance','abyssDance','visitors','crew'])paths[name]='creatures/'+name+'.png'
-  R.places.forEach(name=>paths[name]='world/'+name+'.webp')
-  R.stages.forEach((_,i)=>paths['stage'+i]='stages/'+i+'.webp')
+  // Only the archived Orbit Break A/B viewer loads the old stage artwork.
+  R.archivePaths?.(paths)
   R.fighters.forEach(({name},i)=>{
     paths['walk'+i]='travel/'+name.toLowerCase()+'.png'
     if(i===3||i===5)paths['spirit'+i]='spirits/'+name.toLowerCase()+'.png'
@@ -29,7 +27,7 @@
     return canvas
   }
   R.load=async function(){
-    if(location.protocol==='file:'&&!globalThis.RiftFiles?.['orbit/dustlane.webp']){
+    if(R.archivePaths&&location.protocol==='file:'&&!globalThis.RiftFiles?.['orbit/dustlane.webp']){
       await new Promise(done=>{
         const script=document.createElement('script')
         script.src='assets/orbit/local.js';script.onload=script.onerror=done
@@ -49,7 +47,7 @@
       // panorama during the first frame of a transition or a super.
       // The Orbit Break tunnel and liner first enter several seconds into
       // the gate crossing. Keep these bitmaps ready along with the panoramas.
-      if(globalThis.createImageBitmap&&(path.startsWith('world/')||path.startsWith('stages/')||path.startsWith('orbit/'))){
+      if(R.archivePaths&&globalThis.createImageBitmap&&(path.startsWith('world/')||path.startsWith('stages/')||path.startsWith('orbit/'))){
         try{images[key]=await createImageBitmap(img)}catch{/* The decoded image also works. */}
       }
       document.querySelector('#loader i').style.width=(++n/items.length*100)+'%'
@@ -62,6 +60,7 @@
         images['alt'+sheet+i]=colorize(img,null,'hue-rotate(147deg)')
       }
     })
+    R.Sets?.covers(images)
     return images
   }
 })(globalThis.Riot)

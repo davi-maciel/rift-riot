@@ -37,6 +37,15 @@ async function check(){
     await page.evaluate(()=>document.fonts.ready)
     assert.equal(await page.locator('#versions button').count(),clips.length)
     await shot('library')
+    if(clips.some(r=>r.version===10&&r.name==='World Tour')){
+      await page.click(button('v10'));await meta()
+      assert.equal(await page.locator('#chapters button').count(),8)
+      assert.match(await page.locator(cue('Moonfall')).getAttribute('style'),/posters\/v10-2/)
+      await page.click(cue('Cloud Express'))
+      await page.waitForFunction(()=>{const v=document.querySelector('video');return !v.paused&&v.currentTime>44&&!v.seeking})
+      await page.locator('#first video').evaluate(v=>v.pause())
+      console.log('Verified v10 WebGL stage covers and chapter playback')
+    }
     if(clips.some(r=>r.version===9&&r.name.startsWith('Orbital Velocity'))){
       await page.click(button('v09'))
       await meta()

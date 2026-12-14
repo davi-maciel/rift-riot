@@ -4,7 +4,9 @@ A three-on-three arcade fighter with eight voiced fighters, eight evolving arena
 
 **[Download Rift Riot.html](Rift%20Riot.html)** and open it in a desktop browser to play offline. On GitHub, choose **Download raw file** on the file page. The single file includes all eight fighters, stages, voices and music. No install or server is required.
 
-**[Watch Orbital Velocity · v09](demos/Rift%20Riot%20v09%20-%20Orbital%20Velocity%20%28Canvas%20vs%20WebGL%29.mp4)** to compare the new Canvas 2D and WebGL 2 versions of Orbit Break. Both draw the same 2,319 frames at 1280 × 720 per side. See [all six scenes](docs/orbital-velocity.webp) or [compare the prototype in v08](demos/Rift%20Riot%20v08%20-%20Orbit%20Break%20%28Canvas%20vs%20WebGL%29.mp4).
+**[Watch World Tour · v10](demos/Rift%20Riot%20v10%20-%20World%20Tour.mp4)** for a trip through all eight 3D stages. Look for the train at sunset, the skywhale's flukes, the deep-sea lantern and the racers crossing the accretion disk. Each arena has four chapters, a guest and an original track.
+
+**[Watch Orbital Velocity · v09](demos/Rift%20Riot%20v09%20-%20Orbital%20Velocity%20%28Canvas%20vs%20WebGL%29.mp4)** to compare the earlier Canvas 2D and WebGL 2 versions of Orbit Break. Both draw the same 2,319 frames at 1280 × 720 per side. See [all six scenes](docs/orbital-velocity.webp) or [compare the prototype in v08](demos/Rift%20Riot%20v08%20-%20Orbit%20Break%20%28Canvas%20vs%20WebGL%29.mp4).
 
 **[Try the live comparison](demos/orbit.html)** from the extracted repository. Open `demos/orbit.html` and choose **Blind test** to hide the names. Pick A, B or a tie for each scene, then **Reveal**. Drag the divider, switch sides or view a complete frame at up to 2560 × 1440 per side. [Controls and performance](STAGES.md#orbit-break-in-webgl-2).
 
@@ -34,7 +36,7 @@ For the source, videos and soundtracks, choose **Code → Download ZIP** and ext
 
 Press **B** at the title screen or arena select to open **Stage Tour**. Use **A/D** to switch arenas, **W/S** to jump among the four chapters, **Enter** to hide or restore the controls and **Esc** to return. On a controller, press R1 or RB to enter. On touchscreens, tap Tour.
 
-Press **G** or **L2 / LT** on the title screen to try **Orbit Break** in WebGL 2. Press the same button again to see the GPU and original views side by side, then again to return to the original. You can also switch at arena select or while paused on Orbit Break. [See the comparison and technical notes](STAGES.md#orbit-break-in-webgl-2).
+All eight arenas use **WebGL 2** by default. The fighters and their moves keep their original pixel grid. Press **G** or **L2 / LT** on the title screen to start at **Orbit Break**. During the tour, at arena select or in a paused fight, the same button switches between the full 3D view, a split view and a simplified vector rendering. [See the stage guide](STAGES.md).
 
 Every arena has a hidden visitor. Look for the hint at arena select. A gold diamond marks a discovery. For an easy first one, pick **Cloud Express** and tap **Q** during a fight. Press **R** in Stage Tour to replay a visitor you have found.
 
@@ -166,10 +168,11 @@ Lessons 7 and 8 feature a command move and a special-to-hyper combo for the curr
 | [v07 · Pixel Parade](demos/Rift%20Riot%20v07%20-%20Pixel%20Parade.mp4) | 32 specials, PS4 inputs, hit counts and damage | 66.85 seconds with the eight stage themes, cast and impact sounds |
 | [v08 · Orbit Break](demos/Rift%20Riot%20v08%20-%20Orbit%20Break%20%28Canvas%20vs%20WebGL%29.mp4) | Two complete views of the first renderer comparison | 38.65 seconds with *Slingshot*, voices and effects |
 | [v09 · Orbital Velocity](demos/Rift%20Riot%20v09%20-%20Orbital%20Velocity%20%28Canvas%20vs%20WebGL%29.mp4) | Both renderers at native 720p, new artwork and matched stage animation | 38.65 seconds with *Slingshot*, voices and effects |
+| [v10 · World Tour](demos/Rift%20Riot%20v10%20-%20World%20Tour.mp4) | The first complete 3D stage build, all 32 chapters and eight visitors | 92.95 seconds with all eight stage themes |
 
 The original [root video](Rift%20Riot%20-%20Gameplay.mp4) remains a byte-for-byte match for v02. Each new recording or remix receives a fresh number in `demos/`. Open [the archive](demos/index.html) to switch between recordings, jump to a scene or loop the same location in two versions. The second video starts muted. For v04, select **Finales** and then an arena to see the closing view.
 
-**[Compare v09 and v08](demos/index.html#v09+v08)** to see the visual changes on the same six shots. Use **Loop scene** to repeat a shot in both recordings. For frame-level comparisons of the two current renderers, use the [live viewer](demos/orbit.html#blind).
+**[Compare v09 and v08](demos/index.html#v09+v08)** to see the visual changes on the same six shots. Use **Loop scene** to repeat a shot in both recordings. For frame-level comparisons of those two renderers, use the [v09 live viewer](demos/orbit.html#blind).
 
 In **v07** select a fighter and use the four buttons under the video to jump to a special. **Loop move** repeats just that attack. The MP4 includes a chapter for every move. It uses the same inputs as the guide, with the stage clock running across each fighter's four takes. The video labels the half-speed stretches. Music keeps its tempo while the voices and effects follow the displayed action.
 
@@ -195,7 +198,8 @@ The browser game has no runtime dependencies. Use Node.js 22 or newer for the to
 - `npm run viewcheck` checks the interactive comparison from disk and over HTTP. Use a browser with WebGL 2, H.264 and AAC support.
 - `npm run combatbook` captures both move galleries, the split view and the six-scene comparison from the current standalone build. It requires WebGL 2.
 - `npm run demo -- --parade` records a new numbered *Pixel Parade*. Use Chrome with WebGL 2 for Orbit Break and install FFmpeg and FFprobe for video encoding.
-- `npm run demo -- --compare` captures both Orbit Break renderers at each simulation tick. Use Chrome with WebGL 2, FFmpeg and FFprobe. The widescreen MP4 has six chapters.
+- `npm run demo -- --voyage` records the eight-stage tour, with a chapter per arena. Add `--proof` for one still per second.
+- `npm run demo -- --compare` captures the archived v09 renderers at each simulation tick. Use Chrome with WebGL 2, FFmpeg and FFprobe. The widescreen MP4 has six chapters.
 - With FFmpeg and FFprobe on the path, `npm run demo` records a new numbered *Second Wind*. Add `-- --spectrum` to render *Full Spectrum* in a WebGL 2 browser, `-- --groove` for *In the Groove*, `-- --living` for the *Living Arenas* edit, `-- --classic` for the 104-second layout or `-- --remix` to publish a new audio mix using a previous *Arcade Mix* picture. All edits use the current engine and audio. Existing MP4s are preserved.
 - `npm run demo -- --proof` captures one still per second. `npm run demo -- --listen` renders a stereo WAV. Set `CAPTURE_DIR` to redirect intermediate files. The recorder refreshes the archive on publication. `npm run library` reindexes the movies and fills missing posters. `npm run archivecheck` needs a browser with H.264 and AAC support.
 - See [AUDIO.md](AUDIO.md) for optional offline audio tools, [ART.md](ART.md) for the original artwork, [the stage art catalog](docs/stage-prompts.md) and [Full Spectrum art](docs/evolution-art.md) for source prompts and paths. Fonts include their Open Font License files in `assets/fonts`.

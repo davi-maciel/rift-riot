@@ -177,7 +177,7 @@
         name.append(make('span',item.label))
         button.append(name)
       }
-      if(scenePair&&item.poster)button.style.setProperty('--scene','url("'+item.poster+'")')
+      if(item.poster&&(scenePair||!item.scene))button.style.setProperty('--scene','url("'+item.poster+'")')
       else if(idx!==-1)button.style.setProperty('--scene','url("../assets/stages/'+idx+'.webp")')
       if(!twin)button.append(make('small'))
       button.onclick=()=>start(row)

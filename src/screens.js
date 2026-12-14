@@ -61,10 +61,10 @@
       c.restore()
       this.zone(x,y-1,w+12,h+1,'choice',index)
     }
-    orbitSwitch(a,x,y,home=false){
+    scenerySwitch(a,x,y,home=false){
       const fallback=!home&&a.renderer!=='classic'&&this.world?.fallback
-      const label=home?'GPU stage':fallback?'WebGL unavailable':'Orbit Break'
-      const status=home?'Orbit Break':fallback?'2D':a.renderer==='classic'?'Canvas':a.renderer==='gpu'?'WebGL 2':'Split'
+      const label=home?'3D tour':fallback?'WebGL unavailable':'Scenery'
+      const status=home?'WebGL 2':fallback?'2D':a.renderer==='classic'?'Vector':a.renderer==='gpu'?'WebGL 2':'Split'
       this.bar(x,y,178,24,ink+'ed',8)
       this.bar(x-4,y,3,24,gold,8)
       this.glyph(R.binding('G',this.scheme),x+19,y+12,15)
@@ -85,7 +85,7 @@
       this.label('3  ON  3     /     TAG TEAM ARCADE',112,155,9.6,cream,'center')
       for(let i=0;i<modes.length;i++)this.option(modes[i],26-i*2,169+i*27,146,a.index===i,i,23)
       this.text(desc[a.index],19,315,11.5,'#fff','left','Condensed',0,2)
-      this.orbitSwitch(a,442,273,true)
+      this.scenerySwitch(a,442,273,true)
       this.promptShortcut(a)
       this.footer([['W S','Move'],['Enter','Select','ok'],['V','Watch CPU','watch'],['B','Tour','tour'],['N','Sound lab','studio'],['M',a.sound.mute?'Sound off':'Sound on','mute'],['F','Full screen','fullscreen']])
     }
@@ -154,7 +154,7 @@
       this.rect(0,0,640,201,this.grad(0,0,0,197,'#06081dbe','#070b2200','#04052a27','#070620df'))
       this.rect(0,184,640,150,this.grad(0,184,0,332,'#070620df','#131455','#0f093d'))
       this.header('Select arena',modes[a.mode])
-      if(a.index===7)this.orbitSwitch(a,432,55)
+      this.scenerySwitch(a,432,55)
       this.big(s.name,27,145,35,cream,'left',5,361)
       this.label(s.tag,30,171,11,s.tint)
       this.bar(489,121,123,18,ink+'d8',7)
@@ -192,7 +192,7 @@
       if(a.clean){this.zone(0,0,640,360,'ok');return}
       this.rect(0,0,640,74,this.grad(0,0,0,74,'#060723d9','#07092700'))
       this.bar(-10,11,175,22,ink,8)
-      if(a.index===7)this.orbitSwitch(a,215,12)
+      this.scenerySwitch(a,215,12)
       this.big('Stage tour',14,22.5,16,cream)
       this.label('0'+(a.index+1)+'  /  08',153,22,10,gold,'right')
       this.label('Sightings   '+stages.filter((_,i)=>a.sightings&(1<<i)).length+' / '+stages.length,617,19,10.6,gold,'right')
@@ -504,7 +504,7 @@
       const y=182-list.length*gap/2
       this.big('Pause',320,y-28,30,cream,'center',4)
       list.forEach((name,i)=>this.option(name,217,y+i*gap,191,i===a.index,i,gap-4))
-      if(a.game.stage===7)this.orbitSwitch(a,442,273)
+      this.scenerySwitch(a,442,273)
       this.promptShortcut(a)
       this.footer([['W S','Move'],['Enter','Select','ok'],['Esc','Resume','back'],['N','Sound lab','studio'],['M',a.sound.mute?'Sound off':'Sound on','mute'],['F','Full screen','fullscreen']])
     }

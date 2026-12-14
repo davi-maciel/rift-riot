@@ -28,6 +28,8 @@ const maps=Object.fromEntries(Object.entries(files).filter(([name])=>
   name.startsWith('orbit/')||name==='world/astral.webp'||name==='world/decks.webp'))
 fs.writeFileSync(path.join(root,'assets/orbit/local.js'),'globalThis.RiftSky='+JSON.stringify(maps)+'\n')
 const css=get('style.css').replace(/url\((assets\/[\w/.-]+)\)/g,(_,p)=>'url('+embed(p)+')')
+// Scenery in the game is entirely procedural. The archive keeps its own maps.
+for(const name in files)if(/^(stages|orbit|world|creatures)\//.test(name))delete files[name]
 const js='<script>globalThis.RiftFiles='+JSON.stringify(files)+'</script>'
 const html=get('index.html')
   .replace('assets/icon.png',()=>embed('assets/icon.png'))

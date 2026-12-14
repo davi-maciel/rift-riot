@@ -11,7 +11,7 @@ Press **B** on the title screen or at arena select. You can jump to every chapte
 | Action | Keyboard | Controller | Touch or mouse |
 |---|---|---|---|
 | Open Stage Tour | B | R1 / RB | Tour |
-| Orbit Break renderer | G | L2 / LT | Renderer badge |
+| Switch rendering modes | G | L2 / LT | Scenery badge |
 | Change arena | A / D or left / right | Left / right | Arrows beside the scene |
 | Change chapter | W / S or up / down | Up / down | Chapter name |
 | Hide or show controls | Enter | ✕ / A | Hide UI, then tap anywhere |
@@ -20,13 +20,19 @@ Press **B** on the title screen or at arena select. You can jump to every chapte
 
 In a fight, press Esc and set **Motion** to **Reduced** to turn off deck bobbing, camera shake and close particles. Distant scenery scrolls more slowly. The same controls, movement and damage apply in both settings. Your browser remembers this preference when local storage is available.
 
+## Eight arenas in WebGL 2
+
+Press **G** or **L2 / LT** on the title screen to start in orbit. The same button at arena select, in the tour or in a paused fight cycles through **WebGL 2**, **Split** and **Vector**. The game remembers the last full view. If WebGL becomes unavailable, the vector renderer continues the same scene with simpler shapes.
+
+[World Tour](demos/Rift%20Riot%20v10%20-%20World%20Tour.mp4) shows all eight stages. The [device](src/device.js) draws procedural skies, solid meshes, water, platforms and light. Waves and polished surfaces pick up moving objects from the current frame. The geometry and all its moving parts come from code. Even the small stage covers in the menus come from the active renderer.
+
 ## Orbit Break in WebGL 2
 
-Press **G** or **L2 / LT** on the title screen to start the GPU tour. Press the same button again for **Split** and once more for **Canvas**. During arena selection or a paused fight on Orbit Break, the same controls switch views. The game remembers the last full view, leaving Split as a temporary comparison.
+This section covers the earlier v09 experiment. The [historical player](demos/orbit.html) keeps the original scene artwork and both rendering paths for comparison.
 
 [![A live split view of the same location in the Canvas and WebGL 2 stage renderers](docs/orbit.webp)](docs/orbit.webp)
 
-### Compare the current versions
+### Compare the v09 versions
 
 Open [the blind comparison](demos/orbit.html#blind) from the extracted project. For a quick test, watch **Super jump** and **Air chase** at full speed. Try following a single fighter through the gate lights and behind the hit sparks. Then pause **Event horizon** and use **Solo** and **Swap** to compare the disk and the reflection on the deck. Pick a favorite or a tie for each scene. **Reveal** shows the results. Starting another blind test clears the picks. They stay in memory on this page.
 
@@ -132,10 +138,10 @@ With Player 1 controls, **Q** calls an assist, **S + Q** tags, tapping **S** bef
 
 ## How the stages move
 
-Each skywhale uses an 18-pose cycle with a pause as the flukes reverse. The calf follows on its own rhythm. The whale shark uses nine poses. The [animal animation code](src/life.js) anchors swimmers by the eye as their bodies flex. Moonfall’s fox runs on its own 22-second clock, with six jumps, three perches and a shadow that stays on the wood.
+The [swimming rigs](src/ocean.js) send a wave down each animal's spine. The skywhale drives its flukes vertically while the whale shark sweeps its tail from side to side. The calf sets its own rhythm. [Moonfall’s fox](src/shrine.js) runs on a 22-second clock, with six jumps, three perches and a shadow that stays on the wood.
 
 The floor, fighters, shadows and collision boxes share a camera transform. Deck motion is visual. Every arena has the same combat space. Distant panoramas shift less than nearby rails, trees, cables, traffic and debris. At a wall, a high jump widens the view. The camera moves inward to keep the edges of the arena on screen. Background parallax now follows the players’ horizontal motion separately so that lens adjustment no longer pulls the skyline sideways. Reflections sample narrow moving strips from the water. The orbital gate projects stars outward from a vanishing point.
 
 A match runs at 60 simulation ticks per second. Hits, hypers, wall bounces, bursts and knockouts smoothly advance the first journey. When either team loses its first fighter, the fourth chapter starts as the next fighter arrives. An early knockout leaves at least six stage seconds in the first destination. In a stalemate, Training or Stage Tour, the final event begins at 48 seconds. Pausing stops these clocks. The scenery never consumes the combat random sequence.
 
-The [scene clock](src/engine.js), [timings](src/data.js), [camera and drawing routines](src/world.js), [original sets](src/districts.js), [traveling sets](src/voyages.js) and [final events](src/encore.js) are separate from the packed art. See the [stage art catalog](docs/stage-prompts.md) and [Full Spectrum](docs/evolution-art.md) for the prompts, sources and packed assets. With the original sheets present, run `node tools/world.cjs` and then `npm run build` to repack the art. Normal builds only need the packaged assets.
+The [scene clock](src/engine.js) and [timings](src/data.js) feed the [camera](src/stages.js) and [mesh builder](src/sculpt.js). Each arena has its own sky, cast and timeline. The [shared deck](src/decks.js) uses the same ground transform as the fighters. The [older art catalog](docs/stage-prompts.md) and [Full Spectrum](docs/evolution-art.md) document the bitmap era. Those scenery files stay out of the offline game.

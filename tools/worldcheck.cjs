@@ -27,6 +27,7 @@ async function check(){
       const paint=(g,base)=>{
         p.begin(g.tick);p.rect(0,0,640,360,base)
         const floor=p.backdrop(g)
+        if(!p.world.gpu||p.world.fallback)throw Error('Missing WebGL scenery on stage '+g.stage+' '+(p.world.gpuError||''))
         p.world.front()
         if(!Number.isFinite(floor.x+floor.y))throw Error('Invalid floor')
         ctx.drawImage(p.c.canvas,0,0,320,180)
@@ -34,8 +35,8 @@ async function check(){
       }
       const sample=g=>{
         const pixels=paint(g,'#01fe02'),compare=paint(g,'#fa01ee')
-        // The first draw of an atlas can use a different sampling path from
-        // later draws. A real gap follows the backing colour in BOTH directions.
+        // The first draw can use a different sampling path from later draws.
+        // A real gap follows the backing colour in BOTH directions.
         // Repaint green on a difference, then fail even on one repeatable leak.
         let check,leaks=0,where=''
         for(let i=0;i<pixels.length;i+=4){

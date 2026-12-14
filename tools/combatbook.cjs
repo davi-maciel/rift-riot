@@ -1,4 +1,4 @@
-// Render the eight signature attacks and the Orbit Break split view directly
+// Render the eight signature attacks and the current split view directly
 // from the standalone game. The signature panels crop the Full Spectrum
 // input replays before video compression, with the HUD turned off.
 const {pathToFileURL}=require('node:url')
@@ -41,7 +41,7 @@ async function capture(){
         }
         if(time!==ticks[id])throw Error('Missing signature '+name)
         p.begin(g.tick)
-        p.renderer=shot.renderer||'classic'
+        p.renderer='gpu'
         p.fight(g)
         if(p.world.fallback)throw Error('WebGL 2 required for Orbit Break')
         const x=margin+id%2*(w+margin),y=margin+(id>>1)*(h+caption+margin)
@@ -63,7 +63,7 @@ async function capture(){
       p.renderer='split';p.begin(g.tick);p.backdrop(g);p.world.front()
       return [board.toDataURL(),p.c.canvas.toDataURL('image/webp',.96)].map(x=>x.split(',')[1])
     },shots)
-    save('signatures.png',result[0]);save('orbit.webp',result[1])
+    save('signatures.png',result[0]);save('split.webp',result[1])
     // One stage texel per output pixel, with just enough room for a
     // full-screen projectile and both fighters. Use the real guide inputs.
     const specials=await page.evaluate(()=>{
@@ -94,7 +94,7 @@ async function capture(){
           const v=new MovePreview(id,j+1)
           for(let n=0;n<ticks[id][j];n++)v.step()
           const g=v.view()
-          p.renderer=g.stage===7?'gpu':'classic'
+          p.renderer='gpu'
           p.begin(g.tick);p.fight(g,null)
           if(p.world.fallback)throw Error('WebGL 2 required for Orbit Break')
           const x=left+j*(w+m)
@@ -112,7 +112,8 @@ async function capture(){
       return board.toDataURL().split(',')[1]
     })
     save('specials.png',specials)
-    // Six unscaled pairs from the live simulation, before video compression.
+    // Leave the historical comparison pictures untouched. Render the same
+    // six views for the current two modes.
     await page.addScriptTag({path:resolve(__dirname,'../demos/orbit-replay.js')})
     const velocity=await page.evaluate(()=>{
       const {Paint,cream,ink,aqua,gold,orbitReplay:{draw,replay}}=Riot
@@ -130,14 +131,14 @@ async function capture(){
         for(const [j,key] of ['classic','gpu'].entries()){
           draw(p,frame,state,key)
           const col=j?aqua:gold
-          ui.big(j?'WebGL 2':'Canvas 2D',320+j*640,y+20,22,col,'center')
+          ui.big(j?'Cinema':'Base',320+j*640,y+20,22,col,'center')
           ui.rect(j*640,y+38,640,2,col)
           c.drawImage(p.c.canvas,j*640,y+40,640,360)
         }
       }
       return book.toDataURL('image/webp',.98).split(',')[1]
     })
-    save('orbital-velocity.webp',velocity)
+    save('orbit-light.webp',velocity)
   }finally{await browser.close()}
 }
 capture().catch(e=>{console.error(e);process.exitCode=1})

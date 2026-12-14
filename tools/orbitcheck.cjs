@@ -1,4 +1,4 @@
-// Exercise the optional stage in an isolated browser, including real GL loss,
+// Exercise the shared stage device in an isolated browser, including real GL loss,
 // user selection, a blocked WebGL context and a paired full-frame timing run.
 const assert=require('node:assert/strict')
 const {once}=require('node:events')
@@ -25,7 +25,7 @@ async function check(){
       return [a.screen,a.index,a.renderer,!!(a.renderer!=='classic'&&p.world?.fallback)]
     })
     await ready()
-    assert.equal((await draw())[2],'classic')
+    assert.equal((await draw())[2],'gpu')
     await page.keyboard.press('g')
     assert.deepEqual(await draw(),['tour',7,'gpu',false])
     const info=await page.evaluate(()=>{
