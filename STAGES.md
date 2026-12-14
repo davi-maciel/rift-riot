@@ -26,6 +26,8 @@ Press **G** or **L2 / LT** on the title screen to start the GPU tour. Press the 
 
 [![A live split view of the same location in the Canvas and WebGL 2 stage renderers](docs/orbit.webp)](docs/orbit.webp)
 
+The [first comparison, v08](demos/Rift%20Riot%20v08%20-%20Orbit%20Break%20%28Canvas%20vs%20WebGL%29.mp4), shows the original 640 × 360 WebGL backdrop enlarged to fill the 1280 × 720 game view. The Canvas version draws straight to the output. This recording documents the prototype and its lower detail budget. Each frame shows the same scene clock and camera on both sides.
+
 The [WebGL 2 renderer](src/orbit.js) uses a textured planet, a rotating gate, orbital debris and a moving star field. Only this arena changes. The fighters, attack art, floor position, camera, timing and hitboxes stay the same in both versions. The painted stage is the default and takes over if WebGL 2 is missing or the graphics context is lost.
 
 Run `npm run orbitcheck -- --portable --bench` to compare the two on your device. It alternates identical 60-tick fights at five points in the journey and reads back the last frame of each batch. The result includes simulation, background, fighters and HUD drawing. It measures batch throughput and does not predict the frame rate of a visible tab.

@@ -20,6 +20,7 @@ The current pass covers the controls, animation, combat and stage requests. Chec
 - [x] Distinguish all 32 specials in motion. Animate the catch and release of a throw, show each teleport's departure and give the two void spells different silhouettes.
 - [x] Add a playable move viewer with real inputs, team previews, pause, replay and single-frame controls for keyboard, controller and touch.
 - [x] Publish Pixel Parade as a separate v07 recording. Include a chapter and a loop control for each special and preserve v01 through v06.
+- [x] Capture the full Orbit Break comparison as v08, with [two synchronized views](tools/comparison.cjs), six chapter controls and an [input replay test](tests/comparison.test.cjs). Verify the complete movie and all eight checksums.
 
 ## Pixel Parade verification
 

@@ -4,6 +4,8 @@ A three-on-three arcade fighter with eight voiced fighters, eight evolving arena
 
 **[Download Rift Riot.html](Rift%20Riot.html)** and open it in a desktop browser to play offline. On GitHub, choose **Download raw file** on the file page. The single file includes all eight fighters, stages, voices and music. No install or server is required.
 
+**[Watch Orbit Break](demos/Rift%20Riot%20v08%20-%20Orbit%20Break%20%28Canvas%20vs%20WebGL%29.mp4)** to compare Canvas 2D on the left and the first WebGL 2 prototype on the right. Both views follow the same super jump, gate crossing, air combo and descent toward the black hole.
+
 **[Watch Pixel Parade](demos/Rift%20Riot%20v07%20-%20Pixel%20Parade.mp4)** for all 32 specials with PS4 inputs and slow motion at contact. Open the [lossless move sheet](docs/specials.png) for a closer look or [step through an attack in the game](#watch-a-move).
 
 **[Watch Full Spectrum](demos/Rift%20Riot%20v06%20-%20Full%20Spectrum.mp4)** for all eight signature hypers, three different team attacks, incoming assists, the super jump and a side-by-side look at Orbit Break. The game runs at 60 simulation ticks per second. The footage uses the game's music, voices and hit sounds.
@@ -160,6 +162,7 @@ Lessons 7 and 8 feature a command move and a special-to-hyper combo for the curr
 | [v05 · In the Groove](demos/Rift%20Riot%20v05%20-%20In%20the%20Groove.mp4) | Controller prompts, neutral stances and jump framing | 33.1 seconds with *Rift Riot!* |
 | [v06 · Full Spectrum](demos/Rift%20Riot%20v06%20-%20Full%20Spectrum.mp4) | New fighters, pixel effects, distinct team hypers and GPU stage | 95.35 seconds with eight stage themes and a victory cue |
 | [v07 · Pixel Parade](demos/Rift%20Riot%20v07%20-%20Pixel%20Parade.mp4) | 32 specials, PS4 inputs, hit counts and damage | 66.85 seconds with the eight stage themes, cast and impact sounds |
+| [v08 · Orbit Break](demos/Rift%20Riot%20v08%20-%20Orbit%20Break%20%28Canvas%20vs%20WebGL%29.mp4) | Two complete views of the first renderer comparison | 38.65 seconds with *Slingshot*, voices and effects |
 
 The original [root video](Rift%20Riot%20-%20Gameplay.mp4) remains a byte-for-byte match for v02. Each new recording or remix receives a fresh number in `demos/`. Open [the archive](demos/index.html) to switch between recordings, jump to a scene or loop the same location in two versions. The second video starts muted. For v04, select **Finales** and then an arena to see the closing view.
 
@@ -186,6 +189,7 @@ The browser game has no runtime dependencies. Use Node.js 22 or newer for the to
 - `npm run orbitcheck` tests WebGL 2, context recovery and the fallback. Add `-- --portable --bench` to time both modes in the same browser. `-- --local` checks the extracted source over `file://`. Use a browser with WebGL 2 for these tests.
 - `npm run combatbook` captures both move galleries and the split view from the current standalone build. It requires WebGL 2.
 - `npm run demo -- --parade` records a new numbered *Pixel Parade*. Use Chrome with WebGL 2 for Orbit Break and install FFmpeg and FFprobe for video encoding.
+- `npm run demo -- --compare` captures both Orbit Break renderers at each simulation tick. Use Chrome with WebGL 2, FFmpeg and FFprobe. The widescreen MP4 has six chapters.
 - With FFmpeg and FFprobe on the path, `npm run demo` records a new numbered *Second Wind*. Add `-- --spectrum` to render *Full Spectrum* in a WebGL 2 browser, `-- --groove` for *In the Groove*, `-- --living` for the *Living Arenas* edit, `-- --classic` for the 104-second layout or `-- --remix` to publish a new audio mix using a previous *Arcade Mix* picture. All edits use the current engine and audio. Existing MP4s are preserved.
 - `npm run demo -- --proof` captures one still per second. `npm run demo -- --listen` renders a stereo WAV. Set `CAPTURE_DIR` to redirect intermediate files. The recorder refreshes the archive on publication. `npm run library` reindexes the movies and fills missing posters. `npm run archivecheck` needs a browser with H.264 and AAC support.
 - See [AUDIO.md](AUDIO.md) for optional offline audio tools, [ART.md](ART.md) for the original artwork, [the stage art catalog](docs/stage-prompts.md) and [Full Spectrum art](docs/evolution-art.md) for source prompts and paths. Fonts include their Open Font License files in `assets/fonts`.

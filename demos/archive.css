@@ -33,7 +33,8 @@ h2{font-size:clamp(23px,2.1vw,32px);letter-spacing:.04em}
 #compare,#both{padding:10px 16px;font-size:14px;gap:10px;background:#21214b;border:1px solid #545188}
 #compare:hover,#both:hover,#compare[aria-pressed=true],#both{color:var(--ink);border-color:var(--aqua);background:var(--aqua)}
 #compare i{display:inline-block;width:21px;height:15px;border:2px solid currentColor;background:linear-gradient(to right,transparent 42%,currentColor 42% 56%,transparent 56%)}
-.layout{display:grid;grid-template-columns:minmax(0,2.22fr) minmax(295px,1fr);gap:clamp(18px,2vw,32px)}
+.layout{display:grid;grid-template-columns:minmax(0,2.22fr) minmax(295px,1fr);column-gap:clamp(18px,2vw,32px)}
+.chapter-panel{grid-column:1/-1}
 .seat{min-width:0}
 video{display:block;width:100%;aspect-ratio:16/9;background:#050514;box-shadow:0 12px 38px #03031588,0 0 0 1px #474d7a}
 .meta{padding:13px 1px;font-size:13px;letter-spacing:.04em;color:#c8cbed;text-transform:uppercase}
@@ -47,6 +48,7 @@ video{display:block;width:100%;aspect-ratio:16/9;background:#050514;box-shadow:0
 #moves button[aria-current=true],#specials #loopMove[aria-pressed=true]{background:var(--gold);border-color:var(--red);color:var(--ink)}
 label,.twin aside{display:none}
 .twin .layout{display:block}
+.twin video{aspect-ratio:16/9!important;object-fit:contain}
 .twin .theater{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:21px}
 .twin label{display:flex;gap:14px;text-transform:uppercase;color:var(--aqua);font-size:14px;background:var(--panel);padding:8px 11px;margin-bottom:6px}
 select{width:100%;background:#0a0b26;color:var(--milk);border:1px solid #454579;padding:7px}
@@ -72,8 +74,17 @@ h3:before{content:"";display:inline-block;width:5px;height:14px;transform:skewX(
 #chapters b{font-weight:400;line-height:1.1;text-align:left}
 #chapters span{display:block;font:12px Tech,sans-serif;color:#c3cbec;margin-top:4px}
 #status{font:17px Narrow,sans-serif;color:#a1accf;margin:9px 0 0}
+@media(min-width:991px){
+  .wide .layout{grid-template-rows:max-content auto}
+  .wide aside{grid-area:1/2/3/3}
+  .wide .chapter-panel{grid-column:1}
+  .wide #chapters{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .wide #chapters button{min-height:clamp(64px,6vw,84px);gap:6px}
+}
 @media(max-width:990px){
   .layout{grid-template-columns:minmax(0,1fr)}
+  aside{margin-top:18px}
+  .wide aside{order:2}
   #versions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
   #versions button{display:block}
   #versions img{display:none}

@@ -40,17 +40,19 @@
       <h3>Versions</h3>
       <nav id="versions" aria-label="Select a demo"></nav>
     </aside>
-  </div>
-  <div class="chapter-head">
-    <h3 id="arenaTitle">Jump to arena</h3>
-    <div id="jumpMode" role="group" aria-label="Start arena at" hidden>
-      <button id="fightStart" type="button" aria-pressed="true">Fights</button>
-      <button id="scenery" type="button" aria-pressed="false">Finales</button>
+    <div class="chapter-panel">
+      <div class="chapter-head">
+        <h3 id="arenaTitle">Jump to arena</h3>
+        <div id="jumpMode" role="group" aria-label="Start arena at" hidden>
+          <button id="fightStart" type="button" aria-pressed="true">Fights</button>
+          <button id="scenery" type="button" aria-pressed="false">Finales</button>
+        </div>
+        <button id="loop" type="button" aria-pressed="false" hidden>Loop arena</button>
+        <button id="both" type="button" hidden>Play both</button>
+      </div>
+      <nav id="chapters" aria-label="Jump to an arena"></nav>
     </div>
-    <button id="loop" type="button" aria-pressed="false" hidden>Loop arena</button>
-    <button id="both" type="button" hidden>Play both</button>
   </div>
-  <nav id="chapters" aria-label="Jump to an arena"></nav>
   <p id="status" role="status"></p>
 </main>
 <script src="versions.js"></script>

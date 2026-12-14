@@ -16,10 +16,22 @@ function details(release,meta){
   const groove=name.startsWith('In the Groove')
   const spectrum=name.startsWith('Full Spectrum')
   const parade=name.startsWith('Pixel Parade')
+  const compare=name.startsWith('Orbit Break (Canvas vs WebGL)')
   const initial=version===1&&name.startsWith('Original')
   const classic=name.startsWith('Arcade Mix')
   let cues=[]
-  if(parade){
+  if(compare){
+    // All six chapters share one arena. Preserve a single cue labelled
+    // Orbit Break for synchronized comparisons with earlier recordings.
+    const firstFight=meta.chapters.find(ch=>ch.tags.title.endsWith(' • Super jump'))
+    if(!firstFight)throw Error('Missing comparison fight')
+    cues=meta.chapters.map((ch,i)=>{
+      const [arena,part]=ch.tags.title.split(' • ')
+      const play=i?ch:firstFight
+      return {label:i?part:arena,arena,scene:part,time:+ch.start_time,
+        fight:+play.start_time+.1,end:+play.end_time}
+    })
+  }else if(parade){
     for(const ch of meta.chapters){
       const [fighter,move,label]=(ch.tags?.title||'').split(' • ')
       if(!label)continue
@@ -58,9 +70,22 @@ function details(release,meta){
     cues=(meta.chapters||[]).map(c=>({label:c.tags?.title||'Chapter',time:+c.start_time,fight:+c.start_time}))
   }
   const title=initial?'Original':name
+  if(compare)return {title:'Orbit Break',caption:'Canvas 2D and WebGL 2 in sync across four scenes',still:8.51,cues}
   const caption=parade?'All 32 specials with PS4 inputs and slow motion':spectrum?'Pixel specials, team hypers and a new view of Orbit Break':groove?'New stances, jump framing and PlayStation prompts':second?'Eight new scenes after the first knockout':tour?'Moving platforms, secrets and four new arenas':initial?'The first four arenas and eight fighters':classic?'New score, voices and combat sounds':'Gameplay recording'
   const still=parade?6.54:spectrum?8.52:groove?7.31:second?11.51:tour?111.51:classic?39.45:initial?8.7:1.1
   return {title,caption,still,cues}
+}
+
+async function stillFrame(file,out,seconds,scene=false){
+  const target=path.join(dir,out)
+  if(fs.existsSync(target))return
+  // Each scene thumbnail shows the middle of the two views without the
+  // header, progress bar or player UI.
+  const crop=scene?['-vf','crop=2560:720:0:96,scale=760:-1']:[]
+  const bytes=execFileSync('ffmpeg',['-v','error','-ss',String(seconds),'-i',file,
+    ...crop,'-frames:v','1','-f','image2pipe','-c:v','png','-'],{maxBuffer:8*1024*1024})
+  const photo=await sharp(bytes).webp({quality:scene?84:95}).toBuffer()
+  fs.writeFileSync(target,photo,{flag:'wx'})
 }
 
 async function index(){
@@ -75,14 +100,15 @@ async function index(){
     const {title,caption,still,cues}=details(item,meta)
     const version='v'+String(item.version).padStart(2,'0')
     const poster='posters/'+version+'.webp'
-    const target=path.join(dir,poster)
-    if(!fs.existsSync(target)){
-      const bytes=execFileSync('ffmpeg',['-v','error','-ss',String(Math.min(still,+meta.format.duration*.95)),
-        '-i',item.path,'-frames:v','1','-f','image2pipe','-c:v','png','-'],{maxBuffer:8*1024*1024})
-      const photo=await sharp(bytes).webp({quality:95}).toBuffer()
-      fs.writeFileSync(target,photo,{flag:'wx'})
+    await stillFrame(item.path,poster,Math.min(still,+meta.format.duration*.95))
+    for(const [i,cue] of cues.entries()){
+      if(!cue.scene)continue
+      cue.poster='posters/'+version+'-'+(i+1)+'.webp'
+      const end=cues[i+1]?.time??+meta.format.duration
+      await stillFrame(item.path,cue.poster,cue.time+(end-cue.time)*.53,true)
     }
-    releases.push({version,title,caption,poster,cues,url:encodeURIComponent(path.basename(item.path)),
+    const layout=picture.width*9===picture.height*16?{}:{width:picture.width}
+    releases.push({version,title,caption,poster,cues,url:encodeURIComponent(path.basename(item.path)),...layout,
       length:+meta.format.duration,sound:sound?(sound.channels===2?'Stereo':'Audio'):'Silent',height:picture.height})
   }
   const tmp=path.join(dir,'.versions-'+process.pid+'.js')

@@ -16,8 +16,9 @@ const living=process.argv.includes('--living')
 const groove=process.argv.includes('--groove')
 const spectrum=process.argv.includes('--spectrum')
 const parade=process.argv.includes('--parade')
-const tour=require(parade?'./parade.cjs':spectrum?'./spectrum.cjs':groove?'./groove.cjs':living?'./showcase.cjs':'./second.cjs')
-const release=classic?(remix?'Arcade Mix (remix)':'Arcade Mix'):parade?'Pixel Parade':spectrum?'Full Spectrum':groove?'In the Groove':living?'Living Arenas':'Second Wind'
+const compare=process.argv.includes('--compare')
+const tour=require(compare?'./comparison.cjs':parade?'./parade.cjs':spectrum?'./spectrum.cjs':groove?'./groove.cjs':living?'./showcase.cjs':'./second.cjs')
+const release=classic?(remix?'Arcade Mix (remix)':'Arcade Mix'):compare?'Orbit Break (Canvas vs WebGL)':parade?'Pixel Parade':spectrum?'Full Spectrum':groove?'In the Groove':living?'Living Arenas':'Second Wind'
 const frames=classic?6240:tour.frames,rate=48000,seconds=frames/60
 const root=path.resolve(__dirname,'..')
 const temp=path.resolve(process.env.CAPTURE_DIR||path.join(root,'build','capture'))
@@ -39,14 +40,16 @@ function chapters(){
   else if(fights[0].start)add(0,fights[0].start,'Button prompts')
   for(const ch of fights){
     const arena=Riot.stages[ch.stage]
-    if(parade){
+    if(compare){
+      for(const s of ch.sections)add(s.start,s.end,arena.name+' • '+s.label)
+    }else if(parade){
       for(const s of ch.shots){
         const name=Riot.guideMoves[s.id][s.row].move.name
         add(s.start,s.end,[ch.name,name,arena.name].join(' • '))
       }
     }else add(ch.start,ch.finish,arena.name+' • '+(groove?'Rift Riot!':arena.track))
   }
-  add(fights.at(-1).finish,frames,parade?'Move viewer controls':'Rift Riot')
+  if(fights.at(-1).finish<frames)add(fights.at(-1).finish,frames,parade?'Move viewer controls':'Rift Riot')
   fs.writeFileSync(file,blocks.join('\n')+'\n')
   return ['-f','ffmetadata','-i',file,'-map_chapters','2']
 }
@@ -89,7 +92,7 @@ async function mix(page){
   result=spawnSync('ffmpeg',['-loglevel','error','-n','-i',movie,'-i',review,...(classic?[]:chapters()),
     '-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','256k','-ar',String(rate),'-t',String(seconds),
     '-movflags','+faststart','-metadata','title=Rift Riot | '+release,'-metadata','artist=Rift Riot',
-    '-metadata','comment=Original music. Vocal: CHiAKi (DiffSinger).',rendered],{stdio:'inherit'})
+    '-metadata',compare?'comment=Orbit Break, Canvas 2D and WebGL 2. Original score: Slingshot.':'comment=Original music. Vocal: CHiAKi (DiffSinger).',rendered],{stdio:'inherit'})
   if(result.status!==0)throw Error('Audio mux failed')
   if(fs.statSync(rendered).size>=100*1024*1024)throw Error('Recording exceeds the public repository file limit. Review '+rendered)
   console.log(publish(rendered,release))
@@ -104,6 +107,7 @@ async function record(){
     browser=run.browser
     const page=run.page
     await page.waitForFunction(()=>!!window.game)
+    if(compare)await page.addScriptTag({content:'Riot.replayLoad='+tour.load.toString()})
     if(spectrum)await page.addScriptTag({content:'Riot.spectrumLoad='+tour.load.toString()})
     if(!classic)await page.evaluate(tour.install,{fights,frames})
     else await page.evaluate(({fights,starts,cuts})=>{
@@ -206,7 +210,7 @@ async function record(){
     // Keep the whole picture under 100 MB, including stereo sound.
     encoder=spawn('ffmpeg',['-loglevel','error','-n','-f','image2pipe','-c:v','mjpeg','-framerate','60','-i','pipe:0',
       '-an','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p,sidedata=mode=delete:type=ICC_PROFILE',
-      '-c:v','libx264','-preset','slow','-tune','animation','-b:v',parade?'10150k':spectrum?'7740k':groove?'10000k':classic?'7100k':living?'6120k':'5960k','-threads','6','-g','120',
+      '-c:v','libx264','-preset',compare?'medium':'slow','-tune','animation','-b:v',compare?'17700k':parade?'10150k':spectrum?'7740k':groove?'10000k':classic?'7100k':living?'6120k':'5960k','-threads','6','-g','120',
       '-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709',movie],{stdio:['pipe','ignore','inherit']})
     const finish=once(encoder,'close')
     let start=Date.now()

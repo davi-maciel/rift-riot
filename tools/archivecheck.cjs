@@ -37,6 +37,32 @@ async function check(){
     await page.evaluate(()=>document.fonts.ready)
     assert.equal(await page.locator('#versions button').count(),clips.length)
     await shot('library')
+    if(clips.some(r=>r.version===8&&r.name.startsWith('Orbit Break'))){
+      await page.click(button('v08'))
+      await meta()
+      assert.equal(await active(),'v08')
+      assert.equal(await page.locator('#chapters button').count(),6)
+      assert.deepEqual(await page.locator('#first video').evaluate(v=>[v.videoWidth,v.videoHeight]),[2560,896])
+      for(const [name,at] of [['Low orbit',0],['Super jump',5.52],['Jump gate',11.03],['Outer rings',19.32],['Air chase',24.83],['Event horizon',30.35]]){
+        await page.click(cue(name))
+        await page.waitForFunction(t=>{
+          const v=document.querySelector('video')
+          return !v.paused&&!v.seeking&&v.currentTime>=t+.05&&v.currentTime<t+1.5
+        },at)
+      }
+      await page.locator('#first video').evaluate(v=>v.pause())
+      await shot('orbit-comparison')
+      await page.click('#compare')
+      await meta(true)
+      assert.equal(await active(),'v08 / v07')
+      assert.equal(await page.locator('#chapters button').count(),1)
+      await page.click(cue('Orbit Break'))
+      await page.waitForFunction(()=>[...document.querySelectorAll('video')].every((v,i)=>
+        !v.paused&&!v.seeking&&Math.abs(v.currentTime-[5.62,48.58][i])<1.5))
+      await page.click('#both')
+      await page.click('#compare')
+      console.log('Verified all six widescreen chapters and shared Orbit Break matchup')
+    }
     if(clips.some(r=>r.version===7&&r.name==='Pixel Parade')){
       await page.click(button('v07'))
       await meta()

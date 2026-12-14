@@ -35,6 +35,7 @@
       return
     }
     select.value=release.version
+    video.style.aspectRatio=release.width?release.width+' / '+release.height:''
     video.poster=release.poster
     video.src=release.url
     video.setAttribute('aria-label',release.version+' '+release.title)
@@ -43,7 +44,8 @@
   }
   function mark(){
     const at=views[0].video.currentTime
-    const index=markers.findIndex(row=>row[0]===views[0].release.cues.findLast(c=>at>=c.time-.03))
+    const current=views[0].release.cues.findLast(c=>at>=c.time-.03)
+    const index=markers.findIndex(([cue])=>cue===current||twin&&cue.label===current?.arena)
     for(const [i,button] of [...jumps.children].entries()){
       if(i===index)button.setAttribute('aria-current','true')
       else button.removeAttribute('aria-current')
@@ -119,9 +121,10 @@
     if(twin)return
     for(const [i,button] of [...jumps.children].entries()){
       const item=markers[i][0]
-      const idx=scenes.indexOf(item.label)
+      const idx=scenes.indexOf(item.arena||item.label)
       const bg=clean&&idx>=4?'world/'+['storm','vents','forge','horizon'][idx-4]:'stages/'+idx
-      if(idx!==-1)button.style.setProperty('--scene','url("../assets/'+bg+'.webp")')
+      if(item.poster)button.style.setProperty('--scene','url("'+item.poster+'")')
+      else if(idx!==-1)button.style.setProperty('--scene','url("../assets/'+bg+'.webp")')
       button.querySelector('small').textContent=time(clean?item.clean:item.time)
     }
   }
@@ -144,6 +147,7 @@
     featured=null
     specials.hidden=twin||!left.cues[0]?.moves
     document.body.classList.toggle('twin',twin)
+    document.body.classList.toggle('wide',!twin&&!!left.width)
     two.hidden=both.hidden=!twin
     compare.setAttribute('aria-pressed',String(twin))
     compare.querySelector('span').textContent=twin?'Single view':'Compare'
@@ -160,8 +164,8 @@
     mode.hidden=twin||!markers.length||!markers.every(([row])=>Number.isFinite(row.clean))
     jumps.replaceChildren()
     for(const row of markers){
-      const item=row[0],idx=scenes.indexOf(item.label),button=make('button')
-      if(specials.hidden)button.textContent=item.label
+      const item=row[0],idx=scenes.indexOf(item.arena||item.label),button=make('button')
+      if(specials.hidden)button.textContent=twin?item.label:item.scene||item.label
       else{
         const name=make('b',item.fighter)
         name.append(make('span',item.label))
@@ -172,7 +176,7 @@
       button.onclick=()=>start(row)
       jumps.append(button)
     }
-    $('#arenaTitle').textContent=markers.length?(twin?'Shared arenas':specials.hidden?'Jump to arena':'Jump to fighter'):(twin?'No shared arenas':'')
+    $('#arenaTitle').textContent=markers.length?(twin?'Shared arenas':left.cues[0].arena?'Jump to scene':specials.hidden?'Jump to arena':'Jump to fighter'):(twin?'No shared arenas':'')
     jumps.setAttribute('aria-label',$('#arenaTitle').textContent)
     setJumpPoint(false)
     mark()
