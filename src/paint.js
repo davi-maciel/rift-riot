@@ -208,6 +208,27 @@
       else this.big(String(Math.ceil(g.clock/60)).padStart(2,'0'),320,27,28,g.clock<600?pink:cream,'center',2)
       this.label(g.training?'LAB':'TIME',320,46,7.8,gold,'center')
     }
+    lettering(word,col){
+      this.big(word,0,3,62,ink,'center',8,357)
+      this.big(word,0,-3,62,this.grad(0,-24,0,24,cream,col),'center',5,357)
+    }
+    prepareCalls(){
+      // The first knockout often leads straight into the stage finale.
+      // Stroking oversized italic glyphs anew at every zoom step can stall
+      // that handoff. Keep the type at the maximum HUD density. The banner,
+      // stage subtitle, angle, fade and zoom are still animated on screen.
+      this.calls=new Map()
+      for(const [word,col] of [['Ready?',aqua],['Fight!',gold],['Down!',pink],['K.O.!',pink],['Time up!',pink]]){
+        const sheet=document.createElement('canvas')
+        const c=sheet.getContext('2d')
+        c.font='62px ImpactFace, sans-serif'
+        const w=Math.ceil(Math.min(357,c.measureText(word.toUpperCase()).width)/2)+16
+        sheet.width=8*w;sheet.height=352
+        c.scale(4,4);c.translate(w,52);c.lineJoin='round'
+        new Paint(c,this.img).lettering(word,col)
+        this.calls.set(word,{col,sheet,w})
+      }
+    }
     shout(word,sub,t,col=gold){
       const c=this.c
       c.save();c.translate(320,175);c.rotate(-.08)
@@ -215,8 +236,11 @@
       c.scale(zoom,zoom);c.globalAlpha=fade(t/4)
       this.poly([-235,-15,230,-32,144,-12,212,15,-222,24,-141,5],ink+'e6')
       this.bar(-135,27,257,4,pink,4)
-      this.big(word,0,3,62,ink,'center',8,357)
-      this.big(word,0,-3,62,this.grad(0,-24,0,24,cream,col),'center',5,357)
+      const call=this.calls?.get(word)
+      if(call&&call.col===col){
+        c.imageSmoothingEnabled=true
+        c.drawImage(call.sheet,-call.w,-52,call.w*2,88)
+      }else this.lettering(word,col)
       if(sub){this.bar(-80,34,160,17,ink,6);this.label(sub,2,43,11,cream,'center')}
       c.restore()
     }

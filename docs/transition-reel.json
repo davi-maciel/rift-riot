@@ -1,0 +1,375 @@
+{
+  "mode": "gpu",
+  "low": false,
+  "stress": false,
+  "reel": true,
+  "long": false,
+  "width": 512,
+  "height": 288,
+  "browser": "159.0.8154.59",
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+  "fps": 60,
+  "sample": [
+    192,
+    108
+  ],
+  "grid": [
+    12,
+    12
+  ],
+  "results": [
+    {
+      "name": "Sunset Line",
+      "windows": [
+        [
+          0,
+          19.033333333333335
+        ]
+      ],
+      "frames": 1143,
+      "peak": {
+        "value": 5.974,
+        "frame": 949
+      },
+      "local": {
+        "value": 43.88,
+        "frame": 771
+      },
+      "spike": {
+        "value": 0.559,
+        "frame": 49
+      },
+      "localSpike": {
+        "value": 9.188,
+        "frame": 356
+      },
+      "reference": {
+        "peak": {
+          "value": 14.24,
+          "frame": 871
+        },
+        "local": {
+          "value": 132.731,
+          "frame": 1021
+        },
+        "spike": {
+          "value": 11.132,
+          "frame": 493
+        },
+        "localSpike": {
+          "value": 112.498,
+          "frame": 427
+        }
+      }
+    },
+    {
+      "name": "Moonfall",
+      "windows": [
+        [
+          19.05,
+          38.85
+        ]
+      ],
+      "frames": 1189,
+      "peak": {
+        "value": 2.214,
+        "frame": 2331
+      },
+      "local": {
+        "value": 46.481,
+        "frame": 1969
+      },
+      "spike": {
+        "value": 0.231,
+        "frame": 1213
+      },
+      "localSpike": {
+        "value": 3.734,
+        "frame": 1226
+      },
+      "reference": {
+        "peak": {
+          "value": 2.139,
+          "frame": 2329
+        },
+        "local": {
+          "value": 47.127,
+          "frame": 1969
+        },
+        "spike": {
+          "value": 0.362,
+          "frame": 2205
+        },
+        "localSpike": {
+          "value": 3.734,
+          "frame": 1226
+        }
+      }
+    },
+    {
+      "name": "Neon Ward",
+      "windows": [
+        [
+          38.86666666666667,
+          55.15
+        ]
+      ],
+      "frames": 978,
+      "peak": {
+        "value": 4.113,
+        "frame": 2617
+      },
+      "local": {
+        "value": 41.486,
+        "frame": 2368
+      },
+      "spike": {
+        "value": 0.569,
+        "frame": 3101
+      },
+      "localSpike": {
+        "value": 6.806,
+        "frame": 2961
+      },
+      "reference": {
+        "peak": {
+          "value": 3.913,
+          "frame": 2621
+        },
+        "local": {
+          "value": 43.299,
+          "frame": 2958
+        },
+        "spike": {
+          "value": 1.272,
+          "frame": 2907
+        },
+        "localSpike": {
+          "value": 4.993,
+          "frame": 2980
+        }
+      }
+    },
+    {
+      "name": "Titan Falls",
+      "windows": [
+        [
+          55.166666666666664,
+          74.1
+        ]
+      ],
+      "frames": 1137,
+      "peak": {
+        "value": 4.112,
+        "frame": 4030
+      },
+      "local": {
+        "value": 66.502,
+        "frame": 3892
+      },
+      "spike": {
+        "value": 0.494,
+        "frame": 3968
+      },
+      "localSpike": {
+        "value": 9.37,
+        "frame": 3899
+      },
+      "reference": {
+        "peak": {
+          "value": 4.121,
+          "frame": 4014
+        },
+        "local": {
+          "value": 83.634,
+          "frame": 4006
+        },
+        "spike": {
+          "value": 0.626,
+          "frame": 4038
+        },
+        "localSpike": {
+          "value": 12.236,
+          "frame": 3687
+        }
+      }
+    },
+    {
+      "name": "Cloud Express",
+      "windows": [
+        [
+          74.11666666666666,
+          93.51666666666667
+        ]
+      ],
+      "frames": 1165,
+      "peak": {
+        "value": 11.745,
+        "frame": 5335
+      },
+      "local": {
+        "value": 44.9,
+        "frame": 5309
+      },
+      "spike": {
+        "value": 1.442,
+        "frame": 5474
+      },
+      "localSpike": {
+        "value": 14.264,
+        "frame": 5416
+      },
+      "reference": {
+        "peak": {
+          "value": 12.478,
+          "frame": 4657
+        },
+        "local": {
+          "value": 135.523,
+          "frame": 4733
+        },
+        "spike": {
+          "value": 6.959,
+          "frame": 4733
+        },
+        "localSpike": {
+          "value": 102.257,
+          "frame": 4733
+        }
+      }
+    },
+    {
+      "name": "Hadal Lift",
+      "windows": [
+        [
+          93.53333333333333,
+          114.56666666666666
+        ]
+      ],
+      "frames": 1263,
+      "peak": {
+        "value": 5.711,
+        "frame": 6522
+      },
+      "local": {
+        "value": 35.493,
+        "frame": 6530
+      },
+      "spike": {
+        "value": 0.695,
+        "frame": 5822
+      },
+      "localSpike": {
+        "value": 7.583,
+        "frame": 5739
+      },
+      "reference": {
+        "peak": {
+          "value": 8.65,
+          "frame": 6850
+        },
+        "local": {
+          "value": 75.692,
+          "frame": 6850
+        },
+        "spike": {
+          "value": 5.088,
+          "frame": 6850
+        },
+        "localSpike": {
+          "value": 59.477,
+          "frame": 6850
+        }
+      }
+    },
+    {
+      "name": "Furnace Rush",
+      "windows": [
+        [
+          114.58333333333333,
+          132.9
+        ]
+      ],
+      "frames": 1100,
+      "peak": {
+        "value": 17.807,
+        "frame": 7692
+      },
+      "local": {
+        "value": 64.787,
+        "frame": 7695
+      },
+      "spike": {
+        "value": 1.274,
+        "frame": 7671
+      },
+      "localSpike": {
+        "value": 7.919,
+        "frame": 7963
+      },
+      "reference": {
+        "peak": {
+          "value": 38.664,
+          "frame": 7780
+        },
+        "local": {
+          "value": 162.84,
+          "frame": 7780
+        },
+        "spike": {
+          "value": 34.436,
+          "frame": 7780
+        },
+        "localSpike": {
+          "value": 125.637,
+          "frame": 7780
+        }
+      }
+    },
+    {
+      "name": "Orbit Break",
+      "windows": [
+        [
+          132.91666666666666,
+          152.23333333333332
+        ]
+      ],
+      "frames": 1160,
+      "peak": {
+        "value": 14.266,
+        "frame": 8184
+      },
+      "local": {
+        "value": 56.169,
+        "frame": 8198
+      },
+      "spike": {
+        "value": 1.168,
+        "frame": 8062
+      },
+      "localSpike": {
+        "value": 11.461,
+        "frame": 8389
+      },
+      "reference": {
+        "peak": {
+          "value": 47.159,
+          "frame": 8231
+        },
+        "local": {
+          "value": 134.178,
+          "frame": 8231
+        },
+        "spike": {
+          "value": 39.818,
+          "frame": 8231
+        },
+        "localSpike": {
+          "value": 102.898,
+          "frame": 8231
+        }
+      }
+    }
+  ],
+  "reference": "v11"
+}

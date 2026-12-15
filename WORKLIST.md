@@ -2,6 +2,15 @@
 
 The current pass covers the controls, animation, combat and stage requests. Checked items have an implementation and a verification pass.
 
+## Stage transitions
+
+- [x] Measure adjacent frames in every arena and check how hits and early knockouts change the timing.
+- [x] Ease combat-driven acceleration and keep chapter cues, visitors, parallax, deck alignment and match timing intact.
+- [x] Give each location a continuous path between its four chapters. Check moving objects, lighting and reflections at each handoff.
+- [x] Inspect the changes in motion at both walls and in reduced motion. Check the WebGL and vector paths and record a separate numbered reel.
+- [x] Correct repeated frames at 60 Hz, prepare intro and knockout lettering in advance and postpone increases in scenery resolution during crossings.
+- [x] Check near-simultaneous knockout and finale cues, repeated visitors and late loops. Verify the offline build and publish the comparison.
+
 ## Eight 3D stages
 
 - [x] Make WebGL 2 the default for all eight arenas. Remove pixel images from the stages, vehicles, animals, platforms and stage previews. Preserve the original videos and v09 comparison.
@@ -17,6 +26,15 @@ The current pass covers the controls, animation, combat and stage requests. Chec
 - [x] Design distinct moving light sources, atmospheric scattering, shadows and reflections for each location.
 - [x] Connect the light on the fighters and floor to the environment, hit flashes, projectiles and supers. Preserve the pixel grid and hard edges.
 - [x] Compare matched moments before and after, check combat visibility, motion settings and GPU cost, then publish a separately numbered recording.
+
+## In Transit verification
+
+- [Compare the stages](demos/transit.html#orbit-break/jump-gate) or switch on [Fight view](demos/transit.html#cloud-express/through-the-clouds/fight) with **V** or **L3**. The two sides share the same 1,233 input changes and match camera in Fight view.
+- All 103 tests passed. Checks cover rounded display timing, speed changes after hits, late knockouts and every visible fighter’s pose, position and health in the [9,135 frames of the eight recorded fights](docs/transition-reel.json).
+- Ran two minutes in every arena with five visitor calls, then repeated the run in reduced motion. Checked the 115,216 frames for sudden changes and inspected the busiest moments at both settings.
+- Timed [48 live fights at three display sizes](STAGES.md#transition-performance). Checked all four chapters of each fight, including both orders of arena selection. Confirmed matching pixels after the GPU reduces scenery resolution.
+- Checked [11,536 frames per version](docs/transition-timings.json), the WebGL and vector paths, both camera limits, 96 visitor entrances and exits, 72 sound cues, all 32 chapter buttons and restoration of both graphics contexts. Controller checks used a simulated PS4 pad.
+- [In Transit](demos/Rift%20Riot%20v12%20-%20In%20Transit.mp4) runs for 152.25 seconds at 720p60 with stereo music and stage effects. The full decode and all twelve [SHA-256 checks](demos/SHA256SUMS) passed.
 
 ## Afterglow verification
 

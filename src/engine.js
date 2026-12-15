@@ -2,6 +2,28 @@
 ;((R) => {
   const {fighters,moves,B}=R
   const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
+  // Animation timestamps are rounded. A 16.6, 16.7, 16.7 ms sequence can
+  // put consecutive paints either side of a tick, giving a visible 0, 2
+  // stutter at a reported 60 fps. Twelve subdivisions of a game tick fit
+  // 60, 90, 120, 144 and 240 Hz exactly. Carry the measuring error forward
+  // and repay it once it exceeds 1 ms so other refresh rates never drift.
+  class FrameClock{
+    constructor(limit=6){this.units=0;this.error=0;this.limit=limit}
+    step(ms){
+      const elapsed=clamp(ms*.72,0,this.limit*12)
+      const units=Math.round(elapsed)
+      this.units+=units
+      this.error+=elapsed-units
+      if(Math.abs(this.error)>.72){
+        this.units+=this.error
+        this.error=0
+      }
+      const ticks=clamp(Math.floor(this.units/12),0,this.limit)
+      this.units-=ticks*12
+      return ticks
+    }
+  }
+  R.FrameClock=FrameClock
   const toward=(f,side=1)=>f.dir*side>0?B.right:B.left
   const signX=bits=>Number(!!(bits&B.right))-Number(!!(bits&B.left))
   const gravity=.5, width=960, ceiling=252
@@ -65,16 +87,39 @@
     constructor(stage){
       this.stage=stage;this.age=0;this.bonus=0;this.goal=0;this.pulse=0;this.best=0;this.entered=null
       this.secret=this.superAt=this.koAt=this.hitAt=-9999
-      this.pan=0;this.hits=0;this.firstDown=null;this.encore=null
+      this.pan=0;this.hits=0;this.firstDown=null;this.encore=null;this.pace=0;this.alert=0
     }
     step(tick){
-      this.bonus+=Math.min(this.goal-this.bonus,1.25)
+      // Combat earns travel time. Spend it mostly on the approach and in
+      // open stretches. Keep a long shot through the crossing so a hyper
+      // cannot suddenly double the speed of the passing scenery.
+      const left=this.goal-this.bonus
+      if(left>0){
+        const [start,end]=R.shifts[this.stage]
+        // Brake on the ease-in and pick up speed on the ease-out. Shifts
+        // are fastest in the middle, where the rate is capped at 1.4×.
+        const shoulder=Math.min(1.7,(end-start)*.21)
+        const road=clamp((Math.max(start-this.age,this.age-end)+shoulder)/2.6,0,1)
+        const limit=.4+.76*road*road*(3-2*road),accel=.018
+        // Sum the remaining n steps of a discrete braking ramp. Rounding
+        // the count up and sharing the fraction avoids a last-tick snap.
+        const n=Math.max(1,Math.ceil(Math.sqrt(2*left/accel+.25)-.5))
+        const brake=left/n+(n-1)*accel*.5
+        const next=clamp(limit,this.pace-accel,this.pace+accel)
+        this.pace=Math.min(brake,next)
+        this.bonus=n===1?this.goal:this.bonus+this.pace
+      }else this.pace=0
       this.age=(tick+this.bonus)/60
       if(this.entered===null&&this.age>=R.crossing[this.stage])this.entered=tick
       // Hold the first destination long enough to see it even after a very
       // early knockout. Tour, practice and stalemates use a timed fallback.
-      if(this.encore===null&&this.age>=R.shifts[this.stage][1]+6&&
-         (tick>=R.encoreAt*60||this.firstDown!==null&&tick>=this.firstDown+69))this.encore=tick
+      const due=this.firstDown===null?R.encoreAt*60:this.firstDown+69
+      if(this.encore===null&&this.age>=R.shifts[this.stage][1]+6&&tick>=due)this.encore=tick
+      // Scenery that reacts biologically takes a few ticks to register
+      // an impact. Follow the strongest cue so a second hit cannot reset
+      // a reaction halfway through. Instant hit sparks keep their timing.
+      const stimulus=Math.max(this.pulse,tick-this.superAt<29?1:0)
+      this.alert+=clamp(Math.min(1,stimulus)-this.alert,-.039,.105)
       this.pulse*=.91
     }
     react(tick,e){
@@ -85,7 +130,13 @@
       }
       if(special)this.superAt=tick
       if(ko)this.koAt=tick
-      if(e.type==='down'&&this.firstDown===null)this.firstDown=tick
+      if(e.type==='down'&&this.firstDown===null){
+        this.firstDown=tick
+        // Collision follows the clock on this same tick. A knockout on
+        // the fallback cue still earns the whole handoff to the next
+        // fighter. Once the finale has moved, never wind it back.
+        if(this.encore===tick)this.encore=null
+      }
       const force=ko?1.4:special||e.type==='burst'||e.type==='wall'?1:hit?e.combo>=5?.69:.42:0
       if(force){
         this.pulse=Math.max(this.pulse,force)

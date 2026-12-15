@@ -37,6 +37,27 @@ async function check(){
     await page.evaluate(()=>document.fonts.ready)
     assert.equal(await page.locator('#versions button').count(),clips.length)
     await shot('library')
+    if(clips.some(r=>r.version===12&&r.name==='In Transit')){
+      await page.click(button('v12'));await meta()
+      assert.equal(await page.locator('#live').getAttribute('href'),'transit.html')
+      assert.equal(await page.locator('#chapters button').count(),8)
+      assert.match(await page.locator(cue('Orbit Break')).getAttribute('style'),/posters\/v12-8/)
+      assert.equal(await page.locator('#fightStart').textContent(),'Journeys')
+      await page.click('#scenery')
+      await page.click(cue('Orbit Break'))
+      await page.waitForFunction(()=>{const v=document.querySelector('video');return !v.paused&&!v.seeking&&v.currentTime>=8687/60&&v.currentTime<146})
+      await page.click('#fightStart')
+      await page.click(cue('Sunset Line'))
+      await page.waitForFunction(()=>{const v=document.querySelector('video');return !v.paused&&!v.seeking&&v.currentTime>=.24&&v.currentTime<1.4})
+      await page.locator('#first video').evaluate(v=>v.pause())
+      await page.click('#compare');await meta(true)
+      assert.equal(await active(),'v12 / v11')
+      await page.click(cue('Cloud Express'))
+      await page.waitForFunction(()=>[...document.querySelectorAll('video')].every((v,i)=>
+        !v.paused&&!v.seeking&&Math.abs(v.currentTime-[4563/60,52.35][i])<1.4))
+      await page.click('#both');await page.click('#compare')
+      console.log('Verified In Transit journeys and finales, live comparison and v12 / v11 chapter playback')
+    }
     if(clips.some(r=>r.version===11&&r.name==='Afterglow')){
       await page.click(button('v11'));await meta()
       assert.equal(await page.locator('#live').getAttribute('href'),'lighting.html')

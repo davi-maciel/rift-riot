@@ -82,20 +82,25 @@
     }
     // Shade a rolling cloud bank with a sunward density sample. Move its
     // outline, small puffs and the diffuse undersides at different speeds.
-    vec3 billows(vec3 base,vec2 p,float line,float scale,float velocity,vec3 shadow,vec3 bright,float id){
+    vec4 cloudLayer(vec2 p,float line,float scale,float velocity,vec3 shadow,vec3 bright,float id){
       vec2 uv=(p-vec2(0.,line))/scale;
-      if(uv.y< -1.4)return base;
+      if(uv.y< -1.4)return vec4(0.);
       vec2 a=uv+vec2(time*velocity+id*12.3,id);
       vec2 e=noise2(a*.97)*.83+.22*noise2(a*5.+time*.034);
       float n=fbm(a*2.+e);
       float f=fbm(a*7.7+e*2.)-.5;
       float ridge=n+.137*f+.052*n2(a*43.);
       float field=uv.y+2.03*(ridge-.54);
+      if(field<=-.031)return vec4(0.);
       float rim=fbm(a*2.+e+vec2(.16,-.18))+.12*f;
       float k=sat(.49+1.68*(n-rim)-.26*uv.y+.22*f);
       vec3 cloud=mix(shadow,bright,k);
       cloud+=bright*(.32*bell(field*16.)+.13*bell((field-.12)*18.));
-      return mix(base,cloud,ramp(-.031,.087,field));
+      return vec4(cloud,ramp(-.031,.087,field));
+    }
+    vec3 billows(vec3 base,vec2 p,float line,float scale,float velocity,vec3 shadow,vec3 bright,float id){
+      vec4 s=cloudLayer(p,line,scale,velocity,shadow,bright,id);
+      return mix(base,s.rgb,s.a);
     }
     vec3 stormBolt(vec2 p,float off,float level){
       if(level<.018)return vec3(0.);

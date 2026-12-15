@@ -50,7 +50,8 @@
     for(let i=0;i<(type===1?3:1);i++){
       const l=1-i*.25
       s.cut(0,-h*(.87+.061*i),0,.82*w*l,.17*h,w*.61*l,body,CITY,0,0,0,id+i*13)
-      s.box(0,-h*(.956+.061*i),0,.83*w*l,1.32,w*.65*l,lit>.5?0x3397f7:0xfb8a47,METAL)
+      const edge=smooth(.19,.71,lit-.2*hash(id))
+      s.box(0,-h*(.956+.061*i),0,.83*w*l,1.32,w*.65*l,tint(0xfb8a47,0x3397f7,edge),METAL)
     }
     s.box(0,-h*.98,0,2,13,2,steel,METAL)
     if(h>44){
@@ -152,7 +153,7 @@
     const body=blue?0x19478f:0xb21622,trim=blue?0xa4d4ff:0xf99c27,light=blue?0x5aefff:0xffb854
     for(let i=0;i<count;i++){
       const u=x-dir*(i+.5)*260*size
-      if(u< -238||u>878)continue
+      if(u< -398||u>988)continue
       const end=i===0||i===count-1,facing=i===count-1?-dir:dir
       s.at(u,y+sin(t*19+i)*.36,z,()=>s.group(0,0,0,()=>{
         const shift=end?-17:0,span=end?207:253
@@ -164,7 +165,7 @@
           s.line([[69,-14,-13],[86,-12,-13],[111,4,-12]],1.52,trim,METAL)
           s.cut(111,7,-11,13,3,3,light,LAMP,-.16)
           s.flare(118,7,-14,24,light,1.1)
-          if(i===0&&size>.6)s.illuminate(117,7,-27,261,light,w.low?.68:1.4,.72)
+          if(i===0&&size>.6)s.illuminate(117,7,-27,261,light,(w.low?.68:1.4)*smooth(-398,-231,u),.72)
           s.light(140,7,-13,62,4,light,.67)
         }else{
           s.cut(0,0,0,257,36,32,body,METAL)
@@ -235,9 +236,10 @@
         }
       }
     })
-    const v=mod(t+1.3,17.2)
+    const service=Math.floor((t+1.3)/17.2),v=mod(t+1.3,17.2)
     const x=(v-3)*268
-    train(s,w,x,223,293,6,.9,q>.77)
+    // Each service keeps its livery all the way across the viaduct.
+    train(s,w,x,223,293,6,.9,service%2===1)
     // Trackside signal gantries on the near line provide lateral motion
     // at the walls while the horizon stays tied to player tracking.
     for(let d of [-1,1]){
@@ -248,11 +250,12 @@
         for(let y of [-173,-114,-65,-12])s.disc(0,y,0,7,4,gold,GOLD,PI/2)
         s.cut(-16*d,-121,0,21,43,13,dark,METAL)
         for(let i=0;i<2;i++){
-          const lit=Number(v>1.1&&v<11.1)===i
+          const red=smooth(.97,1.21,v)*smooth(11.21,10.97,v)
+          const lit=i?red:1-red
           const c=i===0?0x34ff97:0xff292b,y=-131+20*i
           s.disc(-16*d,y,-7,7,4,0x161227,METAL)
-          s.disc(-16*d,y,-10,5,2,lit?c:0x321634,lit?LAMP:GLASS)
-          if(lit)s.flare(-16*d,y,-12,23,c,.82)
+          s.disc(-16*d,y,-10,5,2,tint(0x150829,c,lit),LAMP)
+          if(lit)s.flare(-16*d,y,-12,23,c,.82*lit)
         }
         for(let y of [-162,-157])s.rod([-d*42,y,0],[-d*25,y,0],1.72,cream,LAMP)
         s.glow(-d*33,-157,-8,29,0xffad61,.29+.43*q)
@@ -260,32 +263,43 @@
     }
   }
   function fireworks(s,w){
-    const {t,afterKO,low}=w
-    if(low||w.change<.48&&afterKO>3.4)return
-    for(let i=0;i<4;i++){
-      const a=mod((afterKO<3.4?afterKO:t)+1.1*i,4.4)
-      if(a>1.9&&a<4.02)continue
+    const {t,afterKO,low,travel}=w
+    if(low||travel<0&&afterKO>3.7)return
+    // Keep evening launches on their own clock. A knockout adds a short
+    // salute without rewinding every shell that is already in the sky.
+    function launch(i,a,ko){
+      if(a<-.6||a>1.9)return
       const x=[83,367,559,235][i],y=[93,123,80,115][i]+18*sin(i*7)
       const c=[0xff43be,0x57fffc,0xffc421,0x9672ff][i]
-      s.at(x,y,1792,()=>{
-        if(a>4.02){
-          s.flare(0,(4.4-a)*320,0,12,c,.92)
-          s.light(0,(4.4-a)*320+12,0,1.32,15,cream,1.51)
-          return
+      s.at(x+(ko?46:0),y-(ko?26:0),ko?1390:1792,()=>{
+        if(a<.06){
+          const v=max(0,-a)/.6,rise=v*(.61+.39*v)
+          const lit=smooth(-.6,-.49,a)*smooth(.06,-.07,a)
+          s.flare(13*rise,(211-y)*rise,0,12,c,.92*lit)
+          for(let k=1;k<10;k++){
+            const u=rise+.028*k
+            s.light(13*u,(211-y)*u,0,1.31,4,cream,lit*(1-k*.1))
+          }
         }
-        const fade=smooth(1.86,.56,a)
-        s.illuminate(0,0,-20,355,c,1.55*smooth(1.14,.01,a),.94)
-        s.glow(0,0,0,62,c,1.36*(1-smooth(.03,.36,a))+.16*fade)
+        const flash=smooth(-.12,.043,a),fade=smooth(1.86,.56,a)
+        s.illuminate(0,0,-20,337,c,1.31*flash*smooth(.91,.055,a),.84)
+        s.glow(0,0,0,62,c,flash*(1.17*smooth(.46,.037,a)+.16*fade))
+        if(a<0)return
         for(let j=0;j<52;j++){
           const b=tau*j/52+hash(i+j+15)*.087,l=31+hash(i+j)*39
           const r=l*(1-Math.exp(-a*2.74))
           const xx=r*cos(b),yy=r*sin(b)+a*a*19
-          const v=fade*(.67+.41*sin(j*31+14*t))
+          const v=smooth(0,.095,a)*fade*(.67+.33*sin(j*31+14*t))
           s.light(xx,yy,-1,1.8,1.8,cream,v*1.81)
           s.light(xx,yy,-1,7,7,c,v)
           for(let k=1;k<4;k++)s.light(xx*(1-.049*k),yy*(1-.049*k)-a*a*1.7*k,-1,4,.85,c,v*(1-k*.2),b)
         }
       })
+    }
+    for(let i=0;i<4;i++){
+      const elapsed=travel-i*1.22
+      if(elapsed>=0)launch(i,mod(elapsed,4.88)-.6,false)
+      if(afterKO<3.7)launch(i,afterKO-.43*i-.46,true)
     }
   }
 
@@ -403,20 +417,26 @@
     skyline(s,w);bridge(s,w)
     S.water(s,w,200,tint(0x613249,0x141b48,q),469)
     fireworks(s,w)
-    if(q<.65)s.at(mod(564+t*72,1330)-125,125-38*sin(t*.31),1551,()=>plane(s,w),1-smooth(.3,.65,q),.49*sin(t*1.85),0,-.12*cos(t*.31))
+    const climb=S.glide(.17,.76,w.leg)
+    if(climb<1)s.at(mod(564+t*72,1330)-125,125-38*sin(t*.31)-218*climb,1551,
+      ()=>plane(s,w),1-.24*climb,.49*sin(t*1.85),0,-.12*cos(t*.31)-.45*sin(PI*climb))
     for(let i=0;i<7;i++){
       const x=mod(t*28+hash(i+181)*898,898)-125,y=95+sin(i)*12+i*4
       s.at(x,y,1044,()=>{
         const d=sin(t*8+i)*3.76
-        s.line([[-5,d,0],[0,0,0],[5,d,0]],.63,q>.55?0xffcdc3:dark)
+        s.line([[-5,d,0],[0,0,0],[5,d,0]],.63,tint(dark,0xffcdc3,smooth(.42,.71,q)))
       })
     }
     s.at(mod(262+t*44,918)-113,202+1.16*sin(t*3),839,()=>boat(s,t,false),.43,0,.063,.017*sin(t*3))
-    if(b>0)s.at(-173+mod(e,24)*65,203+sin(t*2)*1.4,661,()=>boat(s,t,true),.96,0,.015,.012*sin(t*2))
-    if((egg>=0&&egg<11)||q>.31){
-      const hero=egg>=0&&egg<11,x=hero?-102+egg*81:mod(t*23+131,1100)-204
-      s.at(x,88+8*sin(t*1.7),hero?382:1003,()=>airship(s,t,hero,w.scene.best),hero?1.08:.65*smooth(.31,.59,q),.06*sin(t),.21*cos(t*.63),.046*sin(t*1.24))
+    if(b>0)s.at(-218+mod(e,24)*71,203+sin(t*2)*1.4,661,()=>boat(s,t,true),.96,0,.015,.012*sin(t*2))
+    // The bonus blimp has its own flight path, leaving regular traffic
+    // untouched when six hits land during the sunset.
+    if(w.travel>=0){
+      const x=mod(w.travel*32,1114)-162
+      s.at(x,65+8*sin(t*1.7),1003,()=>airship(s,t,false,0),.65,.06*sin(t),.21*cos(t*.63),.046*sin(t*1.24))
     }
+    if(egg>=0&&egg<11.7)s.at(-181+egg*94,99+8*sin(t*1.7),382,
+      ()=>airship(s,t,true,w.scene.best),1.08,.06*sin(t),.21*cos(t*.63),.046*sin(t*1.24))
     viaduct(s,w)
   }
 })(globalThis.Riot.Sets)

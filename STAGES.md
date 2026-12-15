@@ -14,11 +14,72 @@ Press **B** on the title screen or at arena select. You can jump to every chapte
 | Switch rendering modes | G | L2 / LT | Scenery badge |
 | Change arena | A / D or left / right | Left / right | Arrows beside the scene |
 | Change chapter | W / S or up / down | Up / down | Chapter name |
+| Change speed or resume | C | □ / X | Speed or Play |
+| Advance one frame and hold | V | L1 / LB | Step |
 | Hide or show controls | Enter | ✕ / A | Hide UI, then tap anywhere |
 | Replay a discovered visitor | R | △ / Y | Replay secret |
 | Return | Esc or B | ○ / B | Back |
 
 In a fight, press Esc and set **Motion** to **Reduced** to turn off deck bobbing, camera shake and close particles. Distant scenery scrolls more slowly. The same controls, movement and damage apply in both settings. Your browser remembers this preference when local storage is available.
+
+## Stage transitions
+
+[Watch In Transit](demos/Rift%20Riot%20v12%20-%20In%20Transit.mp4) · [Preview the jump gate](docs/jump-gate-v12.webp) · [Preview a Hadal Lift fight](docs/leviathan-v12.webp) · [Compare v11 and v12](demos/transit.html) · [Inspect the frame measurements](docs/transition-timings.json)
+
+In a fight each change happens in the arena itself. Follow the train, the moon or the edge of a cloud. The platform and fighters share the same camera throughout. A deliberate chapter jump in Stage Tour uses an 18-frame wipe between two moving views. When stepping frame by frame or using reduced motion, a jump goes straight to the requested frame.
+
+Hits, supers and knockouts move the journey forward. The [stage clock](src/engine.js) eases up to speed and brakes ahead of the main crossing. In the middle half of that passage it runs at most 1.4× as fast as real time. The first knockout can start the finale once the new location has had time to settle. The 48-second cue still works if nobody goes down. Combat runs on its own 60 Hz clock.
+
+In the live comparison, select **Both** or drag the divider in **Wipe**. Each arena has four chapter buttons. Press **[** or **]** to change chapter, **L** to loop it, **C** to cycle the speed and **←** or **→** to step one frame. On a PS4 controller use **L1 / R1**, **R3**, **L2** and the D-pad. **R2** switches the recording audio on or off. The Up and Down buttons switch arenas. During a blind test, L1 and R1 vote for the left and right versions.
+
+Select **Fight view** with **V** or **L3** to see the same frame through the match camera. Test the [gate crossing at fighter height](demos/transit.html#orbit-break/jump-gate/fight) or [the guardian’s hand after a knockout](demos/transit.html#titan-falls/the-offering/fight). The [saved controller inputs](demos/transit-events.js) drive one match for both sides. The health bars stay hidden so you can see the sky. The music and stage effects continue in both views.
+
+The links in the table open half-speed loops in a local copy. Both sides use Cinema lighting, the same camera and the same timeline of events from a CPU fight. The v11 side uses the [archived stage code](demos/v11-stages.js) from [Afterglow](https://github.com/davi-maciel/rift-riot/commit/ca3c59619370982ff259dc94cd419ae7f83830ce). Sharing the new clock isolates the visual changes. The movie plays eight full journeys at normal speed with a wipe between arenas. The live player renders both versions independently. For quicker jumps it uses the [original audio track](demos/audio/v12.m4a) copied directly from the recording.
+
+| Try a chapter | What to watch | v11 | v12 |
+|---|---|---:|---:|
+| [Sunset Line · Blue hour](demos/transit.html#sunset-line/blue-hour) | The train keeps its paint as the city lights come on in groups. | 11.81 | 0.76 |
+| [Moonfall · Spirit tide](demos/transit.html#moonfall/spirit-tide) | The eclipse continues in one direction. The koi break the water in sequence. | 0.10 | 0.09 |
+| [Neon Ward · Power cut](demos/transit.html#neon-ward/power-cut) | Follow the wave of darkness from the shopfronts to the skyline and back through the reflections. | 1.27 | 0.22 |
+| [Titan Falls · The offering](demos/transit.html#titan-falls/the-offering) | Ripples announce the hand. The stone fingers uncurl and the rings open around a solid jewel. | 0.63 | 0.06 |
+| [Cloud Express · Through the clouds](demos/transit.html#cloud-express/through-the-clouds) | The bridge carries the train past the last windmill, into the clouds and out to the clock at the glass terminal. | 6.16 | 1.76 |
+| [Hadal Lift · Leviathan](demos/transit.html#hadal-lift/leviathan) | The angler flees. Coral and hanging weeds pass overhead before the vents and the first tentacles rise. | 3.33 | 0.77 |
+| [Furnace Rush · World forge](demos/transit.html#furnace-rush/world-forge) | The shutters meet in the middle. Their hot light gives way to cool light from the press. | 34.05 | 1.11 |
+| [Orbit Break · Jump gate](demos/transit.html#orbit-break/jump-gate) | The illuminated rim moves past the corners as the tunnel takes over. Racers emerge from the far end. | 39.96 | 1.10 |
+
+### Reading the numbers
+
+Each number is the largest **isolated change** for the entire arena across two timed windows in Stage Tour. Lower values mean the worst jump was smaller. They say little about whether a movement looks convincing. To see the timing, watch the loops.
+
+The [checker](tools/transitioncheck.cjs) renders every tick from two seconds before the first shift to three seconds after it, then seconds 46 through 56. That gives 11,536 frames per version at a locked camera position. It renders at 512 × 288, samples at 192 × 108 and measures the mean absolute difference in RGB channels between adjacent images on a scale of 0 to 255. For each change it subtracts the largest of the two changes on either side. A train passing the camera can produce large differences for many ticks. A train that disappears in one tick stands out. A separate 12 × 12 grid catches small areas such as the edge of a headlight.
+
+A [second pass](docs/transition-reel.json) follows the moving camera and stage events in all 9,135 frames of the recorded journeys. It measures the scenery alone, before the edit between arenas. The largest isolated change fell from 39.82 to 1.44. On Hadal Lift it fell from 5.09 to 0.70. [Watch the knockout at fighter height](demos/transit.html#hadal-lift/leviathan/fight) to see the difference.
+
+The [tour and viewer checks](tools/transitcheck.cjs) also compare the first and last instants of each visitor with an empty scene at both walls and the center, with the camera grounded and at jump height. This picks up shadows, trails and reflected light from objects that are already outside the frame.
+
+### Motion during a fight
+
+The game advances combat exactly 60 times per simulation second. The [display clock](src/engine.js) carries small timestamp rounding errors forward. This keeps 16.6 and 16.7 ms refreshes from producing a repeated frame followed by a double step. A faster display can reuse the finished image between ticks. Knockout lettering is prepared at load time so the zoom can start without drawing large text outlines from scratch.
+
+The [renderer](src/device.js) draws solid scenery first. It computes the sky only where it can still be seen and includes that sky in the water reflections. The game remembers a stable scenery resolution for each arena. If there’s room to increase it, the game waits for crossings and finale entrances to clear before trying the next level. It can still reduce background detail when frames start arriving late. The fighters and HUD keep their own resolution.
+
+On a busy GPU, asking the browser to confirm a new framebuffer can hold up an entire frame while earlier drawings finish. When shrinking the same scene on the same display, the renderer reuses the format check it already passed at the higher resolution. It checks again on an increase or a change of display or lighting mode. The [graphics test](tools/lightcheck.cjs) checks the smaller buffers independently and compares every output pixel with a fully checked resize.
+
+### Transition performance
+
+The [first run](docs/transition-playback.json) and [second run](docs/transition-reverse.json) cover 48 CPU fights in the portable game. The second run reverses the arena order. Both used headless Chrome 159.0.8154.59 with ANGLE Metal on an Apple M1. Each sample includes all four chapters with Cinema lighting, the fighters, HUD, music and sound effects. It measures a single game view after a short warmup.
+
+The table counts a display interval over 25 ms as late. The crossing and finale columns cover the whole second and fourth chapters. FPS is the approximate number of displayed frames per second across both runs at each size. The range gives individual fight averages.
+
+| Output | FPS | Range | Final scenery width | Late during crossings and finales | Late overall | Longest during crossings and finales |
+|---|---:|---:|---:|---:|---:|---:|
+| 1280 × 720 | 59.77 | 58.16–60 | 960–1280 px | 38 of 12,689 | 45 of 18,193 | 150 ms |
+| 1920 × 1080 | 59.13 | 56.27–60 | 960–1440 px | 154 of 12,575 | 209 of 17,995 | 100 ms |
+| 2560 × 1440 | 57.51 | 53.73–59.02 | 960–1088 px | 302 of 12,231 | 443 of 17,507 | 133.3 ms |
+
+The simulation averaged 59.69–60 ticks per second. There were still occasional hitches. At 720p the Cloud Express crossing had a 150 ms gap on one run and a maximum of 16.8 ms on the repeat. The longest interval overall was 183.3 ms in the third chapter of Titan Falls at 1080p. The same chapter peaked at 33.4 ms on the repeat. These measurements vary with the machine and its workload.
+
+To repeat the test, run `npm run stagepace -- --portable --transit --sizes`. Add `7 6 5 4 3 2 1 0` for the second order. The [timing script](tools/stagepace.cjs) checks the crossing and finale ticks against the recording and reports each chapter separately.
 
 ## Eight arenas in WebGL 2
 
@@ -199,6 +260,6 @@ The [swimming rigs](src/ocean.js) send a wave down each animal's spine. The skyw
 
 The floor, fighters, shadows and collision boxes share a camera transform. Deck motion is visual. Every arena has the same combat space. Distant panoramas shift less than nearby rails, trees, cables, traffic and debris. At a wall, a high jump widens the view. The camera moves inward to keep the edges of the arena on screen. Background parallax now follows the players’ horizontal motion separately so that lens adjustment no longer pulls the skyline sideways. Reflections sample narrow moving strips from the water. The orbital gate projects stars outward from a vanishing point.
 
-A match runs at 60 simulation ticks per second. Hits, hypers, wall bounces, bursts and knockouts smoothly advance the first journey. When either team loses its first fighter, the fourth chapter starts as the next fighter arrives. An early knockout leaves at least six stage seconds in the first destination. In a stalemate, Training or Stage Tour, the final event begins at 48 seconds. Pausing stops these clocks. The scenery never consumes the combat random sequence.
+A match runs at 60 simulation ticks per second. Hits, hypers, wall bounces, bursts and knockouts earn extra travel time. The scenery ramps up and brakes gradually, reaching at most 2.16× in open stretches and 1.4× in the middle of the first crossing. It can gain up to 13 seconds on the match. A new destination gets at least six stage seconds before the finale. When a fighter goes down the finale waits at least 69 ticks for the next teammate. The clock also starts the finale after 48 seconds in a stalemate, Training or Stage Tour. Pausing stops these clocks. The scenery never consumes the combat random sequence.
 
 The [scene clock](src/engine.js) and [timings](src/data.js) feed the [camera](src/stages.js) and [mesh builder](src/sculpt.js). Each arena has its own sky, cast and timeline. The [shared deck](src/decks.js) uses the same ground transform as the fighters. The [older art catalog](docs/stage-prompts.md) and [Full Spectrum](docs/evolution-art.md) document the bitmap era. Those scenery files stay out of the offline game.

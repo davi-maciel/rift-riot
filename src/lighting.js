@@ -7,7 +7,7 @@
     precision highp sampler2D;
     uniform vec4 clock,cam,windowPx,event,source,illumination,haze,floorLine,players;
     uniform vec3 key,sun,ambient,bounce;
-    uniform int district;
+    uniform highp int district;
     uniform sampler2D grain;
     #define time (clock.x)
     #define progress (clock.y)
@@ -23,6 +23,17 @@
     float sq(float x){return x*x;}
     float bell(float x){return exp2(-abs(x));}
     float ramp(float a,float b,float x){float u=sat((x-a)/(b-a));return u*u*(3.-2.*u);}
+    // Sector 09 loses power from the left storefronts into the distance.
+    // The far towers restart first. Derive the delay in scene space so
+    // signs, their halos and the road reflection share a circuit.
+    float wardOutage(vec3 pos){
+      if(district!=2||illumination.z<=0.)return 0.;
+      float side=sat(.5+(pos.x+.83*cam.x-320.)/(562.*(1.+pos.z/580.)));
+      float depth=smoothstep(244.,2100.,pos.z);
+      float cut=13.+.62*side+.29*depth;
+      float restore=15.93+.6*(1.-depth)+.39*side;
+      return illumination.y*ramp(cut,cut+.54,age)*ramp(restore+.69,restore,age);
+    }
     float peak(float x){return max(0.,1.-abs(x));}
     vec3 rgb(int hex){return vec3(float((hex>>16)&255),float((hex>>8)&255),float(hex&255))/255.;}
     mat2 turn(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
@@ -61,6 +72,9 @@
     void main(){
       vec2 v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
       gl_Position=vec4(v*2.-1.,0.,1.);
+      #ifdef DOME
+        gl_Position.z=1.;
+      #endif
       uv=vec2(v.x,1.-v.y);
     }`
   S.solidVertex=`#version 300 es
@@ -146,7 +160,11 @@
       vec3 bulb=mix(vec3(.43,.78,1.),vec3(1.,.82,.48),step(.64,b));
       if(district==2)bulb=mix(vec3(.15,.95,1.),vec3(1.,.19,.55),step(.72,b));
       float shimmer=.92+.08*sin(1.3*time+6.*b);
-      float powerLevel=district==2?1.-.95*illumination.z:1.;
+      float powerLevel=1.-.95*wardOutage(world);
+      if(district==0){
+        float start=.1+.59*hash(cell.yx+id*17.);
+        neon=.39+.61*smoothstep(start,start+.21,progress);
+      }
       vec3 unlit=base*(.39+.33*(1.-mid.y))+.31*sun*(.3+.7*b)*h;
       vec3 lights=mix(unlit,bulb*shimmer*(.58+a*.85),busy*powerLevel*neon);
       return mix(base*(.74+.19*floorLight+.11*mid.x),lights,lit);
@@ -334,7 +352,7 @@
         base*=.81+.33*f3(plane*2.);gloss=.16;
       }else if(kind==19||kind==27){
         float w=.96+.04*sin(p.y*2.+time*4.);
-        base*=w*(1.-.8*illumination.z);
+        base*=w*(1.-.8*wardOutage(world));
         if(kind==27)base*=.89+.10*cos((tex.x+tex.y)*24.-time*2.1);
         emission=1.15;
       }else if(kind==20||kind==21){
@@ -409,7 +427,7 @@
         if(world.z<145.)col=floorLight(col,world,p,warp,clear);
         #endif
       }
-      if(district==2&&kind!=19)col*=1.-.52*illumination.z;
+      if(district==2&&kind!=19)col*=1.-.52*mix(illumination.z,wardOutage(world),smoothstep(160.,410.,world.z));
       #ifdef CINEMA
       if(search.w>.0&&world.z<459.){
         vec3 beam=sweepLight(world);
@@ -441,7 +459,7 @@
       float m=dot(q,q),r=sqrt(m);
       int shape=int(ink.a+.5);
       float amount=custom.x,d=custom.y;
-      if(district==2)amount*=1.-.81*illumination.z;
+      if(district==2)amount*=1.-.81*mix(illumination.z,wardOutage(world),smoothstep(160.,410.,world.z));
       float f=0.,a=0.;
       vec3 base=ink.rgb;
       if(shape==0){

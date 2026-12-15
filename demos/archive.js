@@ -143,10 +143,10 @@
   function display(left,right){
     twin=!!right
     scenePair=!!(twin&&left.cues[0]?.scene&&right.cues[0]?.scene)
-    const lab=left.title==='Afterglow'
-    $('#live').hidden=!lab&&left.title!=='Orbital Velocity'
-    $('#live').href=lab?'lighting.html':'orbit.html'
-    fightStart.textContent=lab?'Comparison':'Fights'
+    const lab=left.title==='Afterglow',transit=left.title==='In Transit'
+    $('#live').hidden=!transit&&!lab&&left.title!=='Orbital Velocity'
+    $('#live').href=transit?'transit.html':lab?'lighting.html':'orbit.html'
+    fightStart.textContent=transit?'Journeys':lab?'Comparison':'Fights'
     scenery.textContent=lab?'Scenery':'Finales'
     loop.textContent=scenePair?'Loop scene':'Loop arena'
     pause()
@@ -166,7 +166,7 @@
     load(views[1],right)
     for(const [i,button] of [...menu.children].entries())button.setAttribute('aria-pressed',String(left===releases[i]))
     status.textContent=scenePair?'Choose a scene to start both recordings together. The second video starts muted.':
-      twin?'Choose an arena to start both fights together. The second video starts muted.':
+      twin?'Choose an arena to start both recordings together. The second video starts muted.':
       left.sound==='Silent'?'Only the picture survived from this first recording. It plays without sound.':''
     status.hidden=!status.textContent
     markers=left.cues.map(c=>[c,right?.cues.find(other=>scenePair?c.scene===other.scene:c.label===other.label)]).filter(row=>!twin||row[1])

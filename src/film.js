@@ -61,8 +61,8 @@
         float v=cos(.146*p.x+time*3.54);
         return 1.-.34*smoothstep(.85,.94,v)*(.78+.22*cos(time*.7));
       }
-      if(district==6&&finale<.95){
-        return .81+.19*cos(.27*p.y+.021*p.x+time*2.42);
+      if(district==6){
+        return mix(.81+.19*cos(.27*p.y+.021*p.x+time*2.42),1.,smoothstep(.55,.98,finale));
       }
       return 1.;
     }

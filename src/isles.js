@@ -118,7 +118,8 @@
   prism('brow',[[-.51,.01],[-.45,-.5],[.34,-.38],[.53,.05],[.46,.36],[-.36,.45]],.89)
   function ear(s,w,d){
     s.group(d*68,3,-5,()=>{
-      const k=w.change
+      const k=smooth(12.7,15.31,w.age)
+      const spin=max(0,w.travel)
       s.disc(0,0,0,43,20,stone,ROCK)
       s.disc(0,0,-12,37,11,deep,ROCK)
       s.ring(0,0,-18,35,4.4,gold,GOLD)
@@ -129,7 +130,7 @@
       s.dot(0,0,-24,9,tint(0x063554,emerald,k),GEM)
       s.glow(0,0,-36,47,emerald,.53*k)
       for(let j=0;j<14;j++){
-        const a=tau*j/14+k*w.t*.36
+        const a=tau*j/14+.57*k+.36*(spin+Math.exp(-spin)-1)
         s.cut(25*cos(a),25*sin(a),-22,6,4,3,j%2?gold:stone,GOLD,a)
       }
       s.rod([0,31,0],[0,78,0],12,stone,ROCK,'bell')
@@ -139,10 +140,13 @@
     },0,-d*1.44)
   }
   function face(s,w){
-    const {t,change:q,age}=w
-    const awake=smooth(14.2,18.5,age),blink=1-smooth(.024,.144,abs(mod(t-22,5.7)-.19))
-    const power=awake*(1-blink),shine=tint(0x112f38,0x35ffd9,power)
-    const look=(.36+.48*sin(t*.93)+.16*cos(t*1.8))*power
+    const {t,age,ending:e}=w
+    const awake=smooth(15.7,18.38,age),crown=smooth(13.94,15.66,age)
+    const blink=1-smooth(.02,.154,abs(mod(w.travel-7.84,5.7)-.19))
+    const power=awake*(1-blink*smooth(18,19,age)),shine=tint(0x112f38,0x35ffd9,power)
+    const focus=smooth(.1,1.92,e),lift=smooth(2.54,5.42,e)
+    const look=mix(.36+.48*sin(t*.93)+.16*cos(t*1.8),.87-.11*lift,focus)*power
+    const gaze=(2.23-3.21*lift)*focus*power
     s.put('pod',0,-5,0,75,96,63,stone,ROCK)
     s.put('pod',0,-26,-26,74,68,51,stone,ROCK,0,0,0,128)
     s.put('chin',0,62,-30,119,88,76,0x706354,ROCK)
@@ -164,13 +168,13 @@
         s.put('pod',0,0,0,23,13,5,deep,ROCK)
         const open=2.4+6*power
         s.ball(0,0,-5,19,open,5,shine,GEM)
-        s.ball(look*8,0,-9,6,open*.96,3.1,tint(0x35462d,0xd7fffe,power),GEM)
+        s.ball(look*8,gaze,-9,6,open*.83,3.1,tint(0x35462d,0xd7fffe,power),GEM)
         s.put('brow',0,-7-open,-6,51,20,19,stone,ROCK,.13,0,0,d*7+4)
         s.put('brow',0,6+open,-4,47,13,16,stone,ROCK,.12,0,.1*d,d*3+2)
         s.cut(0,-open-.9,-14,42,1.9,3,bronze,GOLD)
-        s.flare(0,0,-17,44,0x1dffe0,power*.64)
-        s.illuminate(look*8,0,-21,107,0x15ffdc,.99*power,.66)
-        s.light(0,0,-19,81,3.31,0x60ffec,power*.47)
+        s.flare(look*5,gaze,-17,43,0x1dffe0,power*.56)
+        s.illuminate(look*8,gaze,-21,107,0x15ffdc,.91*power,.66)
+        s.light(0,gaze,-19,81,3.31,0x60ffec,power*.41)
       },0,-d*.26,-d*.14)
       ear(s,w,d)
     }
@@ -180,12 +184,14 @@
     s.put('pod',0,-65,-26,87,5,61,gold,GOLD)
     for(let i=-6;i<=6;i++){
       const a=i*.21
-      s.put('diamond',78*sin(a),-52,-29-58*cos(a),16,16,6,i%2===0?jade:bronze,i%2===0?GEM:GOLD,0,-a)
+      const light=smooth(14.67,15.74,age-.18*abs(i))
+      s.put('diamond',78*sin(a),-52,-29-58*cos(a),16,16,6,i%2===0?tint(deep,jade,light):bronze,i%2===0?GEM:GOLD,0,-a)
+      if(i%2===0)s.glow(78*sin(a),-52,-33-58*cos(a),14,emerald,light*.49)
     }
     s.put('diamond',0,-55,-88,48,69,16,bronze,GOLD)
     s.put('diamond',0,-55,-97,33,50,11,deep,ROCK)
-    s.put('diamond',0,-55,-101,22,36,8,shine,GEM)
-    s.glow(0,-55,-106,46,emerald,power*.67)
+    s.put('diamond',0,-55,-101,22,36,8,tint(deep,emerald,crown),GEM)
+    s.glow(0,-55,-106,46,emerald,crown*(.66+.11*sin(t*2.04)))
     for(let j=0;j<10;j++){
       const x=j*14-63,r=hash(j+45)
       s.put('bush',x,-85+6*sin(j*31),-33+26*cos(j*2),22,14+9*r,21,tint(0x135128,0x66ac28,r),LEAF)
@@ -194,70 +200,117 @@
     }
     for(let j=0;j<5;j++)palm(s,t,-73,35*j-64,-36,1.13-j*.05,j*18)
   }
+  // Take the attachment point in world coordinates, then let the water
+  // fall vertically even as its parent turns. The lake hides the runoff.
+  function drips(s,t,id,x,y,z,wet){
+    if(wet<=0||s.w.low)return
+    const [px,py,pz]=S.point(s.m,x,y,z),k=1+pz/S.focal
+    s.at(320+(px-320)/k,S.axis+(py-S.axis)/k,pz,()=>{
+      for(let j=0;j<6;j++){
+        const a=mod(t*1.34+hash(51*j+id),1)
+        const dx=hash(id*37+j)*12-6
+        s.light(dx+1.6*sin(t+j),a*a*122,0,1.68,3+a*6,0xcbffff,
+          wet*smooth(0,.16,a)*smooth(1,.78,a)*.8)
+      }
+    },1,0,0,0,0,0)
+  }
   function giant(s,w){
-    const {change:q,t}=w
-    const rise=smooth(12.48,21.47,w.age),lift=sin(rise*PI),b=w.reveal
-    const a=.51*(1-rise)+.046*sin(t*.8)*rise-.04*b
+    const {t,age,ending:e}=w
+    const rise=S.glide(12.48,21.47,age,.36),lift=sin(rise*PI)
+    const turn=smooth(.5,2.84,e),watch=turn-smooth(2.84,5.45,e)
+    const a=.51*(1-rise)+.046*sin(t*.8)*rise-.04*turn
     const y=202-69*rise+rise*3.7*sin(t*1.09)
-    s.at(188+14*rise,y,761,()=>face(s,w),.91,-.07+.09*rise,-.89+.34*rise+.09*sin(t*.68)-.21*b,a)
+    s.at(188+14*rise,y,761,()=>{
+      face(s,w)
+      for(const d of [-1,1])drips(s,t,67+d,d*52,47,-87,lift)
+    },.91,-.07+.09*rise+.16*watch-.07*turn,-.89+.34*rise+.09*sin(t*.68)-.21*turn,a)
     s.at(193,218,454,()=>{
       for(let d of [-1,1])S.foam(s,t+d,82*d,-4,0,1+lift)
-      for(let j=0;j<23;j++){
-        const r=hash(j)
-        s.light(184*r-92,-3-66*lift*mod(r+t*.42,1),-3,16+19*r,16*r,0xdaf8ff,lift*.81,0,8,j)
+      for(let j=0;j<29;j++){
+        const r=hash(j),k=hash(j+43),u=mod(hash(j+111)+t*(.41+.32*k),1)
+        const x=(176*r-88)*(1+.62*u)+7*sin(6*u+j)
+        s.light(x,-3-(23+37*k)*lift*u*(2-u),-3,19+9*r,9+11*k,0xc2f8ff,
+          lift*.44*sin(PI*u),0,8,j)
+        if(!w.low)s.light(x,-3-(28+41*k)*lift*4*u*(1-u),-5,
+          1+r,2+3*k,0xc4ffff,lift*.81*sin(PI*u),(.5-r)*cos(PI*u))
       }
-    })
+    },1,0,0,0,.83,.39)
   }
   function offering(s,w){
     const {t,ending:e}=w
-    const raise=smooth(.1,3.79,e),float=smooth(2.6,5.4,e)
-    const x=437+7*sin(t*.7),y=353-179*raise+sin(t*1.1)*3
+    const raise=S.glide(.21,3.81,e,.35),float=S.glide(3.14,5.52,e,.41)
+    const pulse=smooth(2.42,3.61,e),pour=smooth(1.94,2.61,e)*smooth(4.57,3.69,e)
+    const x=437+7*sin(t*.7),y=390-216*raise+sin(t*1.1)*3
+    // Concentric waves precede the hand. Each impact has its own
+    // travelling front, followed by a smaller wake around the wrist.
+    s.at(x,218,361,()=>{
+      for(let i=0;i<5;i++){
+        const a=(e-.57*i)/2.9
+        if(a<=0||a>=1)continue
+        const r=14+148*a
+        s.light(i<3?0:-19,1+i,0,r,r*.093,0xbffff4,.63*sin(a*PI),0,6)
+      }
+      const foam=smooth(1.41,2.36,e)
+      if(foam>0)s.radiance(foam,()=>{
+        S.foam(s,t,-62,-3,0,1.06+1.24*pour)
+        s.radiance(pour,()=>S.foam(s,t+.6,45,-2,0,2.37))
+      })
+    },1,0,0,0,.83,.39)
     s.at(x,y,575,()=>{
       s.put('pod',-52,55,0,37,75,39,stone,ROCK,.088,.11,.54)
       s.put('pod',-18,9,0,72,28,41,0x85795d,ROCK,.1,.19,-.17)
       s.put('pod',-23,16,-22,60,18,24,bronze,GOLD,.11,.16,-.17)
       s.put('pod',-29,14,-34,53,12,17,0x82674b,ROCK,.08,.17,-.17)
       for(let i=0;i<4;i++){
-        const a=i-1.5,h=Math.sin(t*.78+i)
+        const a=i-1.5,h=sin(t*.78+i),open=smooth(2.37,4.45,e-i*.16)
         s.group(57-i*3,-3,i*22-31,()=>{
-          for(let j=0;j<3;j++){
-            const k=j*25
-            s.cut(k,0,0,29,19,19,i===1?stone:pale,ROCK,0,0,0,14*i+j)
-            s.cut(k+9,0,0,5,20,20,bronze,GOLD)
-            s.cut(k-12,0,0,2,17,17,deep,ROCK)
+          function knuckle(j){
+            s.cut(0,0,0,29,19,19,i===1?stone:pale,ROCK,0,0,0,14*i+j)
+            s.cut(9,0,0,5,20,20,bronze,GOLD)
+            s.cut(-12,0,0,2,17,17,deep,ROCK)
+            if(j<2){
+              s.group(24,0,0,()=>knuckle(j+1),0,0,-(.089+.33*(1-open))*(1-j*.24))
+            }else{
+              s.put('pod',13,-5,0,12,9,9,pale,ROCK,0,0,-.57)
+              s.put('diamond',13,-13,0,12,15,3,jade,GEM,PI/2)
+              drips(s,t,37+i,13,1,-2,pour)
+            }
           }
-          s.put('pod',63,-5,0,12,9,9,pale,ROCK,0,0,-.57)
-          s.put('diamond',63,-13,0,12,15,3,jade,GEM,PI/2)
-        },0,a*.24,-.46-.11*i+.057*h-.57*(1-float))
+          knuckle(0)
+        },0,a*(.21+.067*open),-.41-.11*i+.057*h-.43*(1-open))
       }
       s.group(-69,-8,-25,()=>{
         s.cut(-11,-13,0,31,42,31,stone,ROCK,-.42)
         s.cut(-17,-37,0,33,6,31,bronze,GOLD,-.28)
         s.put('pod',-19,-53,0,14,15,14,pale,ROCK)
-      },0,0,-.21+.47*float)
+        drips(s,t,74,-24,-45,-12,pour)
+      },0,0,-.21+.47*smooth(2.69,4.13,e))
       s.ring(-19,9,-53,17,4,gold,GOLD)
       s.disc(-19,9,-51,14,8,jade,GEM)
-      s.glow(-19,9,-58,24,emerald,.83)
-    },.94,.21,.06,.19*(1-raise)+.036*cos(t*.7))
-    if(float>0)s.at(x,y-21-83*float+sin(t*2)*3.6,541,()=>{
-      s.light(0,58,0,44,48,0x5fffcf,.63,PI,2)
-      s.glow(0,0,20,89,0x0affbe,.62)
-      s.illuminate(0,0,-16,202,emerald,1.67+.21*sin(2.7*t),.93)
+      s.glow(-19,9,-58,24,emerald,.83*pulse)
+    },.94,.21,.06,.19*(1-raise)+.036*cos(t*.7),.83,.45)
+    // A solid jewel rides up in the palm. Its rings unlock in sequence
+    // before it levitates, and the beam covers only the actual gap.
+    s.at(x,y-31-73*float+float*sin(t*2)*3.6,541,()=>{
+      s.light(0,21+36*float,0,44,12+36*float,0x5fffcf,.63*float,PI,2)
+      s.glow(0,0,20,89,0x0affbe,.62*pulse)
+      s.illuminate(0,0,-16,202,emerald,pulse*(1.67+.21*sin(2.7*t)),.93)
       for(let j=0;j<3;j++){
+        const open=smooth(2.87,4.92,e-.26*j)
         s.group(0,0,0,()=>{
-          const r=32+13*j
-          s.ring(0,0,0,r,1.66,j===0?emerald:gold,j===0?LAMP:GOLD)
+          const r=mix(23+4*j,32+13*j,open)
+          s.ring(0,0,0,r,1.66,j===0?tint(jade,emerald,pulse):gold,j===0?LAMP:GOLD)
           for(let i=0;i<4;i++){
             const a=tau*i/4
             s.put('diamond',r*cos(a),r*sin(a),0,10,15,4,gold,GOLD,0,0,a+PI*.5)
-            s.flare(r*cos(a),r*sin(a),-3,11,0xf9ffc7,.93)
+            s.flare(r*cos(a),r*sin(a),-3,11,0xf9ffc7,.93*open)
           }
-        },.68+j*.46+sin(t+j)*.47,.57*sin(t*1.39+j),t*(1-j*.73))
+        },mix(1.42,.68+j*.46+sin(t+j)*.47,open),.57*sin(t*1.39+j)*open,
+        j*.71+(1-j*.73)*max(0,e-3-.26*j)*open)
       }
-      s.put('jewel',0,0,0,17,33,21,0x06d29e,GEM,.19,t*1.53,-.11)
-      s.flare(1,-11,-22,22,0xbaffde,.88+.27*cos(t*2))
-    },float)
-    s.at(x,218,452,()=>S.foam(s,t,-62,-3,0,1.1+1.67*sin(PI*raise)))
+      s.put('jewel',0,0,0,17,33,21,tint(0x064c56,0x06d29e,pulse),GEM,.19,t*1.53,-.11)
+      s.flare(1,-11,-22,22,0xbaffde,pulse*(.88+.27*cos(t*2)))
+    },1,0,0,0,.83,.45)
   }
 
   function parrot(s,t,id){
@@ -283,8 +336,11 @@
   function mechanic(s,w){
     const {egg:e}=w
     if(e<0||e>5.9)return
-    const a=1.34*cos(e*1.143)
-    s.at(320,-229,219,()=>s.group(0,0,0,()=>{
+    // The overhead trolley carries the swing in from the left so its
+    // shadow gets to the deck before the mechanic comes into view.
+    const approach=smooth(.88,0,e)+smooth(5.02,5.9,e)
+    const a=1.34*cos(e*tau/5.9)+.33*approach
+    s.at(320-166*approach,-229,219,()=>s.group(0,0,0,()=>{
       s.rod([0,0,0],[0,382,0],2.5,0x5b4121,WOOD)
       for(let i=0;i<17;i++){
         const d=i%2===0?-1:1

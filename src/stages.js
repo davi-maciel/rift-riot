@@ -20,16 +20,24 @@
   // the tour covers always use the requested resolution on every frame.
   const levels=[960,1088,1280,1440,1600,1920,2240,2560]
   class Detail{
-    constructor(){this.profile=new Map()}
-    step(ms,width,key){
+    constructor(){this.profile=new Map();this.recent=new Map()}
+    step(ms,width,key,changing=false){
       if(!key){this.key=null;return width}
       if(width!==this.width){
-        this.width=width;this.key=null;this.profile.clear()
+        this.width=width;this.key=null;this.profile.clear();this.recent.clear()
         this.levels=levels.filter(w=>w<width).concat(width)
       }
       if(this.key!==key){
         this.key=key
-        if(!this.profile.has(key))this.profile.set(key,{index:this.levels.length-1,delay:8})
+        this.renderer=key.split('/')[1]
+        if(!this.profile.has(key)){
+          // Visiting another arena on this display needn't start the
+          // resolution search from scratch. Allow one step for a lighter
+          // scene, with separate histories for each rendering mode.
+          const previous=this.recent.get(this.renderer),top=this.levels.length-1
+          const index=previous==null?top:Math.min(top,previous+1)
+          this.profile.set(key,{index,delay:8})
+        }
         this.mode=this.profile.get(key)
         this.clear()
       }
@@ -51,10 +59,13 @@
           a.probe=Math.min(80,(a.probe||14)*1.4)
         }else{
           this.stable=this.misses?0:this.stable+1
-          if(this.stable>(a.probe||14)&&a.index+1<this.levels.length){
+          // Defer speculative upscaling until the major movement clears.
+          // Keep responding to actual overload even during a crossing.
+          if(!changing&&this.stable>(a.probe||14)&&a.index+1<this.levels.length){
             a.index++;a.delay=12;this.stable=0
           }
         }
+        if(this.stable>=3)this.recent.set(this.renderer,a.index)
         this.n=this.cost=this.misses=0
       }
       return this.levels[a.index]
@@ -74,7 +85,7 @@
       this.list=new S.BatchList()
       this.rig=new S.Rig()
     }
-    warp(){return smooth(.18,.49,this.change)*(1-smooth(.67,.94,this.change))}
+    warp(){return smooth(.21,.48,this.leg)*smooth(.9,.575,this.leg)}
     state(g){
       const {tick,stage:s,camera:m,scene}=g
       this.g=g;this.scene=scene;this.s=s
@@ -82,23 +93,35 @@
       this.motion=low?.28:1
       this.sec=tick/60;this.t=this.sec*this.motion;this.age=scene.age
       const [start,end]=shifts[s]
+      // Use linear progress for independent cues and eased progress for
+      // the overall palette. Easing twice makes the middle too fast.
+      this.leg=R.fade((this.age-start)/(end-start))
       this.change=smooth(start,end,this.age)
       this.travel=(scene.entered===null?this.age-R.crossing[s]:(tick-scene.entered)/60)*this.motion
       this.finale=smooth(end+5,end+12,this.age)
       this.late=scene.encore===null?0:(tick-scene.encore)/60
       this.reveal=smooth(0,4,this.late)
-      this.ending=min(this.late,7)+max(0,this.late-7)*this.motion
+      // Keep the entrance synced to its cue, then ease to the reduced
+      // cruising speed over a two-second interval centred on seven.
+      const settle=max(0,this.late-6)
+      this.ending=this.late-(1-this.motion)*(settle<2?settle*settle*.25:settle-1)
       this.egg=(tick-scene.secret)/60
       this.pulse=low?0:scene.pulse
       this.afterKO=(tick-scene.koAt)/60
+      this.changing=this.age>=start-1&&this.age<end+2||this.afterKO<1.5||
+        scene.encore!==null&&this.late<8
       this.boost=(tick-scene.superAt)/60
       this.z=m.zoom;this.dx=m.x-480
       const shake=low?0:g.shake,t=this.t
+      // Broad suspension travel follows the route. A fast vibration here
+      // shakes the entire horizon and the fighters along with the deck.
+      // Reserve that sharper response for actual impacts.
+      const heave=sin(PI*this.leg)**2
       const lift=s<4||low?0:[
-        1.3*sin(t*3.85)+.48*sin(t*13.6),
-        2.55*sin(t*1.81)+.63*sin(t*4.4),
-        1.13*sin(t*7.82)+.65*sin(t*19),
-        1.85*sin(t*2.08)+this.warp()*sin(t*24)*1.4
+        1.09*sin(t*2.56)+.21*sin(t*7.23)-1.62*heave,
+        2.28*sin(t*1.47)+.29*sin(t*3.78)+1.16*heave,
+        .74*sin(t*5.16)+.16*sin(t*9.17),
+        1.38*sin(t*1.58)+this.warp()*(2.11*sin(this.leg*2*PI)+.32*sin(t*5.14))
       ][s-4]
       this.ox=sin(tick*3.2)*shake
       this.oy=sin(tick*1.75)*shake*.75+lift

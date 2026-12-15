@@ -4,6 +4,10 @@ A three-on-three arcade fighter with eight voiced fighters, eight evolving arena
 
 **[Download Rift Riot.html](Rift%20Riot.html)** and open it in a desktop browser to play offline. On GitHub, choose **Download raw file** on the file page. The single file includes all eight fighters, stages, voices and music. No install or server is required.
 
+**[Watch In Transit · v12](demos/Rift%20Riot%20v12%20-%20In%20Transit.mp4)** for one continuous trip through each arena. [Preview the jump gate in five seconds](docs/jump-gate-v12.webp) or open the [live comparison](demos/transit.html) from a local copy of the repository. Watch v11 and v12 on the same fight clock. Try the [jump gate](demos/transit.html#orbit-break/jump-gate), the [forge shutters](demos/transit.html#furnace-rush/world-forge) or the [approach to the terminal](demos/transit.html#cloud-express/through-the-clouds). Each chapter link loops at half speed.
+
+Select **Fight view** (**V** or **L3**) to bring back the six fighters, their attacks and the original match camera. [Preview the Hadal Lift knockout](docs/leviathan-v12.webp) or [watch the gate crossing during a fight](demos/transit.html#orbit-break/jump-gate/fight). Switching views keeps you on the same frame.
+
 **[Watch Afterglow · v11](demos/Rift%20Riot%20v11%20-%20Afterglow.mp4)** or open **[Light Lab](demos/lighting.html)** from the extracted repository. Drag the divider over Kairo’s shadow, step through the power cut in Neon Ward or choose **Add light** to try your own lighting. [See the eight matched pairs](docs/afterglow.webp).
 
 [![Kairo and Nyx at sunset. The left half shows Base lighting and the right half shows Cinema.](docs/split.webp)](docs/afterglow.webp)
@@ -39,6 +43,8 @@ For the source, videos and soundtracks, choose **Code → Download ZIP** and ext
 ## Explore the arenas
 
 Press **B** at the title screen or arena select to open **Stage Tour**. Use **A/D** to switch arenas, **W/S** to jump among the four chapters, **Enter** to hide or restore the controls and **Esc** to return. On a controller, press R1 or RB to enter. On touchscreens, tap Tour.
+
+In the tour, **C** or **□ / X** cycles through normal, half and quarter speed. **V** or **L1 / LB** advances one frame and holds. Press the speed button to resume. [See what changed in each arena](STAGES.md#stage-transitions).
 
 All eight arenas use **WebGL 2** with **Cinema** lighting by default. The fighters and their moves keep their original pixel grid. Press **G** or **L2 / LT** on the title screen to start at **Orbit Break**. During the tour, at arena select or in a paused fight, the same button cycles through **Cinema**, **Split** and **Base**. The game remembers your last full view. [See the stage guide](STAGES.md#eight-arenas-in-webgl-2).
 
@@ -176,10 +182,13 @@ Lessons 7 and 8 feature a command move and a special-to-hyper combo for the curr
 | [v09 · Orbital Velocity](demos/Rift%20Riot%20v09%20-%20Orbital%20Velocity%20%28Canvas%20vs%20WebGL%29.mp4) | Both renderers at native 720p, new artwork and matched stage animation | 38.65 seconds with *Slingshot*, voices and effects |
 | [v10 · World Tour](demos/Rift%20Riot%20v10%20-%20World%20Tour.mp4) | The first complete 3D stage build, all 32 chapters and eight visitors | 92.95 seconds with all eight stage themes |
 | [v11 · Afterglow](demos/Rift%20Riot%20v11%20-%20Afterglow.mp4) | A lighting wipe, scenery pass and combo on each stage | 92.95 seconds with music, voices and effects |
+| [v12 · In Transit](demos/Rift%20Riot%20v12%20-%20In%20Transit.mp4) | Eight continuous shots following stage changes during CPU matches | 152.25 seconds with all eight themes and stage effects |
 
 The original [root video](Rift%20Riot%20-%20Gameplay.mp4) remains a byte-for-byte match for v02. Each new recording or remix receives a fresh number in `demos/`. Open [the archive](demos/index.html) to switch between recordings, jump to a scene or loop the same location in two versions. The second video starts muted. For v04, select **Finales** and then an arena to see the closing view.
 
 **[Compare v09 and v08](demos/index.html#v09+v08)** to see the visual changes on the same six shots. Use **Loop scene** to repeat a shot in both recordings. For frame-level comparisons of those two renderers, use the [v09 live viewer](demos/orbit.html#blind).
+
+The **[v12 recording](demos/index.html#v12)** follows the stage events of eight seeded matches. The camera pans independently, with the fighters and hit effects hidden. Select **Journeys** or **Finales** in the archive. The [transition player](demos/transit.html) renders both versions on the spot with the same camera, event times and Cinema lighting. Fight view replays the saved inputs on both sides. Both views use the movie’s music and stage sounds.
 
 **[Compare the lighting on a single frame](demos/lighting.html#blind)** with the v11 input replay. The [v11 recording](demos/index.html#v11) includes an opening wipe and an unobstructed look at each arena. Choose **Scenery** in the archive to jump straight to the latter. The v10 tour and v11 reel use different camera moves and stage clocks.
 
@@ -193,15 +202,19 @@ The archive contains edited highlights. The early reels combine planned inputs a
 
 The browser game has no runtime dependencies. Use Node.js 22 or newer for the tooling.
 
-- `npm start` serves the [game](http://127.0.0.1:4173), [Light Lab](http://127.0.0.1:4173/demos/lighting.html), [v09 comparison](http://127.0.0.1:4173/demos/orbit.html#blind) and [replay archive](http://127.0.0.1:4173/demos/) on loopback.
+- `npm start` serves the [game](http://127.0.0.1:4173), [In Transit](http://127.0.0.1:4173/demos/transit.html#orbit-break/jump-gate), [Light Lab](http://127.0.0.1:4173/demos/lighting.html), [v09 comparison](http://127.0.0.1:4173/demos/orbit.html#blind) and [replay archive](http://127.0.0.1:4173/demos/) on loopback.
 - `npm test` runs the combat, replay, audio timing, cue selection and coverage tests.
 - `npm run balance` runs 3,000 CPU matches with the teams switching sides. Use `npm run balance -- 100` for a shorter 100-pair run. The output compares team and lead win rates under CPU play.
 - `npm run art` rebuilds the v06 atlases, portraits, cover and stage textures from the archived sources.
-- `npm run build` regenerates the standalone HTML, Light Lab page, audio indexes and offline source caches.
+- `npm run build` regenerates the standalone HTML, Light Lab and In Transit pages, audio indexes and offline source caches.
 - For browser tests and recording, run `npm install` and `npx playwright install chromium` or set `CHROME_BIN` to an installed Chromium executable. Run `npm run smoke` or `npm run smoke -- --portable` for the standalone build.
 - `npm run devices` checks virtual gamepads and touch input in three emulated phone sizes. Add `-- --portable` to check the standalone build.
 - `npm run soundcheck` checks audio decoding, loop lengths, the jukebox, mixer, browser storage and pause transitions. Add `-- --portable` to check the standalone game.
 - `npm run worldcheck` exercises the animated layers, camera limits, all 32 chapters, reduced motion and saved sightings. Add `-- --portable` to test the standalone build. `npm run stagebook` renders both illustrated stage guides from the built game.
+- `npm run transitioncheck -- --portable --compare` measures adjacent frames against the v11 stages. Use `--reel` for the v12 match clocks, `--stress` for early knockouts and moving cameras or `--long` to follow the late loops and repeat visitors for two minutes per arena. `--low`, `--classic` and `--vector` exercise the other settings. `--out report.json` writes the measurements.
+- `npm run transitcheck -- --portable` checks the controls, cue timing, visitor entrances and exits and the side-by-side player. `npm run stagepace -- --portable --transit` times the same eight fights with fighters and sound on. Add `--sizes` for [chapter timings at 720p, 1080p and 1440p](STAGES.md#transition-performance).
+- `node tools/transitstrip.cjs build/gate.webp` renders a five-second animated preview at 30 fps, with v11 on the left and v12 on the right. Use `node tools/transitstrip.cjs build/leviathan.webp --fight` for the knockout on Hadal Lift. Choose a new file for each export.
+- `npm run demo -- --transit` records a new numbered reel from the [v12 match events](demos/transit-events.js).
 - `npm run pixelcheck` checks the sprite sheets and samples every special, hyper and team lead in both directions and at two zoom levels. It also isolates the 32 special effects and checks the framing of all 56 guide examples. Use `-- --portable` for the standalone file.
 - `npm run orbitcheck` tests WebGL 2, context recovery and the fallback. Add `-- --portable --bench --sizes` to time both modes at 720p, 1080p and 1440p. Use `-- --portable --pace` for frame pacing through the full 1440p replay or `-- --local` for the extracted source over `file://`.
 - `npm run lightcheck` checks the lighting buffers, pixel grid, matched views, constrained devices, replay transport and movable light. `npm run stagepace -- --portable --sizes` times live CPU fights at three display sizes.
@@ -212,7 +225,7 @@ The browser game has no runtime dependencies. Use Node.js 22 or newer for the to
 - `npm run demo -- --voyage` records the eight-stage tour, with a chapter per arena. Add `--proof` for one still per second.
 - `npm run demo -- --compare` captures the archived v09 renderers at each simulation tick. Use Chrome with WebGL 2, FFmpeg and FFprobe. The widescreen MP4 has six chapters.
 - With FFmpeg and FFprobe on the path, `npm run demo` records a new numbered *Second Wind*. Add `-- --spectrum` to render *Full Spectrum* in a WebGL 2 browser, `-- --groove` for *In the Groove*, `-- --living` for the *Living Arenas* edit, `-- --classic` for the 104-second layout or `-- --remix` to publish a new audio mix using a previous *Arcade Mix* picture. All edits use the current engine and audio. Existing MP4s are preserved.
-- `npm run demo -- --proof` captures one still per second. `npm run demo -- --listen` renders a stereo WAV. Set `CAPTURE_DIR` to redirect intermediate files. The recorder refreshes the archive on publication. `npm run library` reindexes the movies and fills missing posters. `npm run archivecheck` needs a browser with H.264 and AAC support.
+- `npm run demo -- --proof` captures one still per second. `npm run demo -- --listen` renders a stereo WAV. Set `CAPTURE_DIR` to redirect intermediate files. The recorder refreshes the archive on publication. `npm run library` reindexes the movies, fills missing posters and extracts the [In Transit soundtrack](demos/audio/v12.m4a) directly from the movie for faster seeking. `npm run archivecheck` needs a browser with H.264 and AAC support.
 - See [AUDIO.md](AUDIO.md) for optional offline audio tools, [ART.md](ART.md) for the original artwork, [the stage art catalog](docs/stage-prompts.md) and [Full Spectrum art](docs/evolution-art.md) for source prompts and paths. Fonts include their Open Font License files in `assets/fonts`.
 
 The game uses a 60 Hz simulation with buffered inputs. An ordinary keyboard may drop certain simultaneous keys when two people share it. Gamepads avoid this hardware limitation. This is a local game without online matchmaking.

@@ -385,26 +385,33 @@
     },0,0,f?.stun?.28:0,dir,1,1)
   }
   function broadcast(s,w){
-    const {t,late,scene,g}=w
-    const y=-92+205*smooth(0,1.65,late)+2*sin(t*1.7)
+    const {t,late,scene,g,low}=w
+    const down=S.glide(0,1.94,late,.29),brake=max(0,late-1.52)
+    const damp=smooth(0,.39,brake)*Math.exp(-1.83*brake)*(low?.18:1)
+    // The shadow reaches the road well before the sign enters the shot.
+    // Begin the hoist beyond the lamp's footprint and brake out of view.
+    const y=-84-248*smooth(.91,-.28,late)**2+197*down
+      +11*damp*sin(5.48*brake)+down*2*sin(t*1.7)
+    const on=smooth(.88,1.25,late),picture=smooth(1.21,1.93,late)
     s.at(320,y,253,()=>{
       for(let d of [-1,1]){
         s.rod([d*96,-211,0],[d*64,-36,0],2.68,ink,METAL)
         s.rod([d*96,-211,-2],[d*64,-36,-2],.83,pink,LAMP)
       }
       s.cut(0,0,0,191,94,16,ink,METAL)
-      s.cut(0,0,-8,181,88,5,pink,SIGN)
+      s.cut(0,0,-8,181,88,5,tint(0x462044,pink,on),SIGN)
       s.cut(0,0,-12,177,84,2,0x070726)
       s.box(0,0,-14,164,73,3,0x36236b,SCREEN)
       s.box(0,28,-16,164,17,1.3,0x170e47,SCREEN)
       for(let i=-6;i<=6;i++)s.rod([11*i,20,-17],[14*i,36,-17],.33,pink,SCREEN)
       for(let i=0;i<3;i++)s.box(0,20+i*6,-17,163,.74,1,blue,SCREEN)
       s.cut(0,-31,-16,164,12,2,ink)
-      s.dot(-72,-31,-18,2.31,cos(t*4)>0?red:0x5b1639,LAMP)
+      s.dot(-72,-31,-18,2.31,tint(0x5b1639,red,.5+.5*cos(t*4)),LAMP)
       s.text('LIVE',-53,-31,-18,7.3,ice)
       s.text(scene.best?scene.best+' HITS':'WARD TV',71,-31,-18,7.3,aqua,LAMP,1)
-      s.light(-36,0,-17,74,36,aqua,.24)
-      s.light(49,0,-17,68,36,pink,.26)
+      s.light(-36,0,-17,74,36,aqua,.24*picture)
+      s.light(49,0,-17,68,36,pink,.26*picture)
+      s.illuminate(0,0,-42,221,0x8477ff,.5*picture,.37)
       if(g.teams){
         const left=g.point(0),right=g.point(1)
         const focus=(left.x+right.x)*.5,zoom=min(.29,105/max(1,abs(left.x-right.x)))
@@ -421,18 +428,51 @@
           s.group(0,0,-23,()=>puppet(s,t,null,-d*(27+15*cos(t*2.2)),21-(u<.9?16*sin(u*PI/.9):0),u>1.81,d,d>0?aqua:pink))
         }
       }
-      s.light(0,mod(t*27,69)-34,-28,88,3,ice,.21)
-      for(let j=-1;j<=1;j++)s.flare(64*j,43,-14,13,pink,.71)
-    },1,0,.05*sin(t*.74))
+      // A narrow line of light opens out to reveal the live picture.
+      // Behind it the miniature fighters keep their real poses and timing.
+      if(picture<1){
+        const h=34.5*(1-picture)
+        for(let d of [-1,1]){
+          s.box(0,d*(34.5-h*.5),-43,159,h,.61,0x0a0921)
+          s.light(0,d*34.5*picture,-45,93,2.5,ice,.88*on*(1-picture))
+        }
+      }
+      const line=mod(t*27,69)-34
+      s.light(0,line,-28,88,3,ice,.21*picture*smooth(34,26,abs(line)))
+      for(let j=-1;j<=1;j++)s.flare(64*j,43,-14,13,pink,.71*smooth(.83,.99,late-.17*(1+j)))
+    },1,0,.05*sin(t*.74),.045*damp*cos(4.77*brake),.83,.83*down)
+  }
+  function traffic(s,w){
+    const {travel,t,low}=w
+    const taxi=866-mod(t*94+412,1208)
+    s.at(taxi,135+12*sin(t*1.64),752,()=>car(s,t,0),.55,.14*cos(t),PI,-.054*cos(t))
+    function drive(x,j=0){
+      if(x<=-362||x>=1012)return
+      const z=260+61*j,size=.91-j*.15
+      const light=smooth(-362,-138,x)*smooth(1012,803,x)
+      s.at(x,atRoad(w,z)-23*size,z,()=>{
+        s.radiance(light,()=>car(s,t,j?2:1))
+      },size,0,.061*cos(t),.008*sin(t*9))
+    }
+    // No car changes routes mid-pass. The two civilian runs have time
+    // to exit before the siren, even on the fastest combat clock.
+    drive(218+316*t)
+    if(!low)drive(1040+(w.age-Riot.crossing[2])*264)
+    if(travel<0)return
+    const start=mod(travel/w.motion*(low?149:315),2410)-366
+    drive(start)
+    drive(start-267,1)
   }
   S.scenes[2]=(s,w)=>{
-    const {t,age,low,travel,reveal,egg}=w
+    const {t,age,low,reveal,egg}=w
     const alarm=smooth(14,18.5,age)
-    const outage=smooth(13,14.45,age)*smooth(17.61,15.93,age)*(low?.61:.91+.063*cos(6*t)+.017*cos(12*t))
+    const level=low?.61:.924+.036*cos(6*t)+.014*cos(12*t)
+    const outage=smooth(13,14.45,age)*smooth(17.61,15.93,age)*level
     const flicker=alarm*(.5+.5*cos(t*3.6))*(low?.42:1)
     const lamp=tint(0x6089ff,0xff2759,flicker)
     w.lighting(shade(lamp,1-outage*.73),shade(0x3c4aa6,1-outage*.87),0x46155e,
       shade(0x024887,1-outage*.76),.0004,[-.54,-.73,-.58],[321,213],.98,outage)
+    w.params.illumination[1]=level
     blocks(s,w);wires(s,w)
     for(let d of [-1,1])for(let i=0;i<4;i++)market(s,w,d,i)
     s.plane(()=>{
@@ -454,8 +494,7 @@
         s.light(x,-2,527*hash(i*73)-85,k*14,3*k,ice,.55*(1-k),0,6)
       }
     })
-    const taxi=789-mod(t*94+335,1106)
-    s.at(taxi,135+12*sin(t*1.64),752,()=>car(s,t,0),.55,.14*cos(t),PI,-.054*cos(t))
+    traffic(s,w)
     if(alarm>.01){
       for(let d of [-1,1]){
         const end=320+202*sin(t*1.54+d*1.58),x=320+d*207
@@ -463,16 +502,10 @@
         s.at((end+x)*.5,137,328,()=>s.light(0,0,0,78,178/Math.cos(a),d<0?blue:pink,alarm*.67,a,2))
       }
     }
-    const run=travel<0?mod(t*316+510,3790)-292:mod(travel*(low?184:315),2410)-465
-    for(let j=0;j<(alarm>.21?2:1);j++){
-      const x=run-j*267
-      if(x< -197||x>880)continue
-      const z=260+61*j,size=.91-j*.15
-      s.at(x,atRoad(w,z)-23*size,z,()=>car(s,t,j?2:1),size,0,.061*cos(t),.008*sin(t*9))
-    }
     if(egg>=0&&egg<9.4){
-      const x=egg*108-130
-      s.at(x,atRoad(w,205)-17.7-1.4*abs(sin(egg*8)),205,()=>courier(s,t),1.22,0,.15,.027*sin(t*7))
+      const x=egg*108-130-53*smooth(1.19,0,egg)
+      s.at(x,atRoad(w,205)-17.7-1.4*abs(sin(egg*8)),205,
+        ()=>s.radiance(smooth(0,.53,egg)*smooth(9.4,8.62,egg),()=>courier(s,t)),1.22,0,.15,.027*sin(t*7))
     }
     if(reveal>0)broadcast(s,w)
     for(let i=0;i<(low?84:412);i++){

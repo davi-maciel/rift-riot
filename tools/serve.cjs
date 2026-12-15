@@ -3,7 +3,7 @@ const { stat } = require('node:fs/promises')
 const { createReadStream } = require('node:fs')
 const { resolve, extname, sep } = require('node:path')
 const root=resolve(__dirname,'..')
-const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.mp3':'audio/mpeg','.woff':'font/woff','.mp4':'video/mp4'}
+const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.mp3':'audio/mpeg','.woff':'font/woff','.mp4':'video/mp4','.m4a':'audio/mp4'}
 
 // Allow the replay archive to jump straight to a fight even over localhost.
 function rangeOf(header,size){

@@ -26,7 +26,7 @@
     }
     return canvas
   }
-  R.load=async function(){
+  R.load=async function({covers=true}={}){
     if(R.Sets?.cinema&&location.protocol==='file:'&&!globalThis.RiftFiles?.['effects.png']){
       await new Promise(done=>{
         const script=document.createElement('script')
@@ -67,7 +67,7 @@
         images['alt'+sheet+i]=colorize(img,null,'hue-rotate(147deg)')
       }
     })
-    R.Sets?.covers(images)
+    if(covers)R.Sets?.covers(images)
     return images
   }
 })(globalThis.Riot)

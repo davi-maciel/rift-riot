@@ -15,6 +15,7 @@
   class Arcade{
     constructor(canvas,images){
       this.paint=new Screens(canvas.getContext('2d',{alpha:false}),images)
+      this.paint.prepareCalls()
       this.sound=new Sound()
       this.renderer='gpu'
       try{if(localStorage.getItem('riot.scenery')==='classic')this.renderer='classic'}catch{}
@@ -41,6 +42,9 @@
       if(screen==='home'){
         this.sound.cut()
         this.sound.music('title')
+      }else if(screen==='tour'){
+        this.tourTick=0;this.cameo=-1;this.clean=false
+        this.tourHold=false;this.tourRate=1;this.tourWait=0;this.tourCut=null
       }else if(['select','stage','assists'].includes(screen)){
         // Let the announcer finish over the last drum fill before the singer.
         this.sound.music('menu',false,R.tracks[1].duration-1.19)
@@ -190,7 +194,6 @@
         if(this.screen==='home'){
           this.returnTo={screen:this.screen,index:this.index}
           this.sound.cut();this.go('tour',7)
-          this.tourTick=0;this.cameo=-1;this.clean=false
           this.sound.music(7)
           this.renderer='gpu'
         }else if(this.screen==='tour'||this.screen==='stage'||this.screen==='pause'){
@@ -205,7 +208,6 @@
       if(key==='tour'&&(this.screen==='home'||this.screen==='stage')){
         this.returnTo={screen:this.screen,index:this.index}
         this.sound.cut();this.go('tour',this.screen==='stage'?this.index:0)
-        this.tourTick=0;this.cameo=-1;this.clean=false
         this.sound.music(this.index);return
       }
       if(this.screen==='studio'){this.deck.command(this,key,index);return}
@@ -260,16 +262,29 @@
           }
           if(dx){
             this.index=wrap(this.index+dx,R.stages.length)
-            this.tourTick=0;this.cameo=-1
+            this.tourTick=0;this.cameo=-1;this.tourCut=null;this.tourWait=0
             this.sound.music(this.index)
           }
           if(dy||key==='phase'){
             const phase=dy?wrap(R.phaseAt(this.index,this.tourTick/60)+dy,R.stages[this.index].phases.length):index
-            const [change,end]=R.shifts[this.index]
-            this.tourTick=[0,change+.5,end+1,R.encoreAt][phase]*60;this.cameo=-1
+            const to=[0,...R.shifts[this.index],R.encoreAt][phase]*60
+            // A deliberate seek has a short directional wipe. Automatic
+            // chapter changes always play through the continuous scene.
+            this.tourCut=!this.tourHold&&!this.lowFX&&Math.abs(to-this.tourTick)>24
+              ?{from:this.tourTick,at:this.elapsed,cameo:this.cameo,reverse:to<this.tourTick}:null
+            this.tourTick=to;this.tourWait=0;this.cameo=-1
+          }
+          if(key==='guide'){
+            if(this.tourHold)this.tourHold=false
+            else this.tourRate=this.tourRate===.25?1:this.tourRate*.5
+            this.tourWait=0
+          }
+          if(key==='watch'){
+            this.tourCut=null;this.tourHold=true
+            this.advanceTour()
           }
           if(key==='random'&&this.sightings&(1<<this.index)){
-            this.cameo=0
+            this.cameo=0;this.tourHold=false
             this.sound.play('select')
           }
           if(ok)this.clean=!this.clean
@@ -389,6 +404,18 @@
         default:return 0
       }
     }
+    advanceTour(){
+      // Advance the outgoing shot on the same ticks as the incoming one.
+      // Changing speed during a wipe must never seek the first view back.
+      if(this.tourCut){
+        this.tourCut.from++
+        if(this.tourCut.cameo>=0)this.tourCut.cameo++
+      }
+      this.tourTick++
+      if(this.tourTick===Math.ceil(R.crossing[this.index]*60))this.sound.play('arrival',{stage:this.index})
+      if(this.tourTick===R.encoreAt*60+R.encoreSound[this.index])this.sound.play('encore',{stage:this.index})
+      if(this.cameo>=0&&++this.cameo===R.encounter[this.index])this.sound.play('sighting',{stage:this.index})
+    }
     update(){
       this.tick++;this.elapsed++
       this.input.controllers()
@@ -405,10 +432,11 @@
       }
       if(this.screen==='versus'&&this.elapsed>=89)this.go('fight')
       if(this.screen==='tour'){
-        this.tourTick++
-        if(this.tourTick===Math.ceil(R.crossing[this.index]*60))this.sound.play('arrival',{stage:this.index})
-        if(this.tourTick===R.encoreAt*60+R.encoreSound[this.index])this.sound.play('encore',{stage:this.index})
-        if(this.cameo>=0&&++this.cameo===R.encounter[this.index])this.sound.play('sighting',{stage:this.index})
+        if(this.tourCut&&this.elapsed-this.tourCut.at>=18)this.tourCut=null
+        if(!this.tourHold){
+          this.tourWait+=this.tourRate
+          if(this.tourWait>=1){this.tourWait=0;this.advanceTour()}
+        }
       }
       if(this.screen!=='fight')return
       const g=this.game
@@ -450,8 +478,8 @@
     window.game=a
     document.querySelector('#loader').remove()
     const recording=location.hash==='#capture'
-    let last=performance.now(),dt=0,ratio=0,dirty=true
-    const interval=1000/60
+    let last=performance.now(),ratio=0,dirty=true
+    const clock=new R.FrameClock()
     const detail=R.Sets?.Detail&&new R.Sets.Detail()
     // The action layer is always 640 x 360. Composite it once, directly
     // into the display's pixel grid, with the HUD drawn at display density.
@@ -470,17 +498,21 @@
       dirty=false
     }
     function animate(time){
-      if(dirty||ratio!==window.devicePixelRatio)fit()
+      const resized=dirty||ratio!==window.devicePixelRatio
+      if(resized)fit()
       if(detail){
         const arena=a.screen==='fight'?a.game?.stage:a.screen==='stage'||a.screen==='tour'?a.index:null
-        a.paint.stageWidth=detail.step(time-last,canvas.width,arena==null?null:arena+'/'+a.renderer)
+        const changing=a.paint.world?.changing||a.screen==='tour'&&!!a.tourCut
+        a.paint.stageWidth=detail.step(time-last,canvas.width,arena==null?null:arena+'/'+a.renderer,changing)
       }
-      dt+=clampElapsed(time-last);last=time
-      while(dt>=interval){a.update();dt-=interval}
-      a.paint.draw(a)
+      const steps=clock.step(time-last)
+      last=time
+      for(let i=0;i<steps;i++)a.update()
+      // A faster monitor may refresh twice or more per tick. Reuse the
+      // canvas between updates unless its backing store just changed.
+      if(steps||resized)a.paint.draw(a)
       requestAnimationFrame(animate)
     }
-    const clampElapsed=ms=>Math.max(0,Math.min(ms,100))
     if(!recording){
       fit()
       const resize=()=>{dirty=true}

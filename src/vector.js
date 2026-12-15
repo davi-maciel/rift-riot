@@ -2,7 +2,7 @@
 // algorithm and a small set of vector primitives. No archived scenery.
 'use strict'
 ;((S)=>{
-  const {MAT,hash,tint,shade,mod,axis,focal,tau,point}=S
+  const {MAT,hash,tint,shade,mod,axis,focal,tau,point,mix,smooth}=S
   const {sin,cos,hypot,abs,min,max,atan2,sqrt}=Math
   const color=c=>'#'+c.toString(16).padStart(6,'0')
   const hue=(a,j)=>((a[j]*255+.5|0)<<16)+((a[j+1]*255+.5|0)<<8)+(a[j+2]*255+.5|0)
@@ -16,44 +16,107 @@
     [0x2c0a36,0xc53a26,0x21081b,0xf04417],
     [0x0b0730,0x4d1882,0x030626,0x48164e]
   ]
+  function throughGate(c,p,w){
+    const {params,change:q,reveal:b,t,low}=w,[x,y,u,v]=params.source
+    const [radius,warp]=params.illumination
+    const front=q<.5
+    if(warp<1){
+      if(front){
+        p.circle(323,1299,1127,'#ff9fbd')
+        p.circle(323,1301,1126,p.grad(0,168,0,303,'#de97dd','#3543ba','#0a194c'))
+        p.glow(493,183,47,'#ff7227')
+      }else{
+        const cx=607-w.pan*.12,cy=196+w.air*.11
+        if(b<1){
+          p.circle(cx,cy,235,p.grad(425,27,554,239,'#64f8f1','#128dae','#21155a'))
+          for(let k=0;k<17;k++)p.circle(cx,cy,421+k*6,k%2?'#b676f2':'#ffa998',2,.13,-.31)
+        }
+        const edge=-36+633*b**1.37
+        if(edge>0){
+          c.save()
+          c.beginPath();c.arc(u,v,edge,0,tau);c.clip()
+          p.rect(0,0,640,360,p.grad(0,0,640,360,'#21054c','#040327','#59194f'))
+          for(let k=0;k<102;k++)p.circle(640*hash(k),hash(k+951)*266,.3+hash(k*4),'#fff5ffac')
+          p.glow(u,v,259,'#ff4204')
+          for(let k=0;k<16;k++){
+            const r=108+k*3.2+3*sin(k*.82+t)
+            p.circle(u,v,r,k%3?'#ff652581':'#ffb456',1.7,.94,-.23)
+          }
+          p.circle(u,v,105,'#ffad23');p.circle(u,v,101,'#070417')
+          for(let k=0;k<22;k++)p.circle(u,v,156+k*9,k%3?'#ff622f':'#ffdf74',2.2,.12,-.21)
+          p.glow(u-119,v+26,41,'#ffae24')
+          c.restore()
+          if(!low)p.circle(u,v,edge,'#ffbc6a',2)
+        }
+      }
+    }
+    if(warp<=0)return
+    c.save()
+    const r=front?radius*.705:max(0,mix(-78,502,1-warp))
+    c.beginPath()
+    if(!front)c.rect(0,0,640,360)
+    c.moveTo(x+r,y)
+    c.arc(x,y,r,0,tau)
+    c.clip('evenodd')
+    c.globalAlpha=front||low?warp:smooth(0,.49,warp)
+    const g=c.createRadialGradient(x,y,0,x,y,471)
+    g.addColorStop(0,'#fcefff');g.addColorStop(.19,'#53baff')
+    g.addColorStop(.54,'#36289f');g.addColorStop(1,'#b239a6')
+    p.rect(0,0,640,360,g)
+    for(let i=0;i<121;i++){
+      const a=i*2.4+t*.087,j=mod(hash(i+17)+t*(.51+.36*hash(i)),1)
+      const k=17+j*j*461,h=k*(1.24+.53*hash(i+31))
+      p.poly([x+k*cos(a),y+k*sin(a),x+h*cos(a),y+h*sin(a)],i%2?'#95f6ff97':'#fc92ffc1',.13+1.82*j)
+    }
+    c.restore()
+  }
   function sky(c,p,w){
     const {s,t,pan,change:q,reveal:b}=w
     const [a,h,i,j]=skies[s],dark=s===4||s===7||s===5?b:0
-    const top=color(tint(tint(a,i,q),0x040528,dark)),bottom=color(tint(tint(h,j,q),0x124070,dark))
+    const mood=s===1?q*(1-b):q
+    const top=color(tint(tint(a,i,mood),0x040528,dark)),bottom=color(tint(tint(h,j,mood),0x124070,dark))
     p.rect(0,0,640,360,p.grad(0,0,0,271,top,bottom))
-    let [x,y,u,v]=w.params.source
+    const [x,y,u,v]=w.params.source
     for(let i=0;i<172;i++){
       const px=mod(hash(i)*752-pan*.071+t*2,751)-53,py=hash(i+417)*283
       p.circle(px,py,.35+hash(i+39)*.83,i%2?'#e6fcff82':'#fdb0e77c')
     }
-    if(s===0||s===1||s===4){
-      if((s===0&&q>.59)||(s===4&&b>.72)){x=u;y=v}
-      const r=s===1?82:s===4?29:q<.6?51:21
-      const col=s===1?color(tint(0xd1e9ff,0xf95917,q*(1-b))):s===0&&q>.6||b>.69?'#a6cdfc':'#ffea92'
-      p.glow(x,y,r*2.2,col+'ba');p.circle(x,y,r,col)
-      if(s===1)p.circle(x+2,y,r*min(.949,q*(1-b)),bottom)
+    if(s===0||s===4){
+      const dusk=s===0?smooth(.12,.95,q):smooth(.01,.64,b)
+      const night=s===0?dusk:smooth(.39,.97,b)
+      const r=s===0?51:mix(18,41,q),dx=s===0?0:-pan*.084,dy=s===0?0:w.air*.097
+      c.save()
+      c.globalAlpha=1-dusk
+      p.glow(x+dx,y+dy,r*2.2,'#ffea92ba');p.circle(x+dx,y+dy,r,'#ffea92')
+      c.globalAlpha=night
+      p.glow(u+dx,v+dy,59,'#81b6ff87')
+      p.circle(u+dx,v+dy,s===0?19:23,'#bcf1ff')
+      if(s===0)p.circle(u+dx+6,v+dy+4,19,top)
+      c.restore()
     }
-    if(s===7){
-      if(q<.63){
-        p.circle(323,1299,1127,'#ff9fbd')
-        p.circle(323,1301,1126,p.grad(0,168,0,303,'#de97dd','#3543ba','#0a194c'))
-        p.glow(493,183,47,'#ff7227')
-      }else if(b<.43){
-        p.circle(607,196,235,p.grad(425,27,554,239,'#64f8f1','#128dae','#21155a'))
-        for(let k=0;k<17;k++)p.circle(607,196,421+k*6,k%2?'#b676f2':'#ffa998',2,.13,-.31)
-      }else{
-        p.glow(u,v,205,'#ff4204');p.circle(u,v,105,'#ffad23');p.circle(u,v,101,'#070417')
-        for(let k=0;k<18;k++)p.circle(u,v,161+k*9,k%3?'#ff622f':'#ffdf74',1.8,.12,-.21)
-      }
+    if(s===1){
+      const transit=w.params.illumination[0]
+      p.glow(x,y,182,color(tint(0xd1e9ff,0xf95917,mood))+'ba')
+      p.circle(x,y,84,'#cbe9ff')
+      c.save()
+      c.beginPath();c.arc(x,y,82,0,tau);c.clip()
+      p.circle(x+169.68*transit,y-10.08*transit,79,p.grad(x,y-82,x,y+82,'#5c1856','#df491b'))
+      c.restore()
+      p.circle(x,y,99,color(tint(0x8d94ff,0xfa5835,mood)),1.1)
     }
-    if(s===6&&q>.54){
+    if(s===7)throughGate(c,p,w)
+    if(s===6&&q>.25){
+      c.save()
+      c.globalAlpha=smooth(.25,.71,q)*smooth(1.57,.93,w.ending)
       p.poly([x-246,238,x-20,y,x+26,y,x+253,234],'#400e1c')
       for(let i=0;i<29;i++)p.poly([x-14+i,y,x-211+i*16,237],i%2?'#7f2023':'#ef521d',2)
+      p.glow(x,y,101,'#ffbc42')
+      c.restore()
     }
     if(s===3||s===4){
       for(let k=0;k<35;k++){
         const x=mod(hash(k)*1096-t*13-34,1020)-210,y=66+199*hash(k+43)
-        p.glow(x,y,119,b>.57?'#496ee683':'#fff5ff91')
+        p.glow(x,y,119,color(tint(0xfff5ff,0x496ee6,s===4?b:0))+'89')
       }
     }
     if(s===5)for(let n=-3;n<=3;n++)p.poly([x,-16,x+56*n+34,276,x+56*n-24,276],'#8dddff16')
@@ -79,10 +142,19 @@
     if(x+rad< -8||x-rad>648||y+rad< -8||y-rad>368||rad<.32)return
     let base=hue(a,j+12)
     if(n==='light'){
-      if(l<.15||sx<.52||sy<.42)return
+      if(l<.025||sx<.52||sy<.42)return
       const r=max(sx,sy),val=color(base)
-      c.globalAlpha=min(1,l)*(k===5||k===1?.74:.42)
-      if(k===0||k===8||k===3||k===9)p.glow(x,y,r,val)
+      c.globalAlpha=smooth(.025,.15,l)*min(1,l)*(k===5||k===1?.74:.42)
+      if(w.s===2)c.globalAlpha*=1-w.params.illumination[2]*.8
+      if(k===0||k===8||k===3||k===9){
+        if(abs(sx-sy)<1)p.glow(x,y,r,val)
+        else{
+          c.save()
+          c.translate(x,y);c.rotate(atan2(Y,X));c.scale(sx/r,sy/r)
+          p.glow(0,0,r,val)
+          c.restore()
+        }
+      }
       else if(k===2||k===7||k===11)p.poly([x-A,y-B,x+A+X,y+B+Y,x+A-X,y+B-Y],val+'86')
       else if(k!==13)p.circle(x,y,sx,val,k===1||k===6||k===10?.64:0,sy/sx,atan2(Y,X))
       c.globalAlpha=1

@@ -41,14 +41,14 @@
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap)
     return id
   }
-  function target(gl,slot,w,h,depth=false,format=gl.RGBA8,mips=!depth){
+  function target(gl,slot,w,h,{depth=false,format=gl.RGBA8,mips=!depth,check=true}={}){
     const fbo=gl.createFramebuffer()
     gl.bindFramebuffer(gl.FRAMEBUFFER,fbo)
     const image=texture(gl,slot,w,h,format,mips?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR)
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,image,0)
     const z=depth?texture(gl,slot+1,w,h,gl.DEPTH_COMPONENT24,gl.NEAREST):null
     if(z)gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,z,0)
-    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Arena framebuffer unavailable')
+    if(check&&gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Arena framebuffer unavailable')
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
     return {fbo,image,z,w,h,slot}
   }
@@ -117,7 +117,7 @@
       this.hdr=!!gl.getExtension('EXT_color_buffer_float')
       const inputs=this.inputs={grain:0,paths:1,mirror:2,scatter:3,image:4,depthMap:5,
         blockers:6,aerial:7,bodies:8,actionInk:9,litInk:10,halation:11,material:12,scaled:13}
-      this.sky=program(gl,S.fullscreen,S.sky(),inputs)
+      this.sky=program(gl,define(S.fullscreen,'DOME'),S.sky(),inputs)
       this.mesh=program(gl,S.solidVertex,S.solidFragment,inputs)
       this.effects=program(gl,S.solidVertex,S.particleFragment,inputs)
       this.final=program(gl,S.fullscreen,S.finish,inputs)
@@ -165,9 +165,15 @@
     }
     resize(displayW,displayH,w,h,lit,paired){
       const {canvas,gl}=this
-      const same=this.main&&canvas.width===displayW&&canvas.height===displayH&&this.main.w===w&&this.main.h===h
+      const display=this.main&&canvas.width===displayW&&canvas.height===displayH
+      const same=display&&this.main.w===w&&this.main.h===h
       if(!paired||!same){releaseTargets(gl,this.standby);this.standby=null}
       if(same&&this.lightPass===lit)return
+      // A downshift happens when the GPU is already behind. Synchronous
+      // status queries can drain several queued frames at this exact point.
+      // The same formats have worked at a larger size on this display.
+      // Validate every new display, pipeline and increase in dimensions.
+      const check=!(display&&!paired&&this.lightPass===lit&&w<this.main.w&&h<=this.main.h)
       // A/B playback switches pipelines twice per tick. Keep one set of
       // targets per format while comparing, then release the inactive set.
       // Base keeps its original 8-bit clipping and Cinema keeps HDR.
@@ -189,27 +195,28 @@
       for(const name of surfaces)this[name]=null
       if(canvas.width!==displayW)canvas.width=displayW
       if(canvas.height!==displayH)canvas.height=displayH
-      if(gl.drawingBufferWidth!==displayW||gl.drawingBufferHeight!==displayH)throw Error('Insufficient GPU memory for requested display size')
-      if(w<displayW)this.scaled=target(gl,13,w,h,false,gl.RGBA8,false)
+      if(!display&&(gl.drawingBufferWidth!==displayW||gl.drawingBufferHeight!==displayH))throw Error('Insufficient GPU memory for requested display size')
+      if(w<displayW)this.scaled=target(gl,13,w,h,{mips:false,check})
       const format=this.hdr&&lit?gl.RGBA16F:gl.RGBA8
-      this.main=target(gl,4,w,h,true,format)
+      this.main=target(gl,4,w,h,{depth:true,format,check})
       const width=Math.min(800,Math.ceil(w/2)),height=Math.ceil(width*h/w)
-      this.preview=target(gl,2,width,height,false,format)
-      this.glow=target(gl,3,width,height,false,format)
+      const half=slot=>target(gl,slot,width,height,{format,check})
+      this.preview=half(2)
+      this.glow=half(3)
       if(lit){
         const targetImage=this.main
         gl.bindFramebuffer(gl.FRAMEBUFFER,targetImage.fbo)
         targetImage.material=texture(gl,12,w,h,gl.RGBA8,gl.NEAREST)
         gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,targetImage.material,0)
-        if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Surface properties unavailable')
+        if(check&&gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Surface properties unavailable')
         // Blend light into the existing HDR colour attachment with the
         // normal and depth buffers both detached, ready to be sampled.
         targetImage.receive=gl.createFramebuffer()
         gl.bindFramebuffer(gl.FRAMEBUFFER,targetImage.receive)
         gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,targetImage.image,0)
         gl.bindFramebuffer(gl.FRAMEBUFFER,null)
-        this.halation=target(gl,11,width,height,false,format)
-        this.aerial=target(gl,7,Math.ceil(width*.6),Math.ceil(height*.6),false,format,false)
+        this.halation=half(11)
+        this.aerial=target(gl,7,Math.ceil(width*.6),Math.ceil(height*.6),{format,mips:false,check})
       }
       this.lightPass=lit
       gl.viewport(0,0,w,h)
@@ -317,8 +324,8 @@
         this.sunPass(scene,params)
         if(layers)this.inkPass(layers,params)
       }
-      gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND)
-      this.drawTarget(this.main,this.sky,params)
+      gl.bindFramebuffer(gl.FRAMEBUFFER,this.main.fbo)
+      gl.viewport(0,0,sw,sh)
       gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST)
       for(let pass=0;pass<4;pass++){
         if(pass===2)this.copy(this.preview)
@@ -330,6 +337,15 @@
         }
         this.use(pass&1?this.effects:lit?this.cinema.solid:this.mesh,params)
         this.drawBatch(scene,pass)
+        if(pass===0){
+          // Expensive sky rays are visible only where the first solid
+          // pass left the far plane clear. Resolve them before particles
+          // and the reflection capture so both still see the entire sky.
+          if(lit)gl.drawBuffers([gl.COLOR_ATTACHMENT0])
+          gl.depthFunc(gl.EQUAL)
+          this.drawTarget(this.main,this.sky,params)
+          gl.depthFunc(gl.LESS)
+        }
         if(lit&&!(pass&1))this.pointPass(params)
       }
       gl.disable(gl.BLEND);gl.depthMask(true);gl.disable(gl.DEPTH_TEST)

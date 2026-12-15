@@ -200,7 +200,7 @@
           else if(press&B.lk)a.command('ok')
           else if(press&B.hk)a.command('back')
           else if(press&B.a2)a.command('renderer')
-          else if(press&B.a1&&a.screen==='home')a.command('watch')
+          else if(press&B.a1&&(a.screen==='home'||a.screen==='tour'))a.command('watch')
           else if(press&B.skill)a.command('tour')
           else if(press&B.lp)a.command(a.screen==='stage'?'rival':'guide')
           else if(press&B.hp)a.command(a.screen==='stage'?'assists':'random')

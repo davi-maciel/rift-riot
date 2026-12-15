@@ -202,6 +202,41 @@ async function sceneTest(page,url,all=false,ldr=false){
       if(start!==JSON.stringify(g))throw Error('Drawing advanced combat')
       results.push({id,actor,recolored,changed,floor,seams,drift,rebuild,errors,hdr:p.world.gpu.hdr})
     }
+    // The downshift is on the critical path when the GPU is overloaded.
+    // Confirm that it submits work without a synchronous status round trip.
+    // Then validate every attachment independently and compare its pixels
+    // with a regular, fully checked resize to the same resolution.
+    {
+      const gpu=p.world.gpu,{gl}=gpu,check=gl.checkFramebufferStatus
+      const g=fresh(2,15.77)
+      let queries=0
+      const verify=(mode,width,expectChecks)=>{
+        queries=0
+        const {raw}=draw(g,mode,width)
+        if((queries>0)!==expectChecks)throw Error('Unexpected GPU query count at '+mode+' '+width+': '+queries)
+        for(const name of ['main','preview','glow','aerial','halation','scaled']){
+          const buffer=gpu[name]
+          if(!buffer)continue
+          for(const fbo of [buffer.fbo,buffer.receive].filter(Boolean)){
+            gl.bindFramebuffer(gl.FRAMEBUFFER,fbo)
+            if(check.call(gl,gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Incomplete '+name)
+          }
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+        return raw
+      }
+      gl.checkFramebufferStatus=function(...args){queries++;return check.apply(this,args)}
+      try{
+        for(const mode of ['gpu','classic']){
+          draw(g,mode)
+          const a=verify(mode,1088,false)
+          verify(mode,960,false)
+          const b=verify(mode,1088,true)
+          for(let i=0;i<a.length;i++)if(a[i]!==b[i])throw Error('Resize changed pixels on '+mode)
+        }
+        verify('gpu',960,true)
+      }finally{delete gl.checkFramebufferStatus}
+    }
     if(all){
       const g=fresh(0,3.5)
       const before=draw(g,'gpu')
@@ -241,7 +276,7 @@ async function sceneTest(page,url,all=false,ldr=false){
     assert.equal(data.rebuild+data.errors,0,msg)
   }
   console.log((url.startsWith('http')?'HTTP':all?'Portable':'Source file')+' • '+rows.length+
-    ' arenas, '+(rows[0].hdr?'HDR':'8-bit')+', flat actor pixels, aligned split, clean state')
+    ' arenas, '+(rows[0].hdr?'HDR':'8-bit')+', flat actor pixels, aligned split, identical downshift pixels, clean state')
 }
 
 async function run(){

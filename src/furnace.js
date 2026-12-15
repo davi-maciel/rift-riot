@@ -23,7 +23,8 @@
       c+=vec3(1.,.38,.08)*bell((p.y-148.)*.035)*(.18+.52*ash);
       c=mountains(c,uv,rgb(0x73203a),rgb(0x94203d),163.,138.,62.,.08);
       c=mountains(c,uv,rgb(0x561730),rgb(0xb65d46),188.,109.,117.,.14);
-      if(q>.24){
+      if(q>.25){
+        vec3 millSky=c;
         float x=abs(d.x);
         float lava=.86+.18*sin(time*3.4);
         float cone=12.+pow(max(0.,x-36.)*.009,.71)*74.;
@@ -51,6 +52,7 @@
         mountain+=vec3(1.,.23,.042)*bell(r*.022);
         c=mix(c,mountain,ramp(-.4,.4,y+cap));
         c+=vec3(1.,.46,.062)*bell((d.y+2.)*.28)*bell(d.x*.021);
+        c=mix(millSky,c,smoothstep(.25,.62,q));
       }
       c=mountains(c,uv,rgb(0x281127),rgb(0x852432),224.,135.,8.14,.21);
       return c;
@@ -204,10 +206,11 @@
   }
 
   function tunnel(s,w){
-    const {t,change:q}=w
-    const u=smooth(.016,.33,q),v=smooth(.68,.987,q)
-    if(!u||v===1)return
-    const move=(1-u-v)*1108
+    const {t,leg}=w
+    if(leg<=0||leg>=1)return
+    // One rigid hall attached to the track, not two separate wipes. The
+    // axles and pistons now travel with their brackets for the entire shot.
+    const move=1320*(1-2*S.glide(0,1,leg,.17))
     s.at(320+move,142,339,()=>{
       s.box(0,0,76,1530,618,53,0x381a29,DECK)
       for(let j=-4;j<=4;j++){
@@ -220,13 +223,13 @@
         }
       }
       for(let i=-4;i<=4;i++){
-        const x=i*199-mod(109*t,199)
-        if(x+move>758||x+move< -753)continue
+        const x=i*183
+        if(x+move>609||x+move< -786)continue
         s.rod([x,-320,9],[x,271,9],11,bronze,METAL,'drum')
         s.disc(x,83*sin(t*3.3+i),5,19,112,steel,METAL,PI/2)
-        for(let j=-1;j<=1;j++){
+        if(i<4)for(let j=-1;j<=1;j++){
           const y=j*147,r=j?54:89
-          gear(s,t,x+88,y,-10,r,j?12:20,j?0xae5f2e:0xc97b37,j?-t*2.45+.34:t*1.47)
+          gear(s,t,x+91.5,y,-10,r,j?12:20,j?0xae5f2e:0xc97b37,j?-t*2.45+.34:t*1.47)
         }
         girder(s,t,x,-1,-29,29)
       }
@@ -326,31 +329,46 @@
         s.box(0,5,-37,231,11,19,lava,LAMP)
         s.box(0,1,-44,222,5,8,cream,LAMP)
         s.light(0,0,-49,221,39,lava,.97)
-        const smash=dt>=0&&!low?smooth(.71,0,u):0
-        s.illuminate(0,-13,-55,321,0xff761c,.69+1.86*smash,.6)
+        const smash=w.params.illumination[0]
+        s.illuminate(0,-13,-55,321,0xff761c,(.69+1.67*smash)*smooth(1.39,2.31,e),.6)
         for(let d of [-1,1]){
           s.cut(133*d,25,-47,29,24,9,black,GRATE)
           s.disc(132*d,22,-54,7,7,gold,GOLD)
-          if(dt>=0&&u<1.47){
-            s.group(92*d,0,-51,()=>sparks(s,u,31,178,182,spark,d,d))
-            s.flare(69*d,0,-53,94,cream,1.18*smooth(.74,0,u))
-            s.illuminate(69*d,-17,-67,223,0xffec9b,.89*smash,.62)
-          }
+          if(dt>=0&&u<1.68)s.group(92*d,0,-51,()=>sparks(s,u,low?9:31,178,182,spark,d,d))
+          s.flare(69*d,0,-53,94,cream,1.14*smash)
+          s.illuminate(69*d,-17,-67,223,0xffec9b,.86*smash,.62)
         }
       })
     },1,0,0,0,.46,.67)
   }
   function transition(s,w){
-    const k=smooth(0,2.71,w.ending)
-    if(k<=0||k>=1)return
+    const e=w.ending
+    const seal=S.glide(0,1.28,e,.23)-S.glide(1.46,3.01,e,.23)
+    if(seal<=0)return
+    // The overlapping lips stay locked across the cut, including when a
+    // super jump pans the camera to the wall. The stripes cool in sequence.
     for(let d of [-1,1]){
-      const x=320+d*(739-561*sin(k*PI))
+      const x=320+d*(705-459*seal)
       s.at(x,141,289,()=>{
-        s.cut(0,0,0,359,571,41,0x292343,DECK)
-        for(let j=-2;j<=2;j++)girder(s,w.t,j*72,0,-46,44)
-        s.box(0,0,-64,348,47,11,gold,STRIPE)
-        s.box(0,-27,-61,350,4,9,lava,LAMP)
-      })
+        s.box(0,0,0,526,721,41,0x292343,DECK)
+        for(let j=-3;j<=3;j++){
+          const x=j*75,level=smooth(.82+j*d*.083,1.91+j*d*.083,e)
+          const lamp=tint(lava,ice,level)
+          girder(s,w.t,x,0,-46,44)
+          for(let a of [-1,1]){
+            s.box(x,27*a,-67,76,4,9,lamp,LAMP)
+            s.light(x,27*a,-73,59,9,lamp,.72)
+            s.box(x,78*a,-61,17,29,7,black,GRATE)
+            for(let k=-1;k<=1;k++)s.box(x,78*a+6*k,-65,13,2,3,lamp,LAMP)
+          }
+        }
+        s.box(0,0,-64,524,47,11,gold,STRIPE)
+        s.cut(-237*d,0,-73,19,620,23,steel,METAL)
+        const edge=tint(0xff6202,ice,smooth(1.15,1.61,e))
+        s.box(-237*d,0,-87,4,586,3,edge,LAMP)
+        s.illuminate(-235*d,43,-88,269,edge,.43*seal,.4)
+        for(let j=-2;j<=2;j++)s.glow(-237*d,j*63,-92,43,edge,.74*seal)
+      },1,0,0,0,.48,.61)
     }
   }
 
@@ -433,34 +451,39 @@
   }
   S.scenes[6]=(s,w)=>{
     const {t,low,age,pan,air,change:q,reveal:b}=w
-    const forgeTime=w.ending>=1.31
+    const forgeTime=w.ending>=1.36,cool=smooth(.44,2.29,w.ending)
     const vent=[357-pan*.12+18*sin(.39*t),79+air*.13]
-    w.lighting(forgeTime?0x809dff:0xff793a,forgeTime?0x746dac:0x8b536c,0xff4305,
-      forgeTime?0x151342:0xc73928,forgeTime?.00039:.00021,[-.61,-.46,-.54],vent,.39)
+    w.lighting(tint(0xff793a,0x809dff,cool),tint(0x8b536c,0x746dac,cool),0xff4305,
+      tint(0xc73928,0x151342,cool),mix(.00021,.00039,cool),[-.61,-.46,-.54],vent,.39)
+    // Preheat the steel as the jaws come together. Impact and sound keep
+    // their exact tick, while the reflected energy lingers after contact.
+    const dt=w.late-globalThis.Riot.encoreSound[6]/60
+    const contact=dt<0?dt:mod(dt*(low?.45:1)+.29,3.74)-.29
+    w.params.illumination[0]=(low?.24:1)*smooth(-.22,.015,contact)*smooth(.77,.038,contact)
     if(forgeTime)forge(s,w)
     else{
       S.water(s,w,227,0xff671d,469,LAVA)
       if(q<.48)steelworks(s,w)
-      else eruption(s,w)
+      else s.radiance(smooth(.48,.67,q)*(1-smooth(.71,1.31,w.ending)),()=>eruption(s,w))
       tunnel(s,w)
-      if(q<.26){
-        const scale=1-smooth(.05,.26,q)
+      if(w.leg<.4){
+        const ramp=S.glide(.04,.37,w.leg)
         for(let i=0;i<4;i++){
           const x=mod(363*i+441-t*210,1452)-191
           if(x< -151||x>821)continue
-          s.at(x,260,249,()=>{
+          s.at(x,260+120*ramp,249,()=>{
             s.cut(0,1,0,147,24,32,iron,DECK)
             s.cut(0,-10,0,97,12,28,gold,STRIPE)
             s.line([[-52,-9,0],[0,-43,0],[52,-9,0]],6,black,METAL)
             gear(s,t,-13,-36,-9,34,13,bronze,t*3.85)
             s.flare(37,-18,-11,18,lava,.81)
-          },scale)
+          },1,0,0,-.16*sin(ramp*PI))
         }
       }
     }
     if(w.late>0)transition(s,w)
-    if(w.egg>=0&&w.egg<11.5)firebird(s,w)
-    else welder(s,w)
+    welder(s,w)
+    if(w.egg>=0&&w.egg<11.5)s.radiance(smooth(11.5,10.97,w.egg),()=>firebird(s,w))
     for(let i=0;i<(low?34:120);i++){
       const k=hash(i+75),a=mod(hash(i+765)+t*(.24+.32*k),1)
       const x=mod(hash(i+31)*874-t*69,894)-146+13*sin(a*5+i)

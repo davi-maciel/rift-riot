@@ -84,16 +84,17 @@
       s.line([[x,0,-3],[x-2,-h*.4,-4],[x+osc,-h,-5]],1.61,0x2a8b71,LEAF)
     }
   }
-  function ruins(s,w,q){
+  function ruins(s,w){
     const {t}=w
+    const far=S.glide(.03,.96,w.leg,.29),near=S.glide(0,.87,w.leg,.26)
     for(let d of [-1,1]){
       const x=320+d*271
-      s.at(x-(d>0?141:38),228-1.47*t-q*464,1628,()=>{
+      s.at(x-(d>0?141:38),228-1.47*t-far*486,1628,()=>{
         arch(s,6,t)
         s.put('rock',191,52,0,271,68,44,0x2c586f,ROCK)
         for(let i=0;i<5;i++)s.group(35+i*69,0,-36,()=>reef(s,t+i,i,1))
       },d<0?.94:.82,0,d<0?-.71:-.45,d<0?.036:-.12)
-      s.at(320+d*286,246-4*t-q*361,813,()=>{
+      s.at(320+d*286,246-4*t-near*425,813,()=>{
         arch(s,3,t)
         s.put('rock',91,48,-2,167,51,36,0x346274,ROCK)
         for(let i=0;i<5;i++)s.group(i*37,2,-21,()=>reef(s,t+i,i,1))
@@ -104,16 +105,19 @@
     const {t,change:q,reveal:b}=w
     for(let i=0;i<5;i++){
       const side=i%2===0?1:-1
-      const x=320+side*(322+21*hash(i)+52*b),y=mod(482+i*247-t*36,1235)-211
-      if(y< -163||y>514)continue
+      const lane=482+i*247-t*36
+      const x=320+side*(322+21*hash(i)+52*b),y=mod(lane,1235)-211
+      if(y< -227||y>534)continue
       s.at(x,y,476+i*93,()=>{
         for(let j=0;j<6;j++){
           const r=hash(i*68+j)
           s.put('rock',j*33-68,33+43*r,0,38,52+39*r,31,tint(0x194858,0x231544,q),ROCK,.21,0,.14,i+j)
           s.group(j*33-61,0,-18,()=>reef(s,t+j,j+i,.76+.74*r))
         }
-        if(q<.5)for(let d of [-1,1]){
-          const h=(d===1?84:116)*smooth(.5,.19,q)
+        // A column belongs to its ledge for the whole pass. Later shelves
+        // carry coral only, without collapsing the ruins in mid-water.
+        if(lane>=1235||lane>=0&&i<3)for(let d of [-1,1]){
+          const h=d===1?84:116
           s.group(32*d,-6,0,()=>{
             s.disc(0,-h*.5,0,11,h,0x94a9ac,ROCK,PI/2)
             for(let n=-2;n<3;n++)s.rod([4*n,0,-9],[4*n,-h,-9],1.18,0xb2b3a2,ROCK)
@@ -124,10 +128,48 @@
       },1,0,0,.057*side)
     }
   }
+  // The ledge is seen from underneath as the lift passes the wrecks.
+  // Break up the silhouette into outcrops, hanging fans and air pockets.
+  function shelf(s,w,j){
+    const {t}=w
+    s.put('rock',-18,73,0,175,48,57,0x181933,ROCK,.07,j,-.056)
+    for(let i=0;i<11;i++){
+      const k=i+53*j,r=hash(k+514),v=hash(k+119),x=34*i-176
+      const y=69+17*r,h=33+52*v
+      s.put('rock',x,y,-32,36+r*23,h,27,tint(0x121735,0x214269,v),ROCK,.3*r,i,.21-r*.4,k)
+      s.put('pebble',x+7,y+h*.49,-52,31,h*.55,21,0x142038,ROCK,.11,k,.17-v*.31)
+      for(let a=0;a<5;a++){
+        const u=a*13+k,c=a%3?0x27dce1:0xd14fe3
+        const px=x+31*hash(u+71)-13,py=y+h*(.08+.51*hash(u+116))
+        const pulse=.34+.23*cos(.92*t+u)
+        s.dot(px,py,-73,.91+1.36*hash(41+u),c,GEM)
+        s.glow(px,py,-76,12,c,pulse)
+      }
+      if(i%2===j){
+        const foot=y+h*.73
+        for(let n=0;n<3;n++){
+          const a=n+k,len=24+52*hash(a+738)
+          const reach=b=>[x+7*n+b*12*sin(t*1.41+a+b*3.1),foot+len*b,-57]
+          s.line([reach(0),reach(.25),reach(.5),reach(.75),reach(1)],1.23,0x218591,LEAF)
+          s.dot(...reach(1),1.51,light,GEM)
+        }
+      }
+      if(!w.low)for(let a=0;a<4;a++){
+        const u=mod(t*(.46+r*.32)+hash(i+a*11),1),size=1+2.3*u
+        s.light(x+8*sin(5*u+a),y+h-112*u,-88,size,size,light,.61*sin(PI*u),0,1)
+      }
+    }
+  }
   function wreck(s,w){
-    const {t,change:q,reveal:b}=w
+    const {t,leg,late}=w
     for(let j=0;j<2;j++){
-      s.at(141+j*378,462-268*q-j*39-b*323-1.27*max(0,w.age-27),1228+440*j,()=>{
+      // Follow the mast in from below the deck and the keel all the way
+      // past the lens. The farther wreck trails the nearer one.
+      const enter=S.glide(.08+.07*j,.96+.04*j,leg,.27)
+      const leave=S.glide(.43*j,5.23+.28*j,late,.26)
+      const y=528-334*enter-39*j-538*leave-1.27*max(0,w.age-27)
+      if(y>476||y< -305)continue
+      s.at(141+j*378,y,1228+440*j,()=>{
         s.put('prow',0,0,0,324,84,68,0x452948,PLANK)
         s.put('prow',0,1,-19,326,74,47,0x413252,PLANK)
         for(let i=0;i<3;i++){
@@ -166,7 +208,7 @@
         for(let i=0;i<8;i++){
           s.rod([57+i*7,-144,0],[37+i*12,-48,0],.68,0x1d152c,WOOD)
         }
-        s.put('rock',-19,111,0,246,87,56,0x171535,ROCK)
+        shelf(s,w,j)
         for(let i=0;i<7;i++){
           s.group(i*47-145,42,-53,()=>reef(s,t+i,i,.86))
           s.glow(-117+i*13,-61,-45,16,pink,.44+.31*cos(t*3+i))
@@ -262,7 +304,7 @@
   function sub(s,w){
     const {egg:e,t}=w
     if(e<0||e>12)return
-    const x=83*e-140,y=139+sin(e*1.56)*23+44*cos(e*.9)
+    const x=83*e-140-34*smooth(1.32,0,e),y=139+sin(e*1.56)*23+44*cos(e*.9)
     s.at(x,y,227,()=>{
       s.ball(0,0,0,49,24,22,sun,METAL)
       s.ball(17,-3,0,29,22,23,teal,GLASS)
@@ -314,10 +356,10 @@
     }
   }
   function leviathan(s,w){
-    const {t,pulse,boost,late:e}=w
+    const {t,late:e}=w
     const rise=smooth(1.14,5.9,e)
     const x=320+69*sin((t-3)*.34),y=439-293*rise+11*sin(t*1.6)
-    const danger=pulse>.35||boost<.93
+    const danger=smooth(.03,1,w.scene.alert)*(w.low?.46:1)
     const k=sin(t*2.04)
     if(rise>.07)s.at(x,y,807,()=>{
       s.ball(0,-12,0,78,74+3*k,56,0x611e66,SCALE)
@@ -330,8 +372,8 @@
         s.group(31*d,-4,-44,()=>{
           s.ball(0,0,0,29,27,15,0x1a0c38)
           const blink=1-smooth(.067,.223,abs(mod(t+.37,5.67)-.31))
-          const r=(danger?21.7:18.6)*(1-.976*blink)
-          const iris=danger?light:0xff722e
+          const r=(18.6+3.1*danger)*(1-.976*blink)
+          const iris=tint(0xff722e,light,danger)
           s.ball(0,0,-5,21,r,12,iris,GEM)
           s.ball(-d*2+4*cos(t*1.4),0,-15,5.5,r*.89,3.2,navy,0,.17*d)
           s.dot(-d*3,-5,-19,2.41,ivory,LAMP)
@@ -358,14 +400,14 @@
       }
       s.put('diamond',0,-33,-62,31,42,14,0xa93977,GOLD)
       s.put('diamond',0,-33,-70,19,31,8,light,GEM)
-      s.flare(0,-33,-79,42,light,.65+.23*k+min(1,pulse))
-      s.illuminate(0,-34,-95,185,light,.75+.24*k+min(1,pulse),.48)
+      s.flare(0,-33,-79,42,light,.65+.23*k+.78*danger)
+      s.illuminate(0,-34,-95,185,light,.75+.24*k+.86*danger,.48)
     },1,.07,.13*cos(t*.96),.05*sin(t))
     for(let d of [-1,1])for(let i=0;i<3;i++){
-      const u=smooth(.3+i*.51,3.4+i*.73,e)
-      if(u<.08)continue
+      const u=S.glide(.26+i*.54,3.49+i*.73,e,.36)
+      if(!u)continue
       const a=t*(.91+i*.14)+i*1.13+d*.84
-      s.at(x+d*[164,259,92][i]+14*sin(a),321+(1-u)*237+17*cos(a*1.3),[621,761,391][i],
+      s.at(x+d*[164,259,92][i]+14*sin(a),321+(1-u)*294+17*cos(a*1.3),[621,761,391][i],
         ()=>s.group(0,0,0,()=>arm(s,t,i,d),0,0,d*(.18*sin(a)+.11),-d,1,1),[1.12,.87,.61][i])
     }
   }
@@ -383,8 +425,8 @@
           s.cut(0,y,0,17,3.5,15,0x576a78,METAL)
           s.box(0,y-6,-7,1.83,5.91,2.11,light,LAMP,0,0,0,.64)
         }
-        for(let i=-1;i<3;i++){
-          const a=mod(t*77,417),y=198+139*i-a
+        for(let i=-3;i<=1;i++){
+          const a=mod(t*77,139),y=198+139*i-a
           s.cut(0,y,-3,22,14,16,0x213758,METAL)
           s.box(0,y,-11,16,5,3,0xffa13f,MAT.STRIPE)
         }
@@ -408,8 +450,8 @@
     w.lighting(tint(0x8bf9f5,0x617fe6,deep),tint(0x3b85ba,0x6046b3,deep),tint(0x125893,0x561e7c,deep),
       tint(tint(tint(0x05649a,0x0d174e,deep),0x033a56,b),0x06143a,fog),.00061+.00085*fog,
       [.54,-.84,-.28],[362-w.pan*.088,-83],.34)
-    if(q<.63)ruins(s,w,q)
-    if(q>.19&&b<1)wreck(s,w)
+    if(w.leg<.96)ruins(s,w)
+    if(w.leg>.08&&w.late<5.57)wreck(s,w)
     for(let i=0;i<11;i++){
       const x=-81+hash(i+8)*884+sin(t*.7+i)*24
       s.at(x,104,622+132*i,()=>s.light(0,0,0,36+hash(i)*63,211,light,(1-q)*(.29+.064*sin(t*1.6+i)),.24+.19*sin(i+t*.19),11,i))
@@ -418,10 +460,11 @@
       const x=897-mod(t*.058+i*.315,1)*1063,y=77+i*62+18*cos(t*1.28+i*3.12)
       s.at(x,y,926+i*211,()=>s.group(0,0,0,()=>manta(s,t+i),0,0,0,-1,1,1),.63,.58,.19*cos(t),.14*sin(t*1.7))
     }
-    school(s,w,mod(292+t*57,920)-120,123+sin(t*1.03)*17,924,1,.68,16)
-    if(q<.61){
-      const swim=mod(t+2.65,22),x=-154+swim*59,y=104+sin(t*.85)*15
-      S.swimmer(s,w,x,y,539,1.13*(1-smooth(.34,.61,q)),true,t*.49,.13*cos(t*.83))
+    school(s,w,mod(324+t*57,1050)-152,123+sin(t*1.03)*17,924,1,.68,16)
+    if(w.leg<.87){
+      const ascend=S.glide(.12,.85,w.leg)
+      S.swimmer(s,w,2+59*t+109*ascend,104+sin(t*.85)*15-314*ascend,539,1.13,
+        true,t*.49,.13*cos(t*.83)-.49*sin(PI*ascend))
     }
     ledges(s,w)
     if(q>.08)for(let i=0;i<(w.low?6:14);i++){
@@ -429,23 +472,29 @@
       const x=mod(160+hash(i+404)*825,825)-93+13*cos(t+i)
       s.at(x,y,632+(1-r)*831,()=>jelly(s,t+i,i%3?pink:light),(.34+r*.61)*smooth(.08,.42,q)*(1-b*.42),0,0,.18*cos(t+i))
     }
-    if(q>.65&&b<1){
-      const u=mod(travel,23),x=908-u*74,y=149+23*sin(u*1.2)
-      const k=smooth(.65,.94,q)*(1-b)
-      s.at(x,y,383,()=>s.group(0,0,0,()=>angler(s,t),0,0,0,-1,1,1),1.07*k,.11,.14,.08*sin(u*1.2))
+    if(travel>=0&&w.late<4.1){
+      const flee=S.glide(.17,3.95,w.late,.4),u=mod(travel,23)
+      const x=1161-u*74-253*smooth(0,5,u)-228*flee,y=149+23*sin(u*1.2)-331*flee
+      if(x> -313&&x<1038)s.radiance(smooth(1,.36,flee),()=>s.at(x,y,383,()=>{
+        s.group(0,0,0,()=>angler(s,t),0,0,0,-1,1,1)
+      },1.07,.11,.14,.08*sin(u*1.2)+.64*sin(PI*flee)))
     }
     if(b>0){
       for(let i=0;i<6;i++){
         const x=28+i*114+13*sin(t*.74+i)
-        s.at(x,370-b*162+43*sin(i*5),1603,()=>{
+        const arrive=S.glide(.075*i,4.22+.13*i,w.late,.32)
+        s.radiance(smooth(0,.61,arrive),()=>s.at(x,446-arrive*238+43*sin(i*5),1603,()=>{
           s.rod([0,110,0],[0,0,0],46,0x133751,ROCK,'taper')
           S.smoke(s,t+i,0,0,0,1.57,0x14848a,.24,i)
           s.glow(0,0,0,82,light,.43)
-        })
+        }))
       }
       leviathan(s,w)
     }
     school(s,w,754-mod(87*t+318,1172),209+22*sin(t*.65),314,-1,.99,10)
-    sub(s,w);cables(s,w)
+    // The searchlight and the bubble trail can cross the edge of the
+    // screen a full second before or after the hull itself.
+    s.radiance(smooth(0,.84,w.egg)*smooth(12,11.31,w.egg),()=>sub(s,w))
+    cables(s,w)
   }
 })(globalThis.Riot.Sets)

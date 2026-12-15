@@ -256,13 +256,31 @@
       col+=mix(vec3(1.,.14,.83),vec3(.14,.84,1.),phase)*rays;
       col+=vec3(.33,.71,.97)*ring*(.72+.27*cos(12.*TAU*theta+time));
       col+=vec3(.32,.88,1.)*bell(d*.021);
-      col+=(1.-reduced)*vec3(.31,.39,.48)*bell((progress-.5)*61.);
+      col+=(1.-reduced)*vec3(.18,.26,.33)*bell((progress-.5)*29.);
       return col;
     }
     vec3 sky7(vec2 p){
       float warp=illumination.y;
+      vec2 ray=p-source.xy;
+      float radial=length(ray);
+      // Look through the physical aperture. First see the tunnel inside the
+      // gate, then catch the ringed planet at the vanishing point on exit.
+      float passage=warp;
+      float fringe=0.;
+      if(warp>0.&&warp<1.){
+        float enter=illumination.x*.705;
+        float leave=mix(-78.,502.,1.-warp);
+        if(progress<.5){
+          float window=1.-smoothstep(enter-26.,enter+21.,radial);
+          passage=warp*mix(window,1.,smoothstep(.84,1.,warp));
+        }else{
+          float throat=radial-leave;
+          passage=mix(smoothstep(-89.,89.,throat),warp,.26+.74*reduced);
+          fringe=bell(throat*.061)*sin(warp*PI)*(.22-.19*reduced);
+        }
+      }
       vec3 col=vec3(0.);
-      if(warp<1.){
+      if(passage<1.){
         if(progress<.50)col=earth(p);
         else if(finale<1.){
           vec2 offset=p-source.zw;
@@ -278,18 +296,22 @@
           }
         }else col=singularity(p);
       }
-      if(warp>0.)col=mix(col,tunnel(p),warp);
-      return col;
+      if(passage>0.)col=mix(col,tunnel(p),passage);
+      return col+vec3(.51,.93,1.37)*fringe;
     }
   `
 
 
   const steel=0x53648f,carbon=0x14162e,silver=0xbecce9,copper=0xab6238,gold=0xffb33c,cyan=0x22dbff,red=0xf32e52
   function portal(s,w,x,y,approach){
-    const {t,change:q,age,air}=w,r=60+70*approach+572*smooth(.055,.55,q)
-    if(r>439)return
+    const {t,leg}=w
+    const r=60+70*approach+548*S.glide(.105,.595,leg,.32)
+    w.params.illumination[0]=r
+    // The illuminated inner rim is only 72% of the nominal radius.
+    // Keep it alive until even the far corners have passed inside it.
+    if(r>657)return
     const warp=w.warp()
-    s.at(x,y,2200-1290*approach,()=>{
+    s.radiance(smooth(648,237,r),()=>s.at(x,y,2200-1290*approach,()=>{
       s.ring(0,0,0,91,15,carbon,GRATE)
       s.ring(0,0,6,104,6,steel,COIL)
       s.ring(0,0,-4,101,6,steel,METAL)
@@ -331,13 +353,17 @@
       s.light(0,0,12,89,89,cyan,.86+warp,0,10)
       s.light(0,0,-29,136,136,0x60bfff,.22+warp*.24,0,10)
       s.glow(0,0,-34,113,0x7e22ff,.16+.74*warp)
-    },r/100,.22*cos(t*.51)*(1-approach),(.47-.12*sin(t*.61))*(1-approach),0,0,0)
+    },r/100,.22*cos(t*.51)*(1-approach),(.47-.12*sin(t*.61))*(1-approach),0,0,0))
   }
   function gantry(s,w){
     const lift=1-smooth(4,10,w.age)
     if(!lift)return
+    // At full tracking the opposite tower is still on screen after a
+    // 126-unit slide. Retract along the rail and carry it out past both
+    // camera limits before removing the geometry and its shadows.
+    const slide=1-lift
     for(let d of [-1,1]){
-      s.at(320+d*(276+(1-lift)*126),136+245*(1-lift),230,()=>{
+      s.at(320+d*(276+slide*(126+129*slide)),136+304*slide,230,()=>{
         for(let j=-2;j<=2;j++){
           const y=79*j
           s.cut(0,y,0,43,79,33,0x373655,GRATE)
@@ -481,10 +507,11 @@
     },true)
   }
   function stone(s,w,x,y,z,a,r,i){
-    if(r<1.2||x< -2*r||x>640+2*r||y< -2*r||y>342+2*r)return
+    const margin=2*r+136/(1+z/S.focal)
+    if(r<.52||x< -margin||x>640+margin||y< -margin||y>342+margin)return
     const grey=tint(0x433855,0x8175a1,hash(i*27))
     s.at(x,y,z,()=>{
-      s.put(r<7?'rock':'meteoroid'+i%3,0,0,0,1,.76+hash(i+2)*.28,.79,grey,ROCK,a,a*.67,i,i)
+      s.put('meteoroid'+i%3,0,0,0,1,.76+hash(i+2)*.28,.79,grey,ROCK,a,a*.67,i,i)
       for(let j=0;j<4;j++){
         const b=j*2.4+i,u=.14+hash(j*32+i)*.33
         s.put('pebble',.63*cos(b),.61*sin(b),-.21-.19*hash(i*47+j),u*.8,u*.76,u*.8,
@@ -498,8 +525,8 @@
     const halt=smooth(0,4.6,e),depart=smooth(8.1,11,e)
     const lift=smooth(5,7.2,e),lock=smooth(4,4.7,e)*smooth(8,7.25,e)
     const ux=804-halt*481-578*depart,uy=97+sin(e*2.3)*5-108*depart
-    const px=815-494*smooth(.7,4.94,e),py=191+14*sin(e*1.64)-89*lift
-    if(lift<.97)s.at(px,py,290,()=>{
+    const px=mix(815-494*smooth(.7,4.94,e),ux,lift),py=mix(191+14*sin(e*1.64),uy,lift)
+    if(lift<1)s.at(px,py,290,()=>{
       s.put('pod',0,1,0,11,12,8,silver,METAL)
       s.ball(0,-15,0,13.5,12.8,11.5,0xe2f8ff,METAL)
       s.ball(.5,-15,-6,11.7,9.4,8,0xd78a23,GOLD)
@@ -526,8 +553,11 @@
       }
       s.light(0,87,-12,84,74,0x8bff25,lock*.79,0,2)
       s.flare(0,16,-7,35,0x8dff4a,.64+lock)
-      s.illuminate(0,37,-27,201,0x7eff23,.36+lock,.66)
-      for(let i=0;i<6;i++)s.light(0,21+mod(22*i-e*92,115),-15,18+4*i,5,0xbfff63,lock*.7,0,6)
+      s.illuminate(0,37,-27,201,0x7eff23,.36*smooth(0,.74,e)+lock,.66)
+      for(let i=0;i<6;i++){
+        const a=mod(22*i-e*92,115)/115
+        s.light(0,21+115*a,-15,18+22*a,5,0xbfff63,lock*.7*sin(PI*a),0,6)
+      }
     },1,.13+.12*cos(e),0,-.09*sin(e*2.1)-.21*depart)
   }
   S.scenes[7]=(s,w)=>{
@@ -540,24 +570,39 @@
       .000105,[.7,-.64,-.55],[gx,gy],.61,0,[hx,hy])
     gantry(s,w)
     portal(s,w,gx,gy,approach)
-    if(q<.39){
-      const scale=1-smooth(.09,.39,q)
-      s.at(mod(565+t*31,900)-92,95+sin(t*.77)*26,1240,()=>satellite(s,t),.91*scale,.24*sin(t*.87),.23*cos(t*.39),.22*sin(t*.69))
-      const u=mod(11+t*62,1120)
-      s.at(u-158,245-115*(u/1120)**1.7+sin(t*.85)*8,489,()=>racer(s,t,0xd3453e),1.18*scale,.36*sin(t*1.07),.072,-.12+.055*cos(t*.85))
+    if(w.leg<.51){
+      const coast=S.glide(.035,.46,w.leg),bank=S.glide(.1,.49,w.leg)
+      s.at(mod(605+t*31,980)-132,95+sin(t*.77)*26-273*coast,1240+311*coast,
+        ()=>satellite(s,t),.91-.11*coast,.24*sin(t*.87),.23*cos(t*.39),.22*sin(t*.69))
+      const u=11+t*62
+      s.at(u-158+289*bank,245-115*(u/1120)**1.7+sin(t*.85)*8-407*bank,489+312*bank,
+        ()=>racer(s,t,0xd3453e),1.18-.23*bank,.36*sin(t*1.07),.072,-.12+.055*cos(t*.85)-.84*sin(bank*PI))
     }
     if(q>.62&&b<1){
-      const scale=smooth(.62,.94,q)*(1-b)
-      const x=mod((t-27)*51+279,1488)-265
-      if(x> -280&&x<900)s.at(x,136+sin(t*.41)*19,966,()=>cruiser(s,t),.97*scale,.13+.14*sin(t*.51),-.078,-.047+.03*cos(t*.41))
+      // Bank out of the gravity well as the debris begins to spiral in.
+      // Keep the ships at their real size until they leave the frame.
+      const scale=smooth(.62,.94,q),turn=S.glide(.07,3.88,e,.31)
+      const x=mod(w.travel*51+367*S.glide(.6,.997,w.leg),1830)-510
+      if(x> -367&&x<1160)s.at(x,136+sin(t*.41)*19-358*turn,966,()=>cruiser(s,t),.97,
+        .13+.14*sin(t*.51)+.38*turn,-.078,-.047+.03*cos(t*.41)-.72*turn)
       for(let j=0;j<2;j++){
-        const u=mod(t*111-j*108+580,1511)
-        s.at(u-207,202+31*sin(.007*u)+19*j,312+j*123,()=>racer(s,t),(.62-.13*j)*scale,.62*sin(t*1.3-j),.06,.22*cos(.007*u))
+        const u=mod(w.travel*99-j*83+389,1660)
+        const bank=S.glide(.12+j*.33,3.24+j*.35,e,.34)
+        const launch=smooth(.62+j*.039,.91+j*.046,q)
+        if(launch>0)s.radiance(launch,()=>s.at(mix(gx,u-207,launch),
+          mix(gy,202+31*sin(.007*u)+19*j,launch)-391*bank,312+j*123+1522*(1-launch),
+          ()=>racer(s,t),(.62-.13*j)*launch,.62*sin(t*1.3-j)+.75*bank,.06,.22*cos(.007*u)-.79*bank))
       }
       for(let i=0;i<(low?7:18);i++){
-        const u=hash(i+24),size=10+u*u*52
-        stone(s,w,mod(i*279-t*(21+size*1.08),1262)-203,35+218*hash(i+638)+11*sin(i+t*.82),
-          1640-u*1410,i+t*(.64-u*1.36),size*.5*scale,i)
+        const u=hash(i+24),size=10+u*u*52,speed=21+size*1.08
+        const pull=smooth(.05+u*.95,2.65+u*1.3,e),a=pull*(low?.13:1.07)
+        // Lock the wrapping lane at the onset of the pull. A wrapped rock
+        // must never reappear halfway down an inward arc.
+        const lane=mod(i*279-(t-e*w.motion)*speed,1262)-203
+        const dx=lane-e*w.motion*speed-hx,dy=35+218*hash(i+638)+11*sin(i+t*.82)-hy
+        const scaleOut=(1-pull)*(1-pull*.34)
+        stone(s,w,hx+(dx*cos(a)-dy*sin(a))*(1-pull),hy+(dy*cos(a)+dx*sin(a))*(1-pull),
+          1640-u*1410+418*pull,i+t*(.64-u*1.36)+a,size*.5*scale*scaleOut,i)
       }
     }
     if(b>0){
@@ -569,8 +614,8 @@
       }
       for(let j=0;j<3;j++){
         const u=mod(e-j*.72,14),k=.48+.67*(1+sin(u*.59))*.5
-        if(u<8.5)s.at(-198+115*u,180+69*sin(u*.84)-15*j,260+119*j,()=>racer(s,t,j===2?red:0x2a43ea),
-          .91*k*b,.52*sin(u*1.4),.1,.36*cos(u*.84))
+        if(u<10.8)s.at(-278+124*u,180+69*sin(u*.84)-15*j,260+119*j,()=>racer(s,t,j===2?red:0x2a43ea),
+          .91*k,.52*sin(u*1.4),.1,.36*cos(u*.84))
       }
     }
     rescue(s,w)

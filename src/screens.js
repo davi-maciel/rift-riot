@@ -148,7 +148,7 @@
       const t=(this.now-this.startPreview)/60
       c.save()
       c.translate(0,-23)
-      this.backdrop(R.viewStage(a.index,t+2,Math.min(t,45),-1,this.lowFX))
+      this.backdrop(R.viewStage(a.index,t+2,t+2,-1,this.lowFX))
       this.world.front()
       c.restore()
       this.rect(0,0,640,201,this.grad(0,0,0,197,'#06081dbe','#070b2200','#04052a27','#070620df'))
@@ -187,8 +187,25 @@
     tour(a){
       const t=a.tourTick/60,s=stages[a.index],seen=a.sightings&(1<<a.index)
       const phase=R.phaseAt(a.index,t)
-      this.backdrop(R.viewStage(a.index,t,t,a.cameo/60,this.lowFX))
-      this.world.front()
+      const draw=(seconds,visitor)=>{
+        this.backdrop(R.viewStage(a.index,seconds,seconds,visitor/60,this.lowFX))
+        this.world.front()
+      }
+      const cut=a.tourCut
+      if(cut){
+        // Keep both sides in motion when jumping the playhead. Clip the
+        // actual scenes, including weather and the split-lighting view.
+        const n=a.elapsed-cut.at
+        const c=this.c,dir=cut.reverse?-1:1,edge=320-dir*324
+        const x=320+dir*(768*R.Sets.glide(0,18,n)-384)
+        draw(cut.from/60,cut.cameo)
+        c.save()
+        this.poly([edge,0,x+48,0,x-48,360,edge,360],ink)
+        c.clip();draw(t,a.cameo);c.restore()
+        for(const [d,w,col] of [[0,6,ink],[1,2,s.tint],[-8,1.3,gold]]){
+          this.bar(x-48+d*dir,0,w,360,col,96)
+        }
+      }else draw(t,a.cameo)
       if(a.clean){this.zone(0,0,640,360,'ok');return}
       this.rect(0,0,640,74,this.grad(0,0,0,74,'#060723d9','#07092700'))
       this.bar(-10,11,175,22,ink,8)
@@ -206,14 +223,22 @@
       this.rect(0,253,640,79,this.grad(0,253,0,332,'#07072200','#080625f8'))
       this.big(s.name,24,298,25,cream,'left',4,244)
       this.label(s.track,26,320,10.2,s.tint,'left',212)
+      if(a.tourHold||a.tourRate<1){
+        this.bar(22,260,117,16,ink+'e6',5)
+        this.label(a.tourHold?'Hold':(a.tourRate+'x'),30,268,9.8,gold)
+        this.label('Frame '+a.tourTick,133,268,9.8,cream,'right',68)
+      }
       const slots=365/s.phases.length
+      const marks=[0,...R.shifts[a.index],R.encoreAt,R.encoreAt+6]
       for(let i=0;i<s.phases.length;i++){
         const x=253+slots*i,y=292,on=i===phase
-        this.bar(x,y,slots-7,3,on?gold:'#9185bf',2)
+        this.bar(x,y,slots-7,3,on?'#806344':'#9185bf',2)
+        if(on)this.bar(x,y,Math.max(2,(slots-7)*fade((t-marks[i])/(marks[i+1]-marks[i]))),3,gold,2)
         this.label(s.phases[i],x+(slots-7)/2,y+18,9.2,on?gold:cream,'center',slots-9)
         this.zone(x-2,y-9,slots-1,45,'phase',i)
       }
-      this.footer([['A D','Arena'],['W S','Chapter'],['Enter','Hide UI','ok'],...(seen?[['R','Replay secret','random']]:[]),['Esc','Back','back'],['F','Full','fullscreen']])
+      this.footer([['A D','Arena'],['W S','Chapter'],['C',a.tourHold?'Play':'Speed '+a.tourRate+'x','guide'],['V','Step','watch'],
+        ['Enter','Hide UI','ok'],...(seen?[['R','Replay secret','random']]:[]),['Esc','Back','back'],['F','Full','fullscreen']])
     }
     assists(a){
       this.menuBG()

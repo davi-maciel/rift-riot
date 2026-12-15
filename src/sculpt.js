@@ -7,6 +7,15 @@
   const mod=(x,n)=>(x%n+n)%n
   const mix=(a,b,t)=>a+(b-a)*t
   const smooth=(a,b,x)=>{const u=fade((x-a)/(b-a));return u*u*(3-2*u)}
+  // Integrate a smooth acceleration ramp on both ends of a traverse.
+  // The middle runs at a constant velocity. This keeps long tracking
+  // moves from racing through the frame between two nearly still poses.
+  const glide=(a,b,x,shoulder=.23)=>{
+    const u=fade((x-a)/(b-a)),d=min(u,1-u)
+    if(d>=shoulder)return (u-shoulder*.5)/(1-shoulder)
+    const t=d/shoulder,v=d*t*t*(1-.5*t)/(1-shoulder)
+    return u<.5?v:1-v
+  }
   const tint=(a,b,t)=>{
     t=fade(t)
     return Math.round(mix(a>>16,b>>16,t))*65536+Math.round(mix(a>>8&255,b>>8&255,t))*256+Math.round(mix(a&255,b&255,t))
@@ -259,6 +268,10 @@
       this.rig=type;this.phase=phase;fn(this);this.phase=t;this.rig=r
     }
     layer(n,fn){const k=this.pass;this.pass=n;fn(this);this.pass=k}
+    radiance(value,fn){
+      const prev=this.strength
+      this.strength*=value;fn(this);this.strength=prev
+    }
     put(name,x,y,z,sx,sy,sz,col,kind=0,rx=0,ry=0,rz=0,detail=0,extra=0){
       const b=this.batch(name),i=b.next(),a=b.data
       transform(a,i,this.m,x,y,z,sx,sy,sz,rx,ry,rz)
@@ -289,7 +302,7 @@
     // Camera-facing light volumes. These are analytic functions evaluated
     // in the fragment shader and have no sprite atlas.
     light(x,y,z,rx,ry,c,intensity=1,angle=0,shape=0,k=0){
-      if(intensity<=.002)return
+      if(intensity*this.strength<=.002)return
       const m=this.m,t=point(m,x,y,z),scale=hypot(m[0],m[4],m[8])
       if(t[2]< -focal+20)return
       const b=this.batch('light',this.pass===2?3:1),i=b.next(),a=b.data
@@ -328,6 +341,6 @@
     '9':'43130201103041453606','-':'0343','+':'0343 2125','/':'4006','!':'2024 2526'
   }
   Object.assign(R,{smooth,mix,tau,mod})
-  R.Sets={MAT,Model,models,loft,prism,BatchList,stride,hash,tint,shade,smooth,mix,tau,mod,
+  R.Sets={MAT,Model,models,loft,prism,BatchList,stride,hash,tint,shade,smooth,glide,mix,tau,mod,
     origin,transform,point,norm,cross,axis,focal,scenes:[],skies:[],lightings:[]}
 })(globalThis.Riot)

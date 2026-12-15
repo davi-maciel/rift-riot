@@ -1,0 +1,32 @@
+/* Seek within a stage, independently from the eight arena buttons. */
+#match[aria-pressed=true]{background:var(--aqua);border-color:var(--aqua)}
+#match[aria-busy=true]{cursor:wait;color:var(--aqua)}
+/* Keep the drag handle above the fighters and the centre of the gate. */
+#divider span{top:clamp(17px,10%,30px)}
+.tools button{padding-inline:clamp(7px,1vw,14px)}
+#phases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:9px}
+#phases button{display:flex;gap:9px;justify-content:center;align-items:center;position:relative;min-width:0;padding:7px;background:var(--panel);border:1px solid var(--line);color:var(--paper)}
+#phases small{color:var(--aqua);font-size:11px}
+#phases strong{font:normal clamp(14px,1.2vw,18px)/1.15 ImpactFace,sans-serif;letter-spacing:.025em;transform:skew(-7deg)}
+#phases button[aria-current=true]{background:#28214d;color:var(--gold)}
+#phases button[aria-current=true]::after{content:"";position:absolute;bottom:-1px;left:0;background:var(--gold);height:3px;width:var(--elapsed)}
+#phases button:hover{border-color:var(--aqua)}
+.blind #shoulders,main:fullscreen #phases{display:none}
+@media(max-width:1050px){#phases small{display:none}}
+@media(max-width:700px){
+  #phases{grid-template-columns:repeat(2,1fr);gap:4px;margin-top:6px}
+  #phases button{min-height:36px;padding:4px 0}
+  #phases small{display:block;font-size:9px}
+}
+@media(max-width:390px){#phases small{display:none}}
+@media(min-width:701px) and (max-width:890px),(min-width:1001px) and (max-width:1170px){
+  .tools button{gap:5px;padding-inline:7px}
+}
+@media(max-width:520px){
+  .tools{display:grid;grid-template-columns:repeat(3,1fr)}
+  .modes{grid-area:1/1/2/4;margin-right:69px}
+  .modes button{flex:1}
+  #resolution{grid-area:1/3/2/4}
+  .tools>button svg{display:block;width:15px;height:15px}
+}
+@media(max-width:350px){.tools>button{gap:4px}}

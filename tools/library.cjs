@@ -1,5 +1,5 @@
 // Build the local archive index from the numbered movies. MP4s are strictly
-// inputs to this utility. Only the index and missing single-frame posters change.
+// inputs. Publish only missing posters and soundtracks, then update the index.
 const {execFileSync}=require('node:child_process')
 const fs=require('node:fs')
 const path=require('node:path')
@@ -13,6 +13,7 @@ function details(release,meta){
   const {name,version}=release
   const voyage=name.startsWith('World Tour')
   const lights=name.startsWith('Afterglow')
+  const transit=name.startsWith('In Transit')
   const tour=name.startsWith('Living Arenas')
   const second=name.startsWith('Second Wind')
   const groove=name.startsWith('In the Groove')
@@ -23,7 +24,16 @@ function details(release,meta){
   const initial=version===1&&name.startsWith('Original')
   const classic=name.startsWith('Arcade Mix')
   let cues=[]
-  if(lights){
+  if(transit){
+    // Keep these release times independent of later combat changes.
+    const crossings=[114,1251,2447,3421,4563,5730,6989,8095]
+    const finales=[736,1910,2906,4037,5176,6440,7586,8687]
+    if(meta.chapters.length!==crossings.length)throw Error('Incomplete In Transit chapters')
+    cues=meta.chapters.map((ch,i)=>({
+      label:ch.tags.title.split(' • ')[0],time:+ch.start_time+(i?.42:.24),
+      clean:finales[i]/60,fight:crossings[i]/60,end:+ch.end_time
+    }))
+  }else if(lights){
     const tour=[3.82,15.28,26.15,35.97,47.83,60.43,72.60,84.32]
     const combos=[7.62,18.58,29.12,39.53,52.25,64.63,76.77,87.75]
     if(meta.chapters.length!==tour.length)throw Error('Incomplete lighting reel')
@@ -86,6 +96,7 @@ function details(release,meta){
     cues=(meta.chapters||[]).map(c=>({label:c.tags?.title||'Chapter',time:+c.start_time,fight:+c.start_time}))
   }
   const title=initial?'Original':name
+  if(transit)return {title,caption:'Eight continuous journeys on the fight clock',still:85.51,cues}
   if(lights)return {title,caption:'Base and Cinema lighting across all eight arenas',still:2.89,cues}
   if(voyage)return {title,caption:'All eight rebuilt 3D arenas, from first sight to finale',still:51.59,cues}
   if(velocity)return {title:'Orbital Velocity',caption:'Matched 720p stages with the same flight and camera',still:6.57,cues}
@@ -107,6 +118,20 @@ async function stillFrame(file,out,seconds,scene=false){
   fs.writeFileSync(target,photo,{flag:'wx'})
 }
 
+// The two live scenes render independently. Decoding a third picture just
+// to hear the music can stall a seek near the end of the local movie.
+function soundtrack(movie,version){
+  const name='audio/'+version+'.m4a',target=path.join(dir,name)
+  if(!fs.existsSync(target)){
+    fs.mkdirSync(path.dirname(target),{recursive:true})
+    const tmp=path.join(dir,'.pending-'+process.pid+'-'+version+'.m4a')
+    execFileSync('ffmpeg',['-v','error','-n','-i',movie,'-map','0:a:0',
+      '-map_chapters','-1','-map_metadata','-1','-c:a','copy','-movflags','+faststart',tmp])
+    try{fs.linkSync(tmp,target)}finally{fs.unlinkSync(tmp)}
+  }
+  return name
+}
+
 async function index(){
   fs.mkdirSync(path.join(dir,'posters'),{recursive:true})
   const releases=[]
@@ -121,6 +146,11 @@ async function index(){
     const poster='posters/'+version+'.webp'
     await stillFrame(item.path,poster,Math.min(still,+meta.format.duration*.95))
     for(const [i,cue] of cues.entries()){
+      if(title==='In Transit'){
+        cue.poster='posters/'+version+'-'+(i+1)+'.webp'
+        await stillFrame(item.path,cue.poster,[15.5,36.5,51.5,73.5,85.5,112.5,129.5,149.5][i],'arena')
+        continue
+      }
       if(title==='Afterglow'){
         cue.poster='posters/'+version+'-'+(i+1)+'.webp'
         await stillFrame(item.path,cue.poster,cue.clean+[1.1,1.49,2.34,2.1,1.46,2.11,1.75,1.31][i],'arena')
@@ -138,6 +168,7 @@ async function index(){
       await stillFrame(item.path,cue.poster,cue.time+(end-cue.time)*.53,true)
     }
     const layout=picture.width*9===picture.height*16?{}:{width:picture.width}
+    if(title==='In Transit'&&sound)layout.soundtrack=soundtrack(item.path,version)
     releases.push({version,title,caption,poster,cues,url:encodeURIComponent(path.basename(item.path)),...layout,
       length:+meta.format.duration,sound:sound?(sound.channels===2?'Stereo':'Audio'):'Silent',height:picture.height})
   }

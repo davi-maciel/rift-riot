@@ -81,7 +81,7 @@
         const eclipse=q*(1-b)
         dir=[-.73,-.65,.91]
         tone=tint(0x99caff,0xff7149,eclipse);shade=0x623696
-        gain=1.1;soft=.63;ray=.71;haze=.67;star=.47;reflect=.39
+        gain=1.1-.17*eclipse;soft=.63;ray=.71-.15*eclipse;haze=.67;star=.47;reflect=.39
         this.lamp(112-.58*pan,196+air*.46,113,342,0xf7433b,.58,.3)
         this.lamp(545-.74*pan,105+air*.57,125,311,0xff7251,.62,.52)
       }else if(s===2){
@@ -103,20 +103,20 @@
         gain=1.14;ray=.94;haze=.89;star=.58;soft=.77;reflect=.12
         this.lamp(381+56*sin(t*.72),310,159,380,0x00efd9,.36,.38)
       }else if(s===4){
-        x=mix(x,source[2],b)-.084*pan;y=mix(y,source[3],b)+.097*air
+        const night=smooth(.33,.75,b),clouds=1-.91*sin(night*Math.PI)
+        x=mix(x,source[2],night)-.084*pan;y=mix(y,source[3],night)+.097*air
         dir=[mix(-.78,.53,b),-.72+.29*q-.52*b,1.07]
         tone=tint(tint(0xffeaa7,0xff9963,q),0x79b8ff,b);shade=tint(0x6a659e,0x3a367b,b)
-        spill=low?0:Math.pow(max(0,cos(t*1.29)),54)*b
-        gain=1.16-.36*b+spill*1.19;ray=.83-.29*b;haze=.56+.29*b;star=.72-.41*b;soft=.64;reflect=.31
-        if(spill)this.lamp(sin(t*.648+2)>0?533:103,27,85,813,0x7aaaff,1.13*spill,.92)
+        spill=illumination[0]
+        gain=1.16-.36*b+spill*.87;ray=(.83-.29*b)*clouds;haze=.56+.29*b;star=(.72-.41*b)*clouds;soft=.64;reflect=.31
+        if(spill)this.lamp(illumination[1]+12,27,85,813,0x7aaaff,1.13*spill,.92)
       }else if(s===5){
         dir=[.27,-1.46,.53]
         tone=tint(0x6ffaff,0x677aff,q);shade=tint(0x0b3971,0x3b2989,q)
         gain=1.17-.43*q;soft=.65;ray=.81-.32*q;haze=.88-.29*q;star=0;reflect=.49
         for(const d of [-1,1])this.lamp(320+d*242,291,68,286,0x00cbff,.62+.15*b,.79)
       }else if(s===6){
-        const dt=late-R.encoreSound[6]/60
-        spill=low||dt<0?0:smooth(.73,0,mod(dt,3.74))
+        spill=illumination[0]
         const caldera=smooth(.42,.95,q)*(1-b)
         dir=[.27,-.57,1.03];x=mix(x,318,b);y=mix(y,174,b)
         shade=tint(0x702047,0x36257d,b);tone=tint(0xff883a,0x92a2ff,b)
@@ -161,7 +161,7 @@
   }
   S.BatchList.prototype.illuminate=function(x,y,z,r,color,intensity,mist){
     const m=this.m,k=hypot(m[0],m[4],m[8])
-    this.w.rig.lamp(...point(m,x,y,z),k*r,color,intensity,mist)
+    this.w.rig.lamp(...point(m,x,y,z),k*r,color,intensity*this.strength,mist)
   }
   S.Rig=Rig;S.lampLimit=count
 })(globalThis.Riot)

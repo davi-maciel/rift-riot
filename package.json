@@ -14,6 +14,8 @@
     "devices": "node tools/devices.cjs",
     "demo": "node tools/record.cjs",
     "worldcheck": "node tools/worldcheck.cjs",
+    "transitioncheck": "node tools/transitioncheck.cjs",
+    "transitcheck": "node tools/transitcheck.cjs",
     "library": "node tools/library.cjs",
     "archivecheck": "node tools/archivecheck.cjs",
     "viewcheck": "node tools/viewcheck.cjs",

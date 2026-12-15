@@ -11,7 +11,10 @@
     vec3 sky1(vec2 p){
       vec2 d=p-source.xy;
       float r=length(d)/84.;
-      float eclipse=progress*(1.-finale);
+      // One passage across the lunar disc. At totality the shadow rests
+      // over the moon, then continues out through the opposite limb.
+      float transit=illumination.x;
+      float eclipse=1.-abs(transit);
       float f=ramp(.0,218.,p.y);
       vec3 low=mix(rgb(0x337adb),rgb(0xc54a67),eclipse);
       vec3 c=palette(f,rgb(0x07032d),rgb(0x172273),low);
@@ -29,12 +32,20 @@
         float noise=fbm(tc)+.34*fbm(tc*8.4)+.09*n2(uv*140.);
         vec3 disk=mix(rgb(0x839ef7),vec3(1.21,1.18,1.13),smoothstep(.48,.84,noise));
         disk+=vec3(.34,.86,.83)*pow(1.-z,3.);
-        vec2 mask=d/84.-vec2(1.92*(1.-eclipse),-.12*(1.-eclipse));
+        vec2 mask=d/84.-vec2(2.02,-.12)*transit;
         float cover=1.-smoothstep(.81,.975,length(mask));
         vec3 lava=palette(sat(.36*r+.76*noise),rgb(0x1e0931),rgb(0x710e23),rgb(0xf33710));
         disk=mix(disk,lava*(.72+.29*r),cover);
         disk+=light*1.12*bell((r-1.)*57.);
         c=mix(c,disk,1.-smoothstep(.998,1.009,r));
+      }
+      if(r<1.51){
+        float x=transit*1.012;
+        vec2 edge=vec2(x,-sqrt(max(0.,1.-x*x)));
+        vec2 glint=d-84.*mat2(.998,-.059,.059,.998)*edge;
+        float shine=ramp(.04,.3,abs(x))*ramp(1.,.71,abs(x))*(1.-.64*reduced);
+        c+=shine*vec3(1.,.71,.34)*(bell(length(glint)*.112)
+          +1.5*bell(length(glint*vec2(.065,1.29))));
       }
       vec2 u=p+vec2(cam.x*.036-time*2.,-cam.y*.064);
       vec2 v=vec2(u.x*.008,(u.y+u.x*.21+9.*sin(p.x*.021))*.067);
@@ -367,31 +378,75 @@
     s.glow(14,1,15,97,0xffc345,.53)
     s.illuminate(11,7,-18,151,0xff983b,.87,.36)
   }
+  function procession(s,w){
+    const {travel,t,reveal,low}=w
+    if(travel<0)return
+    for(let i=0;i<(low?10:33);i++){
+      // Start below the waterline. The first group leaves the bridge,
+      // followed by a steady stream of independent, full-size lanterns.
+      const seed=hash(i+49),delay=i<9?i*.31:2.8+(i-9)*.57
+      if(travel<delay)break
+      const a=mod(travel-delay,17.4)
+      const drift=hash(i*22+69),x=32+drift*566+(.5-drift)*a*6+16*sin(.77*t+i)
+      const y=233-19.5*(a-.53*(1-Math.exp(-a/.53)))
+      if(y< -62)continue
+      const c=tint(i%3?0xff5624:0xffae32,i%3?0xf4769b:ice,reveal)
+      s.at(x,y,713+hash(i+5)*443,()=>{
+        s.radiance(smooth(0,1.1,a),()=>S.lantern(s,t+i,0,0,0,2.6+3*seed,c))
+      },1,0,0,0,.83,.39)
+    }
+  }
+  function breach(s,t,x,z,size,elapsed,c){
+    if(elapsed<-.79||elapsed>2.06)return
+    s.at(x,223,z,()=>{
+      const spray=smooth(-.47,.04,elapsed)*smooth(1.25,.13,elapsed)
+      if(spray>0)s.radiance(spray,()=>S.foam(s,t,0,0,0,size,c))
+      for(let j=0;j<3;j++){
+        const a=(elapsed+.79-j*.37)/2.11
+        if(a<=0||a>=1)continue
+        const r=(19+99*a)*size
+        s.light(0,2+j*.79,-1,r,r*.105,c,.82*sin(PI*a),0,6)
+      }
+    },1,0,0,0,.83,.39)
+  }
   function spirits(s,w){
     const {ending:e,t}=w
-    const path=(u,d,i)=>[320+d*(u-.5)*873,253-(169-19*(i%3))*4*u*(1-u)+14*sin(u*9.5+i)]
-    for(const [i,[delay,d,size]] of [[0,1,.87],[1.1,1,.39],[1.66,1,.26],[4.42,-1,.77],[5.58,-1,.37],[6.15,-1,.27]].entries()){
+    for(const [i,[delay,d,size]] of [[0,1,.87],[1.12,1,.39],[1.83,1,.26],[4.46,-1,.77],[5.58,-1,.37],[6.22,-1,.27]].entries()){
       if(e<delay)continue
-      const u=mod(e-delay,14.2)/7.8
-      if(u>1.21)continue
-      const [x,y]=path(u,d,i)
-      const slope=(path(u+.02,d,i)[1]-y)/17.46
-      s.at(x,y,335+56*(i%3),()=>{
-        s.group(0,0,0,()=>koi(s,t+i,i%3),.22*sin(t*2+i),0,0,d,1,1)
-      },size,0,0,Math.atan(slope)*d)
+      const v=i%3,sec=mod(e-delay,14.2)-.9,duration=6.4-.29*v,u=sec/duration
+      const half=244-33*v,h=151-v*25,shine=v===2?ice:0xffb23e
+      const x=a=>320+d*(2*a-1)*half
+      const y=a=>223-4*a*(1-a)*(h+8*sin(8*a+i))
+      // The same curve drives the bank, luminous wake and the two
+      // splashes. Submerged portions are hidden by the actual lake.
+      breach(s,t,x(0),482,size,sec,shine)
+      breach(s,t,x(1),482,size,sec-duration,shine)
+      if(u<-.14||u>1.26)continue
+      if(u<1.15){
+        const slope=(y(u+.01)-y(u-.01))/(.04*half)
+        const z=620-(285-32*v)*sin(PI*u)
+        const glow=smooth(-.11,.11,u)*smooth(1.11,.86,u)
+        s.at(x(u),y(u),z,()=>{
+          s.radiance(glow,()=>s.group(0,0,0,()=>koi(s,t+i,v),.22*sin(t*2+i),0,0,d,1,1))
+        },size,0,0,Math.atan(slope)*d,.83,.39)
+      }
       for(let j=0;j<17;j++){
-        const m=hash(j+51),[dx,dy]=path(u-j*.011-.068,d,i)
-        s.at(dx,dy+13*sin(9*m+t*4),476,()=>{
-          s.light(0,0,0,31*size,.9+4*size*m,i%3===2?ice:0xffb23e,(1-j/18)*.76,.74*(u-.5)*d)
-          s.dot(8*cos(j),9*sin(j),0,1.5*(1-j/18),gold,LAMP)
-        })
+        const m=hash(j+51),a=u-j*.01-.105*size
+        if(a<=0||a>=1)continue
+        const fade=(1-j/18)*smooth(0,.09,a)*smooth(1,.91,a)
+        s.at(x(a),y(a)+11*sin(9*m+t*4),476,()=>{
+          s.light(0,0,0,31*size,.9+4*size*m,shine,.8*fade,Math.atan(2.5*(a-.5))*d)
+          s.dot(8*cos(j),9*sin(j),0,1.52*fade,gold,LAMP)
+        },1,0,0,0,.83,.39)
       }
     }
   }
   function dragon(s,w){
     const {egg:e,t}=w
     if(e<0||e>11.6)return
-    const path=u=>[-111+111*u,100+42*sin(u*1.57+.4)-13*sin(3*u),17*cos(u*1.17)]
+    // The pearl leads the head by 61 units. Start the entire procession
+    // beyond the left wall, including the pearl's projected light.
+    const path=u=>[-111+111*u-118*smooth(1.56,0,u),100+42*sin(u*1.57+.4)-13*sin(3*u),17*cos(u*1.17)]
     const [x,y]=path(e)
     s.at(x,y,355,()=>{
       for(let j=0;j<=30;j++){
@@ -439,17 +494,14 @@
     w.lighting(tint(0xb795ff,0xff9357,eclipse),tint(0x7769bf,0x91769f,eclipse),0x713b69,
       tint(0x303a9d,0x982455,eclipse),.00026,[-.57,-.66,-.39],
       [153-.092*pan,111+.084*air],.37)
+    w.params.illumination[0]=1-q-b
     pilgrimage(s,w)
-    const lit=q*(1-.5*b)
-    for(let i=0;i<(low?8:31);i++){
-      const a=mod(hash(i)+t*.06,1),x=hash(i*22+69)*848-100+13*sin(t*1.14+i)
-      const scale=lit*smooth(0,.09,a)*smooth(1,.92,a)
-      if(scale>.08)s.at(x,247-292*a,736+hash(i)*624,()=>S.lantern(s,t+i,0,0,0,(2.6+3*hash(i+49))*scale))
-    }
+    procession(s,w)
     shrine(s,w)
     for(let i of [-1,1])blossom(s,w,i)
     if(b)spirits(s,w)
-    dragon(s,w);fox(s,w)
+    s.radiance(smooth(0,.5,w.egg),()=>dragon(s,w))
+    fox(s,w)
     for(let i=0;i<(low?22:86);i++){
       const r=hash(i),a=t*(1.74+2.34*r)+i*41
       const y=mod(hash(i*87)*402+t*(24+18*r),416)-49
