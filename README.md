@@ -4,6 +4,16 @@ A three-on-three arcade fighter with eight voiced fighters, eight evolving arena
 
 **[Download Rift Riot.html](Rift%20Riot.html)** and open it in a desktop browser to play offline. On GitHub, choose **Download raw file** on the file page. The single file includes all eight fighters, stages, voices and music. No install or server is required.
 
+**[Download the In Focus viewer](Rift%20Riot%20-%20In%20Focus.html)** to compare all 104 views offline. Choose **Download raw file** and open the file in a browser with WebGL 2. It includes both versions of the scenery and the searchable list of parts. The game and movies are separate downloads.
+
+**[Watch Double Take · v14](demos/Rift%20Riot%20v14%20-%20Double%20Take.mp4)** to see the 3D model changes side by side. Both halves use the same clock and camera. The opening follows the angler’s bite and the Leviathan’s rise on Hadal Lift.
+
+**[Watch In Focus · v13](demos/Rift%20Riot%20v13%20-%20In%20Focus.mp4)** for close-ups of all eight arenas. Open [the model viewer](demos/models.html#angler) from a local copy to compare 104 views with v12. Press **/** to search for a part, **Space** to play and **← →** to step through a movement. Try [the angler’s jaw](demos/models.html#teeth), [the Leviathan’s arms](demos/models.html#leviathan), [the guardian’s fingers](demos/models.html#fingers) or [the pilot under the glass](demos/models.html#pilot).
+
+[![The angler and the Leviathan on Hadal Lift, with v12 on the left and v13 on the right](docs/hadal-v13.webp)](demos/models.html#angler)
+
+[Compare all eight stages](docs/models-v13/overview.webp) · [See them in a fight](docs/models-v13/fights.webp) · [Stage checklists](MODELS.md) · [Mesh inventory](docs/meshes.md) · [Nine-second preview](docs/below-the-deck-v13.webp) · [Live frame timing](STAGES.md#model-performance)
+
 **[Watch In Transit · v12](demos/Rift%20Riot%20v12%20-%20In%20Transit.mp4)** for one continuous trip through each arena. [Preview the jump gate in five seconds](docs/jump-gate-v12.webp) or open the [live comparison](demos/transit.html) from a local copy of the repository. Watch v11 and v12 on the same fight clock. Try the [jump gate](demos/transit.html#orbit-break/jump-gate), the [forge shutters](demos/transit.html#furnace-rush/world-forge) or the [approach to the terminal](demos/transit.html#cloud-express/through-the-clouds). Each chapter link loops at half speed.
 
 Select **Fight view** (**V** or **L3**) to bring back the six fighters, their attacks and the original match camera. [Preview the Hadal Lift knockout](docs/leviathan-v12.webp) or [watch the gate crossing during a fight](demos/transit.html#orbit-break/jump-gate/fight). Switching views keeps you on the same frame.
@@ -32,7 +42,7 @@ For the source, videos and soundtracks, choose **Code → Download ZIP** and ext
 
 **[Watch Second Wind](demos/Rift%20Riot%20v04%20-%20Second%20Wind.mp4)** to see what happens after the first knockout on each stage. **[Watch Living Arenas](demos/Rift%20Riot%20v03%20-%20Living%20Arenas.mp4)** for all eight secret sightings, the opening transitions, eight signature hypers and a team attack. Both videos run at 720p and 60 fps. The game mixes stereo audio from the replay events.
 
-**[Compare recordings](demos/index.html)** in the offline replay archive. Pick two versions and click a shared arena to cue both recordings at that fight. Keep the `demos` folder intact and next to `assets` for the player, fonts and artwork.
+**[Compare recordings](demos/index.html)** in the offline replay archive. Pick two versions and click a shared arena to cue both recordings at that fight. Keep the `demos` folder intact and next to `assets` for the player, fonts and artwork. The live comparisons also use `src`.
 
 **[Hear the cast and music in 59 seconds](docs/Roll%20Call.mp3)** in *Roll Call*, a stereo MP3 with four matchups and all eight signature attacks.
 
@@ -183,10 +193,18 @@ Lessons 7 and 8 feature a command move and a special-to-hyper combo for the curr
 | [v10 · World Tour](demos/Rift%20Riot%20v10%20-%20World%20Tour.mp4) | The first complete 3D stage build, all 32 chapters and eight visitors | 92.95 seconds with all eight stage themes |
 | [v11 · Afterglow](demos/Rift%20Riot%20v11%20-%20Afterglow.mp4) | A lighting wipe, scenery pass and combo on each stage | 92.95 seconds with music, voices and effects |
 | [v12 · In Transit](demos/Rift%20Riot%20v12%20-%20In%20Transit.mp4) | Eight continuous shots following stage changes during CPU matches | 152.25 seconds with all eight themes and stage effects |
+| [v13 · In Focus](demos/Rift%20Riot%20v13%20-%20In%20Focus.mp4) | 35 tracking shots of the creatures, machines and architecture on eight stages | 94.8 seconds with *Overtime on Ninth* and nine stage cues |
+| [v14 · Double Take](demos/Rift%20Riot%20v14%20-%20Double%20Take.mp4) | 28 matched shots of the v12 and v13 models, including the finishing pass on the cruiser, the phoenix and the submarine | 84.2 seconds with *Down in Blue* and nine stage cues |
 
 The original [root video](Rift%20Riot%20-%20Gameplay.mp4) remains a byte-for-byte match for v02. Each new recording or remix receives a fresh number in `demos/`. Open [the archive](demos/index.html) to switch between recordings, jump to a scene or loop the same location in two versions. The second video starts muted. For v04, select **Finales** and then an arena to see the closing view.
 
 **[Compare v09 and v08](demos/index.html#v09+v08)** to see the visual changes on the same six shots. Use **Loop scene** to repeat a shot in both recordings. For frame-level comparisons of those two renderers, use the [v09 live viewer](demos/orbit.html#blind).
+
+In [Double Take](demos/index.html#v14), select **Openings** to start each chapter or **Highlights** to jump to a detail. The version in the player is the recording number. The two labels inside the picture identify the earlier and current models.
+
+The [v13 recording](demos/index.html#v13) starts underwater. Select a chapter to visit another arena. In the [live model viewer](demos/models.html) choose **Both**, **Wipe**, **v12** or **v13**. Drag to pan or move the divider. **Z** toggles the full stage. **P** saves a PNG of the current view.
+
+Press **I** to inspect the new model and click a part. Cyan marks visible surfaces. Amber stripes show where the part continues behind another surface. Try [the angler’s teeth](demos/models.html#teeth/fang), [an arm under the mantle](demos/models.html#leviathan/krakenArmR1) or [the submarine impeller](demos/models.html#sub/impeller). The [mesh tables](docs/meshes.md) link to all 512 stage and mesh combinations, with shared parts listed in every arena where they appear. Use **Model list → Meshes** to search by shape or material. Try **enamel** in the [Hadal Lift directory](demos/models.html#angler/list).
 
 The **[v12 recording](demos/index.html#v12)** follows the stage events of eight seeded matches. The camera pans independently, with the fighters and hit effects hidden. Select **Journeys** or **Finales** in the archive. The [transition player](demos/transit.html) renders both versions on the spot with the same camera, event times and Cinema lighting. Fight view replays the saved inputs on both sides. Both views use the movie’s music and stage sounds.
 
@@ -200,19 +218,27 @@ The archive contains edited highlights. The early reels combine planned inputs a
 
 ## Development
 
-The browser game has no runtime dependencies. Use Node.js 22 or newer for the tooling.
+The browser game has no external runtime dependencies. Use Node.js 22 or newer for the tooling.
 
-- `npm start` serves the [game](http://127.0.0.1:4173), [In Transit](http://127.0.0.1:4173/demos/transit.html#orbit-break/jump-gate), [Light Lab](http://127.0.0.1:4173/demos/lighting.html), [v09 comparison](http://127.0.0.1:4173/demos/orbit.html#blind) and [replay archive](http://127.0.0.1:4173/demos/) on loopback.
-- `npm test` runs the combat, replay, audio timing, cue selection and coverage tests.
+- `npm start` serves the [game](http://127.0.0.1:4173), [In Focus](http://127.0.0.1:4173/demos/models.html), [In Transit](http://127.0.0.1:4173/demos/transit.html#orbit-break/jump-gate), [Light Lab](http://127.0.0.1:4173/demos/lighting.html), [v09 comparison](http://127.0.0.1:4173/demos/orbit.html#blind) and [replay archive](http://127.0.0.1:4173/demos/) on loopback.
+- `npm test` checks combat, replays, audio timing, 3D attachments, moving joints, stage transitions and the model catalog.
 - `npm run balance` runs 3,000 CPU matches with the teams switching sides. Use `npm run balance -- 100` for a shorter 100-pair run. The output compares team and lead win rates under CPU play.
 - `npm run art` rebuilds the v06 atlases, portraits, cover and stage textures from the archived sources.
-- `npm run build` regenerates the standalone HTML, Light Lab and In Transit pages, audio indexes and offline source caches.
+- `npm run build` regenerates the standalone game and model viewer, comparison pages, searchable part list, audio indexes and offline source caches.
+- `npm run inventory` rebuilds the [mesh tables](docs/meshes.md) from the actual render batches. Add `-- --check` to check them without writing.
+- `npm run attachments` looks for detached parts in 544 poses. The final control test deliberately moves one fang in memory and verifies that the detector finds it.
+- `npm run skincheck -- --portable` reads the posed vertices and normals back from WebGL 2 and checks for collapsed or inverted triangles.
+- `npm run modelbook` renders the eight illustrated [model sheets](docs/models-v13) and a [comparison sheet](docs/models-v13/overview.webp). Use `-- --overview` for just the comparison.
+- `npm run modelmap` checks that all 512 links frame their target in the depth buffer. Add `-- --posters` to rebuild the highlighted thumbnails. Use `-- --write` to choose new views and update the map, then rerun `npm run inventory`.
+- `npm run modelcheck` checks all 104 cameras, picking, occlusion, direct links, keyboard and simulated controller input, search, layout and image export. Run `npm run modelcheck -- --portable` to exercise the single-file viewer offline. Add `-- --posters` to the source check to rebuild the viewer thumbnails and paired Hadal Lift stills, then run `npm run build` to update the download.
+- `node tools/modelstrip.cjs build/hadal.webp` renders the nine-second v12 and v13 comparison above at 30 fps. Choose a new path for each export.
+- `npm run demo -- --pair` records a numbered *Double Take* and `npm run demo -- --focus` records *In Focus*. Add `--review` for a private cut in a fresh capture directory. Use `--pair --proof --edges` to check both ends of each shot.
 - For browser tests and recording, run `npm install` and `npx playwright install chromium` or set `CHROME_BIN` to an installed Chromium executable. Run `npm run smoke` or `npm run smoke -- --portable` for the standalone build.
 - `npm run devices` checks virtual gamepads and touch input in three emulated phone sizes. Add `-- --portable` to check the standalone build.
 - `npm run soundcheck` checks audio decoding, loop lengths, the jukebox, mixer, browser storage and pause transitions. Add `-- --portable` to check the standalone game.
-- `npm run worldcheck` exercises the animated layers, camera limits, all 32 chapters, reduced motion and saved sightings. Add `-- --portable` to test the standalone build. `npm run stagebook` renders both illustrated stage guides from the built game.
+- `npm run worldcheck` exercises the animated layers, camera limits, all 32 chapters, reduced motion and saved sightings. Add `-- --portable` to test the standalone build. `npm run stagebook` renders both illustrated stage guides and the [fight camera sheet](docs/models-v13/fights.webp) from the built game. Add `-- --fights` to render just the fights.
 - `npm run transitioncheck -- --portable --compare` measures adjacent frames against the v11 stages. Use `--reel` for the v12 match clocks, `--stress` for early knockouts and moving cameras or `--long` to follow the late loops and repeat visitors for two minutes per arena. `--low`, `--classic` and `--vector` exercise the other settings. `--out report.json` writes the measurements.
-- `npm run transitcheck -- --portable` checks the controls, cue timing, visitor entrances and exits and the side-by-side player. `npm run stagepace -- --portable --transit` times the same eight fights with fighters and sound on. Add `--sizes` for [chapter timings at 720p, 1080p and 1440p](STAGES.md#transition-performance).
+- `npm run transitcheck -- --portable` checks the controls, cue timing, visitor entrances and exits and the side-by-side player. `npm run stagepace -- --portable --transit` times the same eight fights with fighters and sound on. Add `--sizes` for [chapter timings at 720p, 1080p and 1440p](STAGES.md#model-performance). Add `--probe` to investigate long gaps between frames, or `--window` to run in a muted desktop window.
 - `node tools/transitstrip.cjs build/gate.webp` renders a five-second animated preview at 30 fps, with v11 on the left and v12 on the right. Use `node tools/transitstrip.cjs build/leviathan.webp --fight` for the knockout on Hadal Lift. Choose a new file for each export.
 - `npm run demo -- --transit` records a new numbered reel from the [v12 match events](demos/transit-events.js).
 - `npm run pixelcheck` checks the sprite sheets and samples every special, hyper and team lead in both directions and at two zoom levels. It also isolates the 32 special effects and checks the framing of all 56 guide examples. Use `-- --portable` for the standalone file.

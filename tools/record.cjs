@@ -13,6 +13,8 @@ const listen=process.argv.includes('--listen')
 const remix=process.argv.includes('--remix')
 const classic=process.argv.includes('--classic')||remix
 const edits=[
+  ['pair','doubletake','Double Take',9240],
+  ['focus','focus','In Focus',8050],
   ['transit','transit','In Transit',4920],
   ['afterglow','afterglow','Afterglow',7810],
   ['voyage','grandtour','World Tour',7930],
@@ -57,7 +59,7 @@ function chapters(){
         const name=Riot.guideMoves[s.id][s.row].move.name
         add(s.start,s.end,[ch.name,name,arena.name].join(' • '))
       }
-    }else add(ch.start,ch.finish,arena.name+' • '+(groove?'Rift Riot!':arena.track))
+    }else add(ch.start,ch.finish,arena.name+' • '+(layout==='focus'||layout==='pair'?ch.name:groove?'Rift Riot!':arena.track))
   }
   if(fights.at(-1).finish<frames)add(fights.at(-1).finish,frames,parade?'Move viewer controls':'Rift Riot')
   fs.writeFileSync(file,blocks.join('\n')+'\n')
@@ -68,7 +70,7 @@ async function mix(page){
   fs.writeFileSync(path.join(stage,'events.json'),JSON.stringify(events))
   console.log('Audio events:',events.length)
   const bytes=await page.evaluate(async({seconds,rate})=>{
-    const audio=await Riot.renderAudio(window.events,seconds,rate)
+    const audio=await Riot.renderAudio(window.events,seconds,rate,window.recordLevels)
     const L=audio.getChannelData(0),R=audio.getChannelData(1)
     const data=new Float32Array(audio.length*2)
     for(let i=0;i<L.length;i++){data[2*i]=L[i];data[2*i+1]=R[i]}
@@ -102,9 +104,15 @@ async function mix(page){
   result=spawnSync('ffmpeg',['-loglevel','error','-n','-i',movie,'-i',review,...(classic?[]:chapters()),
     '-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','256k','-ar',String(rate),'-t',String(seconds),
     '-movflags','+faststart','-metadata','title=Rift Riot | '+release,'-metadata','artist=Rift Riot',
-    '-metadata',compare?'comment=Orbit Break, Canvas 2D and WebGL 2. Original score: Slingshot.':'comment=Original music. Vocal: CHiAKi (DiffSinger).',rendered],{stdio:'inherit'})
+    '-metadata',layout==='pair'?'comment=Original score: Down in Blue. Matched v12 and v13 cameras.':
+      layout==='focus'?'comment=Original score: Overtime on Ninth. Eight arenas captured in WebGL 2.':
+      compare?'comment=Orbit Break, Canvas 2D and WebGL 2. Original score: Slingshot.':'comment=Original music. Vocal: CHiAKi (DiffSinger).',rendered],{stdio:'inherit'})
   if(result.status!==0)throw Error('Audio mux failed')
   if(fs.statSync(rendered).size>=100*1024*1024)throw Error('Recording exceeds the public repository file limit. Review '+rendered)
+  if(process.argv.includes('--review')){
+    console.log('Review movie:',rendered)
+    return
+  }
   console.log(publish(rendered,release))
   await require('./library.cjs').index()
 }
@@ -119,7 +127,9 @@ async function record(){
     await page.waitForFunction(()=>!!window.game)
     if(compare)await page.addScriptTag({path:path.join(root,'demos/orbit-replay.js')})
     if(layout==='afterglow')await page.addScriptTag({path:path.join(root,'demos/light-replay.js')})
-    if(layout==='transit')for(const file of ['transit-events','transit-replay']){
+    if(layout==='pair')await page.addScriptTag({path:path.join(root,'demos/v12-stages.js')})
+    if(layout==='focus'||layout==='pair')await page.addScriptTag({path:path.join(root,'demos/lenses.js')})
+    if(layout==='transit')for(const file of ['v12-stages','transit-events','transit-replay']){
       await page.addScriptTag({path:path.join(root,'demos/'+file+'.js')})
     }
     if(spectrum)await page.addScriptTag({content:'Riot.spectrumLoad='+tour.load.toString()})
@@ -213,7 +223,9 @@ async function record(){
       return
     }
     if(proof){
-      const list=Array.from({length:Math.ceil(seconds)},(_,i)=>Math.min(frames-1,i*60+31))
+      const list=layout==='pair'&&process.argv.includes('--edges')?
+        fights.flatMap(ch=>ch.shots.flatMap(s=>[s.start+(s.start===0?10:0),s.end-1-(s.end===frames?46:0)])):
+        Array.from({length:Math.ceil(seconds)},(_,i)=>Math.min(frames-1,i*60+31))
       for(const index of list){
         const jpeg=Buffer.from(await page.evaluate(i=>window.capture(i),index),'base64')
         fs.writeFileSync(path.join(shots,String(index).padStart(4,'0')+'.jpg'),jpeg)

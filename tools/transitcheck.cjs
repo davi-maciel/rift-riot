@@ -163,7 +163,7 @@ async function cadence(browser){
 }
 
 async function edges(page){
-  const {count,worst}=await page.evaluate(()=>{
+  const {count,worst,history}=await page.evaluate(()=>{
     const canvas=document.createElement('canvas')
     canvas.width=512;canvas.height=288
     const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
@@ -188,11 +188,24 @@ async function edges(page){
         count++
       }
     }
-    return {count,worst}
+    // A sidewalk used to sample the last camera's reflection texture.
+    // Seek here from two different, brightly lit locations. The result
+    // should be independent of the shot immediately before the seek.
+    let history=0
+    for(const t of [11,53])for(const pan of [-160,160]){
+      pixels(6,29,4,0,0)
+      const a=pixels(2,t,-1,pan,0)
+      pixels(5,3,5,0,0)
+      const b=pixels(2,t,-1,pan,0)
+      for(let j=0;j<a.length;j++)history=Math.max(history,Math.abs(a[j]-b[j]))
+    }
+    return {count,worst,history}
   })
   assert.equal(count,96)
   assert.ok(worst.difference<=5,JSON.stringify(worst))
+  assert.ok(history<=2,'Earlier arena appears in the sidewalk reflection, difference '+history)
   console.log('Verified',count,'visitor boundaries, largest per-channel difference',worst.difference)
+  console.log('Verified independent wet street reflections, largest per-channel difference',history)
 }
 
 async function viewer(page){

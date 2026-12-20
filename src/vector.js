@@ -129,18 +129,30 @@
     for(let i=-12;i<=12;i++)p.poly([left+i*51*zoom,end,left+i*75*zoom,y+77],'#10102487',.68)
     for(let z of [138,98,33,-35,-95])p.rect(0,axis+(y-axis)/(1+z*zoom/focal),640,.78,'#13153083')
   }
-  const linear=new Set(['bar','drum','hub','tip','bell','taper','frond'])
-  const boxes=new Set(['cut','box','soft','pod','cloth','fall'])
-  const lit=new Set([MAT.LAMP,MAT.GEM,MAT.SIGN,MAT.SCREEN])
+  const linear=new Set(['bar','drum','hub','tip','bell','taper','flutedColumn','sponge','funnel','seabedVent','guideRoller'])
+  const boxes=new Set(['cut','box','pod','cloth','fall'])
+  const lit=new Set([MAT.LAMP,MAT.GEM,MAT.SIGN,MAT.SCREEN,MAT.ARCADE,MAT.PHOTON,MAT.PLASMA,MAT.BILLET])
   function draw(p,c,w,item){
     const {b,j,z}=item,{data:a,model:g}=b,n=g.name
     const k=a[j+15],l=a[j+16],u=a[j+17],m=focal/max(39,z+focal)
     const x=(a[j+3]-320)*m+320+w.ox,y=(a[j+7]-axis)*m+axis+w.oy
-    const X=a[j]*m,Y=a[j+4]*m,A=a[j+1]*m,B=a[j+5]*m,Z=a[j+2]*m,V=a[j+6]*m
+    let X=a[j]*m,Y=a[j+4]*m,A=a[j+1]*m,B=a[j+5]*m,Z=a[j+2]*m,V=a[j+6]*m
     const sx=hypot(X,Y,a[j+8]*m),sy=hypot(A,B,a[j+9]*m),sz=hypot(Z,V,a[j+10]*m)
-    const rad=max(sx,sy,sz)*(g.outline?187:1)
+    const rad=max(sx,sy,sz)*(g.extent||(g.outline?187:1))
     if(x+rad< -8||x-rad>648||y+rad< -8||y-rad>368||rad<.32)return
     let base=hue(a,j+12)
+    if(k===MAT.CANOPY){
+      c.globalAlpha=.36
+      p.circle(x,y-6*sx,23*sx,color(base),.088)
+      c.globalAlpha=1
+      return
+    }
+    if(k===MAT.TRACTOR){
+      c.globalAlpha=.34*l
+      p.poly([x-11*sx,y,x+11*sx,y,x+39*sx,y+sy,x-39*sx,y+sy],color(base))
+      c.globalAlpha=1
+      return
+    }
     if(n==='light'){
       if(l<.025||sx<.52||sy<.42)return
       const r=max(sx,sy),val=color(base)
@@ -171,22 +183,88 @@
     if(w.s===2)base=shade(base,1-w.params.illumination[2]*.78)
     if(!lit.has(k)&&z>180)base=tint(base,hue(w.params.haze,0),min(.62,z*w.params.haze[3]*.47))
     const css=color(base)
+    // Differential of the perspective divide. The front edge of a hatch
+    // sits lower than its back edge, even with a level camera. Use exact
+    // endpoint depth below for rods and large curved silhouettes.
+    const dx=(x-320-w.ox)/focal,dy=(y-axis-w.oy)/focal
+    const zx=a[j+8]*m,za=a[j+9]*m,zz=a[j+10]*m
+    X-=dx*zx;Y-=dy*zx;A-=dx*za;B-=dy*za;Z-=dx*zz;V-=dy*zz
     if(n==='torus'||n==='hoop'||n==='loop'){
       if(sx*abs(u)<.36)return
       c.beginPath()
       const m=sx>15?28:12
       for(let i=0;i<=m;i++){
         const ca=cos(tau*i/m),sa=sin(tau*i/m)
-        c.lineTo(x+ca*X+sa*A,y+ca*Y+sa*B)
+        const f=1/max(.1,1+(ca*zx+sa*za)/focal)
+        c.lineTo(x+(ca*X+sa*A)*f,y+(ca*Y+sa*B)*f)
       }
       c.lineWidth=max(.61,sx*2*u);c.strokeStyle=css;c.stroke()
+    }else if(n==='blinkShell'){
+      // The leading edge follows the tilted shell. Undo the hinge
+      // rotation on the return path to trace its stationary outer rim.
+      c.beginPath()
+      for(const side of [1,-1])for(let i=0;i<=24;i++){
+        const q=tau*.5*(i/24-.5)*side,a=sin(q),b=cos(q)
+        const h=side===1?0:b*cos(u),d=side===1?-b:b*sin(u)
+        c.lineTo(x+X*a+A*h+Z*d,y+Y*a+B*h+V*d)
+      }
+      c.fillStyle=css;c.fill()
+    }else if(n==='sucker'){
+      if(sx<.42)return
+      // Preserve the lumen in each flared lip even in profile.
+      for(const r of [1,.54]){
+        c.beginPath()
+        const q=r===1?-.39:-.53
+        for(let i=0;i<=10;i++){
+          const u=r*cos(tau*i/10),v=r*sin(tau*i/10)
+          c.lineTo(x+q*Z+u*X+v*A,y+q*V+u*Y+v*B)
+        }
+        c.fillStyle=r===1?css:'#4a1f54';c.fill()
+      }
+    }else if(g.profile&&g.aperture){
+      c.beginPath()
+      for(const r of [g.aperture,Math.max(...g.profile.map(v=>v[1]))]){
+        for(let i=0;i<=64;i++){
+          const ca=cos(tau*i/64)*r,sa=sin(tau*i/64)*r
+          const x0=x+ca*X+sa*A,y0=y+ca*Y+sa*B
+          if(i)c.lineTo(x0,y0);else c.moveTo(x0,y0)
+        }
+        c.closePath()
+      }
+      c.fillStyle=css;c.fill('evenodd')
+    }else if(g.profile){
+      const len=hypot(Z,V)
+      if(len<sz*.24){
+        const r=Math.max(...g.profile.map(v=>v[1]))
+        p.circle(x,y,sx*r,css,0,sy/sx,atan2(Y,X))
+        return
+      }
+      c.beginPath()
+      for(const d of [-1,1]){
+        for(let i=0;i<g.profile.length;i++){
+          const [q,r]=g.profile[d===-1?i:g.profile.length-1-i]
+          c.lineTo(x+q*Z+d*r*sx*V/len,y+q*V-d*r*sy*Z/len)
+        }
+      }
+      c.fillStyle=css;c.fill()
     }else if(linear.has(n)){
       if(sx<.23)return
-      if(n==='frond')p.poly([x,y,x+.5*X+Z,y+.5*Y+V,x+X,y+Y,x+.5*X-Z,y+.5*Y-V],css)
-      else if(hypot(Z,V)<sx*.56)p.circle(x,y,sx,css)
-      else{
-        c.lineWidth=max(.49,sx*1.92);c.strokeStyle=css
-        c.beginPath();c.moveTo(x-Z*.5,y-V*.5);c.lineTo(x+Z*.5,y+V*.5);c.stroke()
+      const len=hypot(Z,V)
+      if(len<sx*.69&&abs(X*B-Y*A)>.025){
+        c.beginPath()
+        const sides=sx>12?32:12
+        for(let i=0;i<=sides;i++){
+          const ca=cos(tau*i/sides),sa=sin(tau*i/sides)
+          const f=1/max(.1,1+(ca*zx+sa*za)/focal)
+          c.lineTo(x+(ca*X+sa*A)*f,y+(ca*Y+sa*B)*f)
+        }
+        c.fillStyle=css;c.fill()
+      }else if(len>.01){
+        const front=.5/max(.1,1-zz/(2*focal)),back=.5/max(.1,1+zz/(2*focal))
+        const taper=n==='tip'?.01:n==='taper'?.33:n==='bell'?.58:1
+        const vx=V/len*max(.244,sx),vy=-Z/len*max(.244,sx)
+        p.poly([x+front*(-Z+vx*2),y+front*(-V+vy*2),x+front*(-Z-vx*2),y+front*(-V-vy*2),
+          x+back*(Z-vx*2*taper),y+back*(V-vy*2*taper),x+back*(Z+vx*2*taper),y+back*(V+vy*2*taper)],css)
       }
     }else if(boxes.has(n)){
       let r=n==='pod'?1:.5
@@ -209,12 +287,23 @@
       }
     }else if(g.outline){
       c.beginPath()
-      for(const q of g.outline){
+      const span=item.end-item.start+1
+      for(let i=0;i<(span?2*span:g.outline.length);i++){
+        const q=g.outline[!span?i:i<span?item.start+i:g.outline.length-item.end-1+i-span]
         const v=q[0],d=q[1]
         const offset=a[j+18]===1?S.spine(v,a[j+19]):0
-        c.lineTo(x+X*v+A*(d+offset),y+Y*v+B*(d+offset))
+        const depth=q[2]||0,f=1/max(.1,1+(v*zx+(d+offset)*za+depth*zz)/focal)
+        c.lineTo(x+(X*v+A*(d+offset)+Z*depth)*f,y+(Y*v+B*(d+offset)+V*depth)*f)
       }
-      c.fillStyle=css;c.fill()
+      if(g.aperture){
+        c.closePath()
+        for(let i=0;i<=32;i++){
+          const u=g.aperture*cos(i*tau/32),v=g.aperture*sin(i*tau/32)
+          const px=x+u*X+v*A,py=y+u*Y+v*B
+          if(i)c.lineTo(px,py);else c.moveTo(px,py)
+        }
+      }
+      c.fillStyle=css;c.fill(g.aperture?'evenodd':'nonzero')
     }else{
       const r=max(1,sx,sz*.57),h=max(.44,sy)
       const col=r>13?p.grad(x,y-h,x,y+h,color(shade(base,1.24)),css,color(shade(base,.6))):css
@@ -229,15 +318,35 @@
         const j=S.stride*i,a=b.data,z=a[j+11]
         if(z< -444)continue
         if(b.pass===2&&b.model.name==='box'&&a[j]>740&&a[j+10]>187&&a[j+15]!==MAT.SEA&&a[j+15]!==MAT.LAVA)continue
-        const k=items.length,item=list[k]||(list[k]={})
-        item.b=b;item.j=j;item.z=z;items.push(item)
+        const curve=b.model.curve
+        if(curve){
+          // A long arm can pass behind the head, curl toward camera and
+          // cross another arm. Sort short continuous spans, not its pivot.
+          const step=b.model.dynamic?5:curve.count
+          for(let k=0;k<curve.count;k+=step){
+            const item=list[items.length]||(list[items.length]={})
+            item.b=b;item.j=j;item.z=z
+            item.start=k? k-1:0;item.end=min(k+step,curve.count)
+            const v=curve.p[(item.start+item.end)>>1]
+            item.depth=z+a[j+8]*v[0]+a[j+9]*v[1]+a[j+10]*v[2]
+            items.push(item)
+          }
+        }else{
+          const item=list[items.length]||(list[items.length]={})
+          item.b=b;item.j=j;item.z=z;item.depth=z;item.start=0;item.end=-1
+          if(b.model.name==='blinkShell')item.depth-=hypot(a[j+2],a[j+6],a[j+10])
+          // Deck inlays at the same elevation must stay above the tiles
+          // even when the inlay spans several depth rows.
+          if(b.pass===2&&w.s===3&&b.model.name==='cut'&&a[j+10]>45&&a[j]>78)item.depth=134*w.z
+          items.push(item)
+        }
       }
     }
-    items.sort((a,b)=>b.z-a.z)
+    items.sort((a,b)=>b.depth-a.depth)
     let painted=false
     c.lineCap='round'
     for(const item of items){
-      if(!painted&&item.z<=141*w.z){floor(c,p,w);painted=true}
+      if(!painted&&item.depth<=141*w.z){floor(c,p,w);painted=true}
       draw(p,c,w,item)
     }
     if(!painted)floor(c,p,w)

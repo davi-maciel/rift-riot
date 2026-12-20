@@ -61,8 +61,10 @@ function install({width,height,mode,low,stress,reel,long,old}){
     }
     p.begin(frame);p.backdrop(g);p.world.front()
     const w=p.world
-    if(mode!=='vector'&&(!w.gpu||w.fallback||!!w.gpu.stats.cinema!==(mode==='gpu'))){
-      throw Error(w.gpuError||w.gpu?.cinemaError||'Unexpected render path')
+    if(mode!=='vector'&&(!w.gpu||w.fallback||!!w.gpu.stats?.cinema!==(mode==='gpu'))){
+      const state={mode,fallback:w.fallback,cinema:w.gpu?.stats?.cinema,base:w.basic,
+        lost:w.gpu?.lost||w.gpu?.gl.isContextLost(),error:w.gpuError||w.gpu?.cinemaError||w.gpu?.error||w.gpu?.gl.getError()}
+      throw Error(Riot.stages[id].name+' at tick '+frame+' changed render path '+JSON.stringify(state))
     }
     c.drawImage(canvas,0,0,192,108)
     const current=c.getImageData(0,0,192,108).data
@@ -84,6 +86,12 @@ function install({width,height,mode,low,stress,reel,long,old}){
     }
     const result=[]
     for(let i=first;i<=last;i++)result.push(draw(id,i))
+    const gl=p.world.gpu?.gl
+    if(gl&&mode!=='vector'){
+      const error=gl.getError()
+      if(error||gl.isContextLost())throw Error(Riot.stages[id].name+' ticks '+first+'–'+last+' WebGL error '+error+
+        (gl.isContextLost()?' (context lost)':''))
+    }
     return result
   }
   window.gpuVersion=()=>{

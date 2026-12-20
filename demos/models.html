@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#09091f">
+<title>In Focus • Rift Riot</title>
+<link rel="icon" href="../assets/icon.png">
+<link rel="stylesheet" href="models.css">
+</head>
+<body>
+<svg hidden aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <symbol id="play-icon" viewBox="0 0 24 24"><path class="fill" d="M6 2l16 10L6 22Z"/></symbol>
+    <symbol id="pause-icon" viewBox="0 0 24 24"><path class="fill" d="M4 3h6v18H4zM14 3h6v18h-6z"/></symbol>
+    <symbol id="step" viewBox="0 0 24 24"><path class="fill" d="M3 4l13 8-13 8zM17 4h3v16h-3z"/></symbol>
+    <symbol id="full-icon" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+    <symbol id="snap-icon" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="pair-icon" viewBox="0 0 24 24"><path d="M1 5h9v14H1zM14 5h9v14h-9z"/></symbol>
+    <symbol id="cube-icon" viewBox="0 0 24 24"><path d="M12 1 22 6v12l-10 5-10-5V6zM2 6l10 5 10-5M12 11v12"/></symbol>
+    <symbol id="wipe-icon" viewBox="0 0 24 24"><path d="M8 5H2v14h6M16 5h6v14h-6M12 2v20"/></symbol>
+    <symbol id="center-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M1 12h6m10 0h6M12 1v6m0 10v6"/></symbol>
+    <symbol id="lookup-icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></symbol>
+  </defs>
+</svg>
+<main>
+  <header>
+    <a href="../index.html"><img src="../assets/logo.png" alt="Play Rift Riot"></a>
+    <h1>In <em>Focus</em></h1>
+    <button id="find" aria-haspopup="dialog" aria-label="Model list" title="Search models (/)"><svg><use href="#lookup-icon"/></svg><span>Model list</span></button>
+    <a href="index.html#v14">Watch films <span>↗</span></a>
+    <a href="../index.html" class="game">Play game <span>↗</span></a>
+  </header>
+  <nav id="stages" aria-label="Stage"></nav>
+  <section id="desk" aria-label="Live stage comparison">
+    <div class="toolbar">
+      <h2 id="title" aria-live="polite">Lantern angler</h2>
+      <button id="inspect" title="Inspect solid meshes (I)" aria-label="Inspect v13 meshes" aria-pressed="false"><svg><use href="#cube-icon"/></svg><span>Inspect</span></button>
+      <div id="layouts" role="group" aria-label="Comparison mode">
+        <button data-mode="old" title="Previous build">v12</button>
+        <button data-mode="both" aria-pressed="true" title="Side by side"><svg><use href="#pair-icon"/></svg>Both</button>
+        <button data-mode="wipe" title="Drag to compare"><svg><use href="#wipe-icon"/></svg>Wipe</button>
+        <button data-mode="new" title="Current build">v13</button>
+      </div>
+      <div class="zoom" role="group" aria-label="Camera">
+        <button id="out" aria-label="Zoom out" title="Zoom out (−)">−</button>
+        <button id="fit" title="Toggle the full stage (Z)">1×</button>
+        <button id="in" aria-label="Zoom in" title="Zoom in (+)">+</button>
+        <button id="reset" aria-label="Reset camera" title="Reset camera (R)"><svg><use href="#center-icon"/></svg></button>
+      </div>
+    </div>
+    <div id="xray" hidden>
+      <select id="meshes" aria-label="Meshes in this stage"></select>
+      <output id="part" aria-live="polite"></output>
+      <button id="copies" hidden>All</button>
+      <button id="locate" title="Frame this mesh in its clearest shot" hidden>Locate</button>
+      <button id="clear" hidden>Clear</button>
+      <span class="visible">Visible</span><span class="hidden">Hidden</span>
+    </div>
+    <div id="stage" class="both">
+      <div class="panel previous">
+        <canvas id="old" width="1280" height="720" aria-label="v12 stage"></canvas><b>v12</b>
+      </div>
+      <div class="panel current">
+        <canvas id="new" width="1280" height="720" aria-label="v13 stage"></canvas><b>v13</b>
+      </div>
+      <div id="seam"><i>‹ ›</i></div>
+      <input type="range" id="wipe" min="0" max="100" value="50" aria-label="Comparison split">
+      <div id="loading">Lighting the stage…</div>
+    </div>
+    <div class="transport">
+      <button id="play" title="Loop the current shot (Space)" aria-label="Play"><svg><use href="#play-icon"/></svg></button>
+      <button id="back" title="One frame back (←)" aria-label="Previous frame"><svg><use href="#step"/></svg></button>
+      <button id="next" title="One frame forward (→)" aria-label="Next frame"><svg><use href="#step"/></svg></button>
+      <input id="scrub" type="range" min="-90" max="90" value="0" aria-label="Frame within the shot">
+      <output id="stamp" for="scrub" title="Stage time in seconds"></output>
+      <button id="rate" title="Playback speed (C)" aria-label="Playback speed">1×</button>
+      <select id="resolution" aria-label="Render resolution" title="Full stage before zoom">
+        <option value="1280">720p</option>
+        <option value="1920" selected>1080p</option>
+        <option value="2560">1440p</option>
+        <option value="3840">2160p</option>
+      </select>
+      <button id="photo" aria-label="Save frame" title="Save frame (P)"><svg><use href="#snap-icon"/></svg></button>
+      <button id="full" aria-label="Full screen" title="Full screen (F)"><svg><use href="#full-icon"/></svg></button>
+    </div>
+    <div id="notice" role="status" hidden></div>
+  </section>
+  <nav aria-label="Subjects" id="subjects"></nav>
+  <footer>
+    <span id="counter"></span>
+    <span id="hint">Drag to pan &nbsp;·&nbsp; Double-click to reset</span>
+    <button id="keys">Controls <kbd>?</kbd></button>
+  </footer>
+  <dialog id="catalog" aria-labelledby="list-title">
+    <form method="dialog"><button aria-label="Close model list">×</button></form>
+    <div class="list-head">
+      <h2 id="list-title">Model <em>list</em></h2>
+      <div id="directory" role="group" aria-label="Browse by">
+        <button id="assemblies" aria-pressed="true">Shots</button>
+        <button id="components" aria-pressed="false">Meshes</button>
+      </div>
+    </div>
+    <div class="filters">
+      <label><svg><use href="#lookup-icon"/></svg><input type="search" id="query" aria-label="Find a model or part" placeholder="Search" autocomplete="off" autofocus></label>
+      <select id="arena" aria-label="Filter by arena"><option value="">All stages</option></select>
+    </div>
+    <div class="result-info"><output id="count" for="query arena"></output><span id="navigate">↑ ↓ Select &nbsp; · &nbsp; Enter View</span></div>
+    <div id="results"></div>
+  </dialog>
+  <dialog id="help" aria-label="Controls">
+    <form method="dialog"><button aria-label="Close controls">×</button></form>
+    <h2>Controls</h2>
+    <table>
+      <thead><tr><th>Action</th><th>Keyboard</th><th>DualShock 4</th></tr></thead>
+      <tbody>
+        <tr><td>Model list</td><td>/</td><td>Share</td></tr>
+        <tr><td>Inspect parts</td><td>I</td><td>Touchpad or L2 + □</td></tr>
+        <tr><td>Select a part</td><td>Click or Enter at center</td><td>✕ at center</td></tr>
+        <tr><td>Play or pause</td><td>Space</td><td>✕</td></tr>
+        <tr><td>Step frame</td><td>← →</td><td>D-pad ← →</td></tr>
+        <tr><td>Change shot</td><td>[ ]</td><td>D-pad ↑ ↓</td></tr>
+        <tr><td>Change stage</td><td>1–8</td><td>L1 / R1</td></tr>
+        <tr><td>Switch view</td><td>V</td><td>□</td></tr>
+        <tr><td>Adjust split</td><td>Shift ← →</td><td>Right stick</td></tr>
+        <tr><td>Zoom</td><td>− +</td><td>L2 / R2</td></tr>
+        <tr><td>Pan</td><td>W A S D</td><td>Left stick</td></tr>
+        <tr><td>Full stage</td><td>Z</td><td>△</td></tr>
+        <tr><td>Reset camera</td><td>R</td><td>○</td></tr>
+        <tr><td>Speed</td><td>C</td><td>L3</td></tr>
+        <tr><td>Full screen</td><td>F</td><td>Options</td></tr>
+        <tr><td>Save frame</td><td>P</td><td>R3</td></tr>
+      </tbody>
+    </table>
+    <p>Inspect shows one part or all copies of a mesh. Cyan marks the surface you can see. Amber stripes show what sits behind it. Locate jumps to a clear view. Escape or ○ leaves inspection.</p>
+    <p>The views share one clock and one crop. Each shot loops at its own start. Drag the picture to pan, or use the divider in Wipe. The resolution applies to each full stage before zoom.</p>
+  </dialog>
+</main>
+<!-- Stage sources -->
+<script src="../src/data.js"></script>
+<script src="../src/engine.js"></script>
+<script src="../src/trials.js"></script>
+<script src="../src/preview.js"></script>
+<script src="../src/bot.js"></script>
+<script src="../src/paint.js"></script>
+<script src="../src/pixels.js"></script>
+<script src="../src/sculpt.js"></script>
+<script src="../src/geometry.js"></script>
+<script src="../src/rays.js"></script>
+<script src="../src/rig.js"></script>
+<script src="../src/film.js"></script>
+<script src="../src/lighting.js"></script>
+<script src="../src/emulsion.js"></script>
+<script src="../src/skies.js"></script>
+<script src="../src/decks.js"></script>
+<script src="../src/space.js"></script>
+<script src="../src/props.js"></script>
+<script src="../src/coast.js"></script>
+<script src="../src/spirits.js"></script>
+<script src="../src/shrine.js"></script>
+<script src="../src/traffic.js"></script>
+<script src="../src/ward.js"></script>
+<script src="../src/isles.js"></script>
+<script src="../src/ocean.js"></script>
+<script src="../src/express.js"></script>
+<script src="../src/abyss.js"></script>
+<script src="../src/hadal.js"></script>
+<script src="../src/furnace.js"></script>
+<script src="../src/device.js"></script>
+<script src="../src/vector.js"></script>
+<script src="../src/stages.js"></script>
+<!-- End stage sources -->
+<script src="v12-stages.js"></script>
+<script src="lenses.js"></script>
+<script src="parts.js"></script>
+<script src="meshes.js"></script>
+<script src="ledger.js"></script>
+<script src="inspect.js"></script>
+<script src="models.js"></script>
+</body>
+</html>

@@ -107,14 +107,73 @@
         else{q.z+=y;n.x-=d*n.z;}
       }
       if(data.z>3.5&&data.z<4.5){
-        float w=sat(position.x+.45);
-        q.z+=w*.27*sin(time*3.+data.w+4.*q.x);
-        q.y+=w*.12*sin(time*2.8+data.w+6.*q.x);
+        float w=sat(position.x+.5);
+        float k=time*3.+data.w+6.4*q.x;
+        float f=time*2.8+data.w+5.*q.x;
+        q.z+=w*.27*sin(k);
+        q.y+=w*.12*sin(f)+.091*w*w;
+        n.x-=n.z*.27*(sin(k)+w*6.4*cos(k));
+        n.x-=n.y*(.12*sin(f)+w*(.6*cos(f)+.182));
       }
       if(data.z>4.5&&data.z<5.5){
-        float w=sat(abs(position.z)/38.);
+        float w=sat((abs(position.z)-9.)/30.);
         q.y-=24.*w*w*sin(data.w-1.88*w);
-        n.z+=n.y*sign(q.z)*w*(1.26*sin(data.w-1.88*w)-1.19*w*cos(data.w-1.88*w));
+        n.z+=n.y*sign(q.z)*w*(1.6*sin(data.w-1.88*w)-1.504*w*cos(data.w-1.88*w));
+      }
+      if(data.z>5.5&&data.z<6.5){
+        // Each strand has an azimuth about the bell. Send one delayed
+        // pulse down each centerline and carry the whole ring with it.
+        float id=floor(.5*st.x)-1.,k=sin(data.w);
+        float r=1.+.132*k,sy=1.-k*(q.y>0.?.078:.17);
+        q.xz*=r;
+        n.y*=r;
+        if(q.y>0.&&id>=0.){
+          float a=(id<10.?id*.1:(id-10.)*.25)*6.283185;
+          vec2 radial=vec2(cos(a),sin(a)),tangent=vec2(-radial.y,radial.x);
+          float p=data.w-.084*q.y,b=data.w-.118*q.y;
+          vec2 current=vec2(.73*sin(p),.39*cos(p))+.42*sin(b)*radial+.22*sin(p+a)*tangent;
+          vec2 slope=.084*vec2(.73*cos(p),-.39*sin(p))+.04956*cos(b)*radial+.01848*cos(p+a)*tangent;
+          n.y-=.141*dot(n.xz,current-q.y*slope);
+          q.xz+=.141*q.y*current;
+        }
+        n.y/=sy;
+        q.y*=sy;
+      }
+      if(data.z>6.5&&data.z<7.5){
+        float u=sat(-q.y),a=data.w-2.14*u,b=data.w-.91*u;
+        q.x+=1.72*u*u*sin(a);
+        q.z+=.45*u*cos(b);
+        n.y+=n.x*1.72*u*(2.*sin(a)-2.14*u*cos(a))+n.z*.45*(cos(b)+.91*u*sin(b));
+      }
+      if(data.z>7.5&&data.z<8.5){
+        float u=sat(q.y*.015),a=data.w*1.43+q.x*.068-u,b=data.w*1.33-u;
+        q.z+=u*8.*sin(a);
+        q.x+=u*u*9.*cos(b);
+        n.x-=n.z*u*.544*cos(a);
+        if(q.y*.015<=1.)n.y-=.12*n.z*(sin(a)-u*cos(a))+.135*n.x*u*(2.*cos(b)+u*sin(b));
+      }
+      if(data.z>8.5&&data.z<9.5){
+        float u=sat(q.z/61.),p=data.w-u*1.54;
+        q.y+=u*u*9.*sin(p);
+        n.z-=n.y*.148*u*(2.*sin(p)-1.54*u*cos(p));
+      }
+      if(data.z>9.5&&data.z<10.5){
+        float u=q.y+.5,a=data.w*2.6+q.x*4.-1.38*u,b=data.w*2.1-u*.92;
+        q.z+=u*.16*sin(a);
+        q.x+=u*.07*sin(b);
+        n.x-=n.z*.64*u*cos(a);
+        n.y-=n.z*.16*(sin(a)-1.38*u*cos(a))+.07*n.x*(sin(b)-u*.92*cos(b));
+        float c=data.w+q.x*7.6;
+        q.y+=u*.033*sin(c);
+        n.y/=1.+.033*sin(c);
+        n.x-=n.y*u*.2508*cos(c);
+      }
+      if(data.z>10.5&&data.z<11.5){
+        float u=sat(-q.x/32.),du=q.x< -32.||q.x>0.?0.:-.03125;
+        float a=data.w*9.+q.x*.24,b=data.w*6.2+q.x*.19;
+        q.y+=u*3.6*sin(a);
+        q.z+=u*3.1*cos(b);
+        n.x-=3.6*n.y*(du*sin(a)+u*.24*cos(a))+3.1*n.z*(du*cos(b)-u*.19*sin(b));
       }
       mat3 basis=transpose(mat3(row0.xyz,row1.xyz,row2.xyz));
       vec3 sc=vec3(length(basis[0]),length(basis[1]),length(basis[2]));
@@ -168,6 +227,53 @@
       vec3 unlit=base*(.39+.33*(1.-mid.y))+.31*sun*(.3+.7*b)*h;
       vec3 lights=mix(unlit,bulb*shimmer*(.58+a*.85),busy*powerLevel*neon);
       return mix(base*(.74+.19*floorLight+.11*mid.x),lights,lit);
+    }
+    // Three attract modes on the market's curved tubes. Each has its
+    // own clock. Stay readable at street scale with broad shapes.
+    vec3 attract(vec2 uv,float id){
+      vec2 p=uv*2.-1.;
+      float t=time+id*1.35,game=mod(id,3.);
+      vec3 aqua=vec3(.08,.96,1.),rose=vec3(1.,.09,.38),sunny=vec3(1.,.81,.16);
+      vec3 b=vec3(.048,.061,.21);
+      if(game<1.){
+        // A banked sunset race with a scrolling center line.
+        float s=sin(t*2.);
+        p.y+=.13*s*p.x;
+        float sun=length((p-vec2(.21*s,-.39))*vec2(1.31,1.));
+        b+=rose*smoothstep(-1.,.07,p.y);
+        b+=sunny*(1.-smoothstep(.45,.51,sun));
+        if(p.y>0.){
+          float x=abs(p.x-.34*s*sq(1.-p.y)),line=x-.15-p.y*.88;
+          b=mix(vec3(.13,.07,.31),aqua*.69,smoothstep(0.,.12,line));
+          b+=rose*bell(22.*line)+sunny*bell(17.*x)*smoothstep(.0,.32,p.y)*step(.5,fract(1./(.1+p.y)+3.*t));
+          vec2 car=abs(p-vec2(-.27*s,.57));
+          if(max(car.x-.31-.1*step(.52,p.y),car.y-.19)<0.)b=rose;
+          b+=sunny*bell(13.*length(car-vec2(.25,.046)));
+        }
+      }else if(game<2.){
+        // Slalom between rocks, firing at the next ring.
+        vec2 stars=p-vec2(.11*t,t*1.2),cell=stars*3.9;
+        b+=aqua*.58*bell(6.*length(fract(cell)-.5))*hash(floor(cell));
+        float target=length((p-vec2(.54*cos(t*2.),-.42))*vec2(1.29,1.));
+        b+=rose*bell(14.*(target-.29))+sunny*bell(6.*target);
+        vec2 ship=p-vec2(.45*sin(t*2.),.53);
+        float wing=abs(ship.x)-.19-.61*ship.y;
+        b+=aqua*(1.-smoothstep(-.02,.04,max(wing,abs(ship.y)-.29)));
+        b+=sunny*bell(17.*ship.x)*bell(8.*(ship.y+fract(t*3.)*1.3+.2));
+      }else{
+        // The shop cat on the opposite side of the road.
+        p.y+=.084*sin(t*4.);
+        p.x=abs(p.x);
+        float face=length(p*vec2(1.24,1.))-.68;
+        float ear=max(abs(p.x-.44+.23*(p.y+.72))-.12-.32*(p.y+.63),abs(p.y+.49)-.35);
+        b+=rose*(1.-smoothstep(-.04,.03,min(face,ear)));
+        b+=sunny*bell(17.*(p.y+.08+.11*cos((p.x-.23)*16.)))*bell((p.x-.23)*6.);
+        b+=sunny*bell(12.*length((p-vec2(.015,.19))*vec2(.83,1.)));
+        b+=aqua*bell(14.*(length(p-vec2(.64,.49+.21*sin(5.*t)))-.18));
+      }
+      float edge=dot(p,p);
+      b*=1.09-.17*edge+.058*cos(uv.y*116.);
+      return b+vec3(.24,.21,.42)*bell(7.*(uv.x+.65*uv.y-.31));
     }
     vec3 liquid(vec2 p,vec3 pigment,float h,int k){
       vec2 a=vec2((p.x-320.)/(1.+h*.004),h*2.5+124.);
@@ -343,6 +449,552 @@
           }
         }
         metal=.18;gloss=.49;
+      }else if(kind==32||kind==34||kind==35){
+        // Pigment is bound to the UVs. The caustics move across the
+        // animal, while the chromatophores stay with it as it swims.
+        vec2 uv=tex*(kind==35?vec2(46.,13.):vec2(27.,34.));
+        vec2 warp=noise2(uv*.28+id)-.5;
+        uv+=warp*1.3;
+        float spots=n2(uv*.42+id),mottling=n2(uv+2.*spots);
+        vec2 seed=floor(uv),cell=fract(uv)-.5+.5*(noise2(seed)-.5);
+        float pore=pow(sat(1.-length(cell)*3.8),2.)*smoothstep(.2,.78,hash(seed+3.));
+        float band=sin(6.283185*tex.y);
+        vec3 edge=vec3(.14,.57,.76);
+        if(kind==32){
+          float back=sat(.5-.5*cos(6.283185*tex.y));
+          float flank=sin(tex.x*21.+band*.8+id)*.12+.41;
+          float veil=smoothstep(.56,.92,spots+flank*.26);
+          base=mix(base*vec3(1.56,.82,.86),base*vec3(.48,.71,1.21),back);
+          base+=vec3(.21,.058,.12)*veil;
+          lit+=vec3(.28,.61,.84)*pore*veil*hemi*.52;
+          lit+=vec3(.04,.034,.068)*sin(4.6*uv.x+spots*2.1)*hemi*veil;
+        }else{
+          // The lighter ventral band rolls with the sockets of the cups.
+          float belly=kind==35?cos(tex.y*6.283185):normal.y-.3;
+          float border=belly+.12*(spots-.5);
+          float bloom=smoothstep(.62,.89,spots)*.64+.26*mottling;
+          base=mix(base*vec3(.62,.67,.86),base*vec3(1.31,1.,1.04),bloom);
+          base=mix(base,vec3(.98,.45,.58),smoothstep(.52,.72,border)*.87);
+          lit+=vec3(.76,.31,.26)*bell((border-.58)*26.)*.41;
+          lit+=vec3(.28,.09,.072)*smoothstep(.52,.74,border);
+          if(kind==35){
+            float wave=cos(6.283185*tex.y+.34*sin(12.*tex.x+id));
+            float pulse=pow(sat(.5+.5*cos(time*2.1-12.*tex.x+id)),5.);
+            lit+=vec3(.17,.49,.67)*bell((wave+.23)*16.)*(.38+.47*pulse);
+          }
+          lit+=vec3(.23,.52,.91)*pore*smoothstep(.39,.71,spots);
+          lit+=vec3(.09,.048,.22)*bloom;
+          if(kind==34&&id==3.){
+            float lip=bell((tex.y-.065)*32.);
+            base*=.48+.52*smoothstep(.019,.06,tex.y);
+            lit+=vec3(.31,.09,.16)*lip;
+          }
+        }
+        base*=.88+.21*mottling+.27*pore;
+        lit+=base*.19+edge*(.19*hemi+.68*rim)*(.55+.45*spots);
+        metal=.16;gloss=.62;
+      }else if(kind==33){
+        float rays=abs(fract(tex.x*max(id,4.)+.5)-.5);
+        float g=1.-smoothstep(.015,.14,rays);
+        float fin=ramp(.13,1.,tex.y);
+        base*=.51+.28*fin+.18*g+.19*n2(tex*vec2(41.,6.));
+        lit+=base*(.29+fin*.69+rim*.47);
+        lit+=mix(base,vec3(1.,.67,.48),.32)*(.33*g+.54*bell((tex.y-.94)*12.));
+        gloss=.47;
+      }else if(kind==36){
+        // Polar iris fibers, limbal ring and a dimmer upper lid.
+        float angle=tex.x*6.283185,radius=tex.y;
+        float fiber=n2(vec2(tex.x*102.+radius*1.4,radius*4.));
+        float ring=smoothstep(.14,.32,radius)*(1.-smoothstep(.74,.96,radius));
+        float value=(.36+.64*ring)*(.49+.65*fiber+.18*sin(angle*53.));
+        lit+=base*(.17+value*(.96+.52*sin(angle)))+vec3(.85,.51,.13)*bell((radius-.38)*18.);
+        base*=.5;emission=.41;gloss=.67;
+      }else if(kind==37){
+        float root=smoothstep(.51,.96,tex.x);
+        base=mix(base,base*vec3(.83,.46,.32),root*.74);
+        lit+=base*(.31+.27*rim+.29*(1.-root));
+        gloss=.69;
+      }else if(kind==38){
+        float edge=pow(tex.y,6.);
+        float veins=pow(.5+.5*cos(50.26548*tex.x),12.);
+        float blossom=bell((tex.y-.39-.09*cos(25.13274*tex.x))*22.);
+        lit+=base*(.37+.52*rim+.35*veins+.25*edge+.57*blossom);
+        lit+=vec3(.37,.31,.62)*(rim+veins*.52+edge+.7*blossom);
+        base*=.73;emission=.23;gloss=.7;
+      }else if(kind==39){
+        float roll=bell((tex.y-.48)*6.);
+        base=mix(base,vec3(.29,.032,.18),smoothstep(.62,.93,tex.y));
+        lit+=vec3(.77,.37,.23)*roll+vec3(.23,.047,.071)*(1.-tex.y);
+        gloss=.56;
+      }else if(kind==40){
+        // Irregular pearl constellations on the shark's dark dorsal skin.
+        // Wings have a coarser pattern at the root and no body stripes.
+        float flank=id==0.?cos(tex.y*TAU):-.4;
+        vec2 grid=tex*(id==0.?vec2(25.,14.):vec2(id*6.,6.));
+        grid.x+=.34*floor(grid.y)+.31*sin(grid.y*2.3);
+        vec2 jitter=noise2(floor(grid))-.5;
+        vec2 o=fract(grid)-.5+.46*jitter;
+        float spot=1.-smoothstep(.095,.172,length(o)*(1.+.52*jitter.x));
+        float tiny=bell(length(o-vec2(.26,.22))*22.);
+        float milk=ramp(.15,.31,flank+.05*sin(32.*tex.x));
+        base=mix(base*vec3(.8,1.14,1.23),vec3(.79,.93,.89),milk);
+        float bars=pow(.5+.5*cos(tex.x*93.+sin(tex.y*6.)*4.),21.);
+        base*=.76+.26*n2(grid*.78)+.17*bars;
+        lit+=vec3(.49,.84,.95)*(spot*.77+tiny*.63+.091*bars)*(1.-milk);
+        lit+=vec3(.13,.27,.36)*(.36+rim*2.+hemi*.25);
+        metal=.19;gloss=.48;
+      }else if(kind==41){
+        float u=tex.x-.057*cos(tex.y*TAU);
+        float stripe=1.-ramp(.054,.081,min(abs(u-.37),abs(u-.72)));
+        float scale=.064*cos(tex.x*56.+sin(tex.y*TAU*13.));
+        base=mix(base*(.95+scale),vec3(.032,.058,.14),stripe);
+        lit+=base*(.27+.34*hemi)+vec3(.11,.26,.34)*rim;gloss=.37;
+      }else if(kind==42){
+        vec2 p=tex*vec2(18.,13.);
+        float wing=abs(tex.x*2.-1.);
+        float flash=bell((wing-.39+.17*cos(tex.y*TAU))*32.);
+        float white=smoothstep(.31,.51,normal.y);
+        float spot=bell(length(fract(p)-.5+.51*(noise2(floor(p))-.5))*11.);
+        base=mix(base,vec3(.72,.94,.95),white);
+        lit+=vec3(.39,.85,.91)*(spot*.84+.72*flash+.33*rim);
+        gloss=.47;
+      }else if(kind==43){
+        // Riveted hulls use their own longitudinal coordinates, so a
+        // rolled hull keeps its panel lines and painted waterline.
+        float keel=cos(tex.y*TAU);
+        vec2 panels=tex*vec2(max(7.,id),10.);
+        panels.x+=.23*mod(floor(panels.y),2.);
+        vec2 d=abs(fract(panels)-.5);
+        float joint=gap(panels,vec2(.016,.019));
+        float nail=bell(length((d-.405)*vec2(1.,1.5))*39.);
+        float variation=hash(floor(panels));
+        base*=.94+.12*variation-.49*joint+.11*gap(panels+.023,vec2(.022,.024));
+        base=mix(base,vec3(.22,.14,.18),.54*ramp(.38,.44,keel));
+        base=mix(base,vec3(.95,.8,.62),.62*(1.-ramp(.028,.044,abs(keel-.373))));
+        lit+=base*(.062+.41*nail);graininess=.12;metal=.39;gloss=.72;
+      }else if(kind==44){
+        float swatch=smoothstep(.71,.74,tex.x)-smoothstep(.89,.92,tex.x);
+        base=mix(base,vec3(1.,.73,.18),swatch);
+        metal=.58;gloss=.7;lit+=base*.13;
+      }else if(kind==45){
+        vec2 q=plane/max(1.,size);
+        float scratch=n2(q*vec2(.21,1.21));
+        float ageMark=n2(q*.33+id);
+        base*=.81+.25*ageMark+.16*scratch;
+        base=mix(base,vec3(.1,.48,.42),.39*smoothstep(.72,.94,ageMark)*(.82-.54*hemi));
+        lit+=base*.13;graininess=.17;metal=.7;gloss=.73;
+      }else if(kind==46){
+        float wire=tex.x*6.+local.z*.24+time*19.;
+        float thread=pow(.5+.5*sin(wire*TAU),.38);
+        base*=.47+.72*thread;
+        metal=.36;gloss=.74*thread;
+      }else if(kind==47){
+        float body=1.-step(.5,id),u=tex.x,a=tex.y*TAU,h=cos(a);
+        vec2 q=tex*mix(vec2(9.,7.),vec2(39.,28.),body);
+        vec2 st=q+1.57*noise2(q*.19)+vec2(.52*sin(7.*a-2.6*u),.63*cos(18.*u-a));
+        float field=f3(st*.43);
+        float contour=h-.06*sin(25.*u)-.14*(field-.5);
+        vec2 jitter=noise2(floor(st))-.5;
+        float star=bell(length(fract(st)-.5+.73*jitter)*(12.+8.*jitter.x))*(.51+.79*jitter.y);
+        float blaze=smoothstep(.72,.88,cos(a))*smoothstep(.31,.94,u);
+        float milk=mix(blaze,ramp(.13,.32,contour),body);
+        base*=.74+.55*field;
+        base=mix(base,vec3(.8,.89,.95)*(.84+.19*field),milk);
+        float band=bell((contour+.16)*34.)+.61*bell((contour+.31)*42.);
+        float dash=pow(.5+.5*sin(u*73.-a*3.),8.);
+        vec3 ice=vec3(.25,.72,1.);
+        lit+=ice*mix(.085+.4*blaze,band*(.77+.67*dash),body);
+        lit+=vec3(.69,.81,1.)*star*(.3+1.81*field)*(1.-milk);
+        lit+=ice*(.3*rim+.115*hemi)+base*.14;
+        metal=.19;gloss=.57;
+      }else if(kind==48){
+        float panel=tex.y*16.;
+        float gore=sin(fract(panel)*PI);
+        vec2 stitch=vec2(tex.x*84.,panel);
+        float stripe=1.-ramp(.8,.93,abs(mod(panel+.9,4.)-1.));
+        if(id<.5)base=mix(base,vec3(.82,.08,.062),stripe);
+        base*=.73+.26*gore-.12*lines(stitch.y,.017);
+        base*=1.-.2*gap(stitch,vec2(.1,.044));
+        lit+=base*(.17+.37*backLight);gloss=.29;graininess=.17;
+      }else if(kind==49){
+        float u=tex.x;
+        float band=ramp(.67,.69,u)-ramp(.83,.85,u);
+        float join=lines(10.*u,.028);
+        base=mix(base,vec3(1.,.91,.66),band);
+        base*=.94+.06*sin(10.*PI*u)-.21*join;
+        lit+=base*(.22+backLight*.24);gloss=.49;metal=.19;
+      }else if(kind==50){
+        vec2 uv=tex;
+        float rimBand=ramp(.34,.35,abs(uv.y-.5));
+        float seam=gap(vec2(uv.x*6.,uv.y),vec2(.019,.027));
+        float hem=lines(uv.y-.13,.024)+lines(uv.y-.87,.024);
+        float star=bell((abs(uv.x-.5)+abs(uv.y-.5)*.66-.182)*49.);
+        base=mix(base,base*vec3(.41,.47,.74),rimBand);
+        base*=1.-.37*seam;
+        lit+=base*(.36+.26*backLight+.19*rim)+vec3(.55,.69,.78)*(hem+.73*star);
+        graininess=.16;
+      }else if(kind==51){
+        vec2 q=tex*vec2(32.,11.);
+        float rib=lines(q.x*.5,.034);
+        float scallop=lines(q.y+.29*cos(q.x*TAU),.047);
+        float verdigris=f3(q*.63);
+        base=base*(.89+.23*verdigris-.24*scallop);
+        base=mix(base,vec3(.94,.58,.23),rib*.52);
+        lit+=base*(.26+.05*verdigris)+vec3(.29,.15,.05)*rib;
+        metal=.58;gloss=.6;graininess=.086;
+      }else if(kind==52||kind==53){
+        vec2 uv=tex*vec2(13.,31.);
+        float tuft=n2(uv*vec2(.31,1.7)+.28*sin(uv.y*3.));
+        float hair=sin(tex.y*TAU*42.+2.1*tuft);
+        base*=.87+.16*tuft+.041*hair;
+        if(kind==53){
+          float fringe=tex.x+.066*tuft+.006*hair+.041*cos(6.*TAU*tex.y);
+          float fire=smoothstep(.66,.79,fringe);
+          float sash=ramp(.57,.586,fringe)-ramp(.625,.649,fringe);
+          vec3 tint=id<.5?vec3(.38,.68,1.):id<1.5?vec3(.67,.47,1.):vec3(.31,.9,1.);
+          base=mix(base,tint,fire*.73);
+          base=mix(base,vec3(.89,.14,.16),.89*sash);
+          lit+=fire*tint*(.31+.41*rim);
+        }
+        lit+=base*(.16+.075*tuft)+vec3(.14,.17,.29)*rim;
+        gloss=.17;
+      }else if(kind==54||kind==55){
+        bool carp=kind==54;
+        vec2 scale=carp?vec2(28.,19.):vec2(52.,15.);
+        vec2 st=tex*scale;
+        st.x+=.5*mod(floor(st.y),2.);
+        vec2 o=fract(st)-.5;
+        float lip=bell((o.x-.29+.73*o.y*o.y)*31.);
+        float plate=hash(floor(st));
+        if(carp){
+          // Three distinct koi colorways, embedded beneath the scales.
+          float spot=f3(tex*vec2(6.4,7.4)+id*2.14);
+          float lacquer=ramp(.502,.565,spot);
+          base=mix(vec3(1.,.86,.64),base,lacquer);
+          base=mix(base,vec3(.16,.09,.23),smoothstep(.67,.73,spot)*.91);
+          lit+=base*(.29+.23*rim);
+        }else{
+          float bottom=id>0.?-sin(tex.y*TAU):.2;
+          float scaleBand=lines(tex.x*45.,.06);
+          base=mix(base,vec3(1.,.66,.21)*(.95-.27*scaleBand),ramp(.33,.51,bottom));
+          lit+=base*.25+vec3(.12,.47,.45)*rim;
+          lit+=vec3(.67,.29,.07)*bell((bottom-.4)*26.);
+        }
+        base*=.8+.29*plate+.081*o.x;
+        lit+=mix(base,vec3(.94,.82,.59),.37)*lip*(.2+.23*hemi);
+        metal=.28;gloss=.62;
+      }else if(kind==56){
+        float slat=lines(tex.x*18.,.052);
+        float shade=lines(tex.y*9.,.061);
+        float inner=pow(max(0.,sin(PI*tex.y)),.69);
+        base*=.72+.22*inner-.23*slat-.33*shade;
+        lit+=mix(base,vec3(1.,.76,.23),.34)*(.1+.52*inner)*(.87+.13*sin(time*3.+id));
+        emission=.75;
+      }else if(kind==57){
+        vec2 uv=tex*vec2(19.,9.);
+        uv.x+=.51*floor(uv.y);
+        vec2 p=fract(uv)-.5+.22*(noise2(floor(uv))-.5);
+        float n=hash(floor(uv)+id);
+        float petal=length(p)+.089*cos(5.*atan(p.y,p.x));
+        float shade=1.-ramp(.3,.42,petal);
+        base*=.54+.36*n+.14*hemi+.23*shade;
+        lit+=base*(.19+rim*.22+.15*shade)+vec3(.28,.11,.04)*bell(length(p)*14.);
+        gloss=.09;
+      }else if(kind==58){
+        vec2 grid=tex*vec2(31.,7.);
+        float arc=sin(PI*fract(grid.x));
+        float seam=lines(grid.y,.067);
+        base*=.61+.48*arc-.34*seam;
+        lit+=vec3(.06,.081,.13)*arc*hemi;
+        metal=.28;gloss=.62;
+      }else if(kind==59||kind==60){
+        // Cut basalt with wet moss in the pores and gold-veined turquoise.
+        // Stay in the stone's own frame as it rolls out of the lake.
+        vec2 xy=(local.xy+local.z*vec2(.52,.74))/size;
+        float a=fbm(xy*.096+id),b=n2(xy*.94+id+1.6*a);
+        float vein=abs(a-.53+.023*b);
+        float etch=1.-smoothstep(.001,.025,vein);
+        float wet=.13+.65*ramp(.51,.66,a+.23*b);
+        base*=.61+.49*a+.29*b;
+        if(kind==59){
+          float moss=ramp(.58,.78,a+.16*b+.17*hemi);
+          base=mix(base,vec3(.12,.25,.053)*(.6+b),moss*.72);
+          base*=1.-etch*.44;
+          lit+=base*(.071+.14*hemi);
+          metal=.12;gloss=.24+.45*wet;
+        }else{
+          base=mix(base,vec3(.99,.64,.19),etch*.68);
+          metal=.59;gloss=.82;
+          lit+=base*(.14+.38*b+.23*rim);
+        }
+      }else if(kind==61){
+        float v=abs(tex.y-.5)*2.;
+        float spine=1.-smoothstep(.02,.091,v);
+        float ribs=lines(tex.x*16.-v*.73,.097);
+        float cloud=f3(tex*vec2(13.,5.)+id);
+        base*=.54+.52*cloud+.34*tex.x+.32*spine+.21*ribs;
+        lit+=base*(.16+.48*backLight)+vec3(.073,.084,.016)*spine;
+        gloss=.33;
+      }else if(kind==62){
+        float shaft=abs(cos(TAU*tex.y));
+        float barbs=lines(13.*tex.x-shaft*2.3,.154);
+        base*=.64+.27*tex.x+.16*barbs+.32*bell(shaft*21.);
+        lit+=base*(.24+.31*backLight+.17*rim);
+        gloss=.32;
+      }else if(kind==63){
+        // Internal glints on individual facets, with darker edges so the
+        // crown and the large floating crystal survive their own bloom.
+        float gleam=pow(sat(dot(normalize(vec3(.54,-.72,-.41)),normal)),11.);
+        float edge=pow(1.-ndv,1.4);
+        float planeLight=.54+.36*sin(normal.x*7.+normal.y*3.+2.2*time);
+        lit+=base*(.16+.36*planeLight+.49*edge)+vec3(.64,.84,.69)*gleam;
+        base*=.41+.4*planeLight;
+        metal=.48;gloss=.86;
+      }else if(kind==64||kind==65){
+        vec2 q=local.xy/size;
+        if(kind==65){
+          // The rising waist line follows the roof and the folded return
+          // at the tip of the cab, even when the rear unit faces backwards.
+          q/=abs(id);
+          float nose=ramp(64.,129.,q.x);
+          float y=q.y-9.2*nose;
+          vec3 pin=id<0.?vec3(.56,.84,.98):vec3(1.,.67,.17);
+          float band=(1.-smoothstep(8.8,9.5,abs(y+1.5)))*(1.-nose);
+          base=mix(base,base*vec3(.19,.21,.32),band*.83);
+          float line=abs(y-10.+6.5*nose);
+          base=mix(base,pin,1.-smoothstep(1.5,2.1,line));
+          base=mix(base,pin,.89*(1.-smoothstep(.42,.92,abs(y+12.4))));
+          base*=.78+.32*hemi+.22*bell((y+9.)*.43);
+        }
+        vec3 strip=mix(sun,vec3(.26,.64,1.),.46);
+        float band=bell((env.y+.17)*13.)+.24*bell((env.y+.24)*78.);
+        float grain=n2(plane*1.52+id);
+        base*=.92+.13*grain;
+        metal=.52;gloss=.96;
+        lit+=.15*base+.21*strip*band+.084*rim;
+      }else if(kind==66){
+        float pane=1.-ramp(.29,.5,abs(tex.x-.5));
+        float cabin=.64+.21*tex.y+.12*pane;
+        float gleam=bell((tex.x-.41-.23*tex.y)*28.);
+        lit+=base*cabin+vec3(.33,.23,.13)*gleam;
+        lit+=.13*vec3(.72,.88,1.)*n2(vec2(id,1.));
+        base*=.39;metal=.14;gloss=.62;
+      }else if(kind==67){
+        vec2 flag=abs((tex-vec2(.29,.5))*vec2(1.65,1.));
+        float insignia=ramp(.27,.25,flag.x+flag.y*.81);
+        float stripe=1.-ramp(.034,.075,abs(flag.y-.386));
+        base=mix(base,vec3(1.,.79,.43),max(insignia,stripe));
+        base*=.84+.24*f3(tex*vec2(43.,22.));
+        lit+=base*(.28+.32*backLight);
+      }else if(kind==68){
+        float channel=lines(tex.x*23.+.5-3.*abs(tex.y-.53),.09);
+        float road=smoothstep(.18,.45,tex.y)*ramp(.87,.65,tex.y);
+        base*=.69+.58*n2(tex*vec2(46.,9.))-.49*channel*road;
+        gloss=.13+.39*road-.08*channel;
+        lit+=vec3(.044,.057,.078)*rim;
+      }else if(kind==69){
+        // Coloured glints in wet, curved glazing move with the vehicle.
+        float side=env.x+.1*env.y+(world.x+cam.x*.83-320.)*.0016;
+        float specular=bell(fract(side*4.)*7.)+.45*bell((env.y+.4)*13.);
+        float tint=.5+.5*sin(17.*side);
+        vec3 city=mix(vec3(.076,.45,1.),vec3(1.,.043,.43),tint);
+        float outage=wardOutage(world);
+        lit+=city*(.11+.37*specular+.14*rim)*(1.-outage);
+        base*=.54+.26*hemi;
+        gloss=.97;metal=.41;
+      }else if(kind==70||kind==72){
+        // Machined steel wears down on exposed faces. Rough iron oxide
+        // collects in the recesses and the dark ends of the castings.
+        vec2 q=local.xy/size+local.z*vec2(.57,.34)/size;
+        float oxid=f3(q*.059+id);
+        float pitting=n2(q*1.89+oxid);
+        float ring=lines(length(q)*.86,.056);
+        float patina=ramp(.54,.76,oxid+.17*pitting);
+        base=mix(base,vec3(.41,.13,.056),.65*patina);
+        base*=.59+.63*oxid+.24*pitting;
+        if(kind==72){
+          float wear=ramp(.62,.92,tex.y);
+          base=mix(base,vec3(.7,.59,.48),wear*.51);
+          base*=.89+.21*ring;
+        }
+        metal=.74;gloss=.86-.5*patina;graininess=.27;
+        lit+=base*(.082+.067*pitting);
+      }else if(kind==71||kind==74){
+        vec2 q=(local.xy+vec2(.84,.31)*local.z)/size;
+        float bed=fbm(q*vec2(.16,.24)+id);
+        float channel=bell(abs(bed-.55)*64.);
+        float ember=kind==71?.77+.19*bed+.07*channel:.026+(.82*channel+.12*bed)*(id>64.?.41:1.);
+        float scale=kind==71?1.:.74+.26*sin(time*5.+id);
+        vec3 orange=vec3(1.52,.19,.014),white=vec3(1.89,1.4,.59);
+        base*=.49+.86*bed;
+        lit+=mix(orange,white,ramp(.62,1.,ember))*ember*scale;
+        metal=.31;gloss=.42;
+      }else if(kind==73){
+        // Layered gold coverts over dark primaries. At the volcano a
+        // cool eyespot and an incandescent edge separate each long vane
+        // from the red light behind it. The pattern rides the quill.
+        float x=tex.x,d=cos(TAU*tex.y);
+        float quill=bell(abs(d)*7.);
+        float barbs=lines(13.*x-2.46*abs(d),.21);
+        float chevron=1.-ramp(.021,.068,abs(x-.54-.17*abs(d)));
+        vec3 hot=mix(vec3(1.,.27,.012),vec3(1.34,.89,.23),quill);
+        base*=.61+.15*barbs+.17*quill+.26*x;
+        float flare=ramp(.65,.99,x+.047*sin(7.*time+id));
+        float edge=ramp(.78,.99,abs(d));
+        if(id>=20.&&id<31.){
+          float tip=ramp(.41,.73,x);
+          float eye=length(vec2((x-.786)*9.2,d*1.45));
+          float core=1.-ramp(.39,.81,eye);
+          base=mix(base,vec3(.054,.047,.21)+vec3(.06,.009,.15)*barbs,tip);
+          lit+=vec3(1.,.54,.094)*(bell((eye-.96)*5.)*.93+edge*.33+.68*chevron);
+          lit+=vec3(.06,.87,1.16)*core*(.87+.21*cos(id+time*5.));
+          lit+=vec3(.07,.24,.67)*(tip*quill+flare);
+          metal=.23;gloss=.64;
+        }else{
+          float running=bell((x-fract(time*.78+.04*id))*12.);
+          lit+=hot*(.31*quill+.37*chevron+.081*barbs)+base*.21;
+          lit+=vec3(1.,.61,.14)*(.86*flare+.21*edge+.28*running);
+          if(id>=40.)lit+=vec3(1.,.81,.39)*flare*.58;
+          metal=.43;gloss=.69;
+        }
+      }else if(kind==75){
+        // Ribbed slag around the cone. The same winding channels that
+        // cut the mesh carry the bright front and slower curling crust.
+        float u=tex.x,v=tex.y;
+        float channel=TAU*u*17.+.83*sin(13.*v+TAU*u*5.)+.47*sin(4.*v+TAU*u*7.);
+        vec2 valley=vec2(sin(channel),v*5.);
+        vec2 flow=vec2(119.*u+.82*sin(7.*v+9.*TAU*u),19.*v);
+        float crust=fbm(flow*vec2(2.,.78));
+        float rock=fbm(flow*vec2(2.4,.84)+crust*1.96);
+        float heat=f3(flow+vec2(0.,-time*1.41));
+        float river=abs(valley.x+.55*(crust-.5)+.29*(rock-.5));
+        float chasm=pow(max(0.,1.-river),6.5)*(.52+.84*heat);
+        chasm+=.91*bell(abs(rock-.47)*53.)*ramp(.48,.71,heat);
+        float wave=bell((fract(v*1.6-.31*time)-.5)*18.);
+        float throat=bell(v*7.1);
+        float shelf=ramp(.27,.91,v+.23*(rock-.5));
+        float line=(1.23+.48*wave-.24*shelf)*chasm+.54*throat;
+        base=palette(rock,rgb(0x100c22),rgb(0x341735),rgb(0x7e2637));
+        base*=(.62+.57*crust)*(1.-.31*shelf);
+        lit+=vec3(.51,.034,.005)*(throat+(.21*heat+.13*rock)*(1.-.93*shelf));
+        lit+=vec3(1.28,.26,.019)*min(line,1.5)+vec3(.96,.74,.19)*ramp(.61,1.32,line);
+        lit+=vec3(.74,.093,.013)*bell(v*3.5)*ramp(.31,.58,heat);
+        gloss=.15;graininess=.29;
+      }else if(kind==76||kind==80){
+        // Pale composite panels and rolled titanium. Hard edge highlights
+        // run with the skin, fine scores run across the reflected light.
+        vec2 q=plane/max(size,1.);
+        vec2 sheet=q/vec2(17.,7.4)+id;
+        sheet.x+=.37*floor(sheet.y);
+        float joint=gap(sheet,vec2(.012,.029));
+        float bevel=gap(sheet+.044,vec2(.009,.018));
+        float brushed=n2(q*vec2(.21,2.4));
+        float panel=hash(floor(sheet));
+        float iridescence=.5+.5*sin(3.7*env.y+env.z*9.+3.*rim+brushed*.32);
+        bool hard=kind==80;
+        base*=.81+.21*panel+.13*brushed+.19*bevel-(hard?.39:.23)*joint;
+        base+=vec3(.09,.047,.11)*iridescence*(.47+.5*hemi);
+        metal=hard?.83:.38;gloss=hard?.88:.75;graininess=hard?.14:.052;
+        lit+=base*(hard?.081:.17)+vec3(.06,.21,.37)*rim;
+      }else if(kind==77){
+        // A row of field coils passes charge from one cell to the next.
+        float u=tex.x,v=tex.y;
+        float wave=.5+.5*cos(TAU*(id/10.+.31*v+.05*u)-5.2*time);
+        float split=lines(v*7.,.049);
+        float side=lines(u,.17);
+        base=mix(base,vec3(.22,.87,1.),.59*pow(wave,4.));
+        base*=.84+.32*wave-.26*split+.25*side;
+        emission=.88+.29*wave+.51*illumination.y;
+        lit+=vec3(.71,.81,.98)*bell((u-.61)*19.)*(.76+.54*wave);
+        metal=.74;gloss=.94;
+      }else if(kind==78){
+        vec2 tile=tex*vec2(4.,9.);
+        vec2 edge=abs(fract(tile)-.5);
+        float join=gap(tile,vec2(.037,.032));
+        float trace=lines(tile.x*3.,.042);
+        float clip=ramp(.88,.95,edge.x+edge.y);
+        float f=.5+.5*cos(env.y*12.+env.x*6.);
+        base*=.73+hash(floor(tile)+id)*.42;
+        base=mix(base,vec3(.025,.034,.11),clip);
+        base+=vec3(.21,.31,.39)*join+vec3(.11,.15,.31)*trace;
+        metal=.76;gloss=.96;lit+=base*(.41+.51*f)+vec3(.09,.08,.19)*f;
+      }else if(kind==79){
+        // A curved optical coating. The cool sky and warm horizon
+        // stay in the same frame as the key when a canopy rolls.
+        vec3 d=env;
+        float horizon=d.y-.24*d.x+.07;
+        float sunspot=pow(sat(dot(d,light)),33.);
+        float band=bell((horizon+.25)*12.)+.41*bell((horizon-.29)*19.);
+        float cloud=f3(11.*d.xy+5.*d.z+vec2(time*.45,0.));
+        base*=.43+.61*cloud+.64*smoothstep(-.83,.33,-horizon);
+        lit+=vec3(.71,.41,.62)*bell(horizon*36.)+vec3(.44,.71,1.)*band;
+        lit+=base*(.46+.47*smoothstep(.47,.68,cloud))+.71*sun*sunspot;
+        lit+=vec3(.12,.34,.48)*rim;
+        if(id==9.){
+          vec2 q=vec2(tex.x,-cos(TAU*tex.y));
+          float helmet=length((q-vec2(.44,.36))*vec2(8.2,2.6));
+          float shield=ramp(.29,.31,q.y)-ramp(.54,.62,q.y);
+          float seat=1.-ramp(.29,.32,q.x-.046*q.y);
+          base=mix(base,vec3(.031,.045,.13),.72*seat);
+          base=mix(base,mix(vec3(.09,.24,.44),vec3(.19,.12,.16),shield),.91*(1.-ramp(.9,1.,helmet)));
+          lit+=vec3(.25,.49,.71)*bell((helmet-1.)*21.)*ramp(.17,.53,q.y);
+          lit+=vec3(.52,.27,.08)*bell((q.x-.54+.09*q.y)*64.)*shield;
+          lit+=vec3(.019,.54,.52)*bell(abs(q.x-.73+.039*q.y)*43.)*ramp(.86,.23,q.y);
+        }
+        metal=.67;gloss=1.;
+      }else if(kind==81){
+        float u=tex.x;
+        float flare=.5+.5*cos(21.*u+4.*time+id);
+        float core=smoothstep(.27,.91,u);
+        float f=sin(35.*u-time*11.+id+.74*sin(tex.y*TAU*5.));
+        base=mix(base,vec3(.72,.96,1.),core*.86+.11*f);
+        lit+=base*(.53+.71*flare+.31*f)+vec3(.43,.57,.74)*core;
+        emission=.48+.71*core;
+      }else if(kind==82){
+        // A vein stays locked to the material even as the body spirals
+        // into the well and vanishes. Both masks come from the cut mesh.
+        vec3 d=local/max(.0001,custom.y-1.);
+        vec2 q=d.xy+vec2(.81,.47)*d.z;
+        float bed=fbm(q*8.17+id+noise2(4.*d.zy));
+        float patina=f3(19.*d.xz+7.*d.y+id+bed);
+        float ridge=bell((bed+.27*patina-.61)*37.);
+        float vein=bell((patina+.35*bed-.54)*97.);
+        float ash=tex.x,sill=tex.y;
+        float dust=n2(q*129.);
+        float lightSide=sat(.81*dot(normal,light)+.56);
+        base*=.42+.81*bed+.32*patina+.14*dust-.31*ridge;
+        base*=1.-.61*ash+.26*sill;
+        float ore=ramp(.47,.71,patina)*(.41*vein+.39*ridge);
+        base=mix(base,vec3(.49,.74,.83),ore);
+        lit+=base*(.057+.21*lightSide+.11*sill);
+        lit+=mix(vec3(.11,.47,.78),vec3(.77,.22,.073),finale)*(sill*.083+rim*(.12+.62*lightSide));
+        metal=.14+.33*ore;gloss=.29+.33*ore;graininess=.23;
+      }else if(kind==83){
+        float groove=lines(tex.y*8.,.066);
+        float weave=n2(plane*1.37);
+        float fold=sin(11.*tex.y+3.2*sin(tex.x*TAU*3.));
+        base*=.85+.24*weave+.051*fold-.09*groove;
+        lit+=base*.22+vec3(.11,.22,.3)*rim;
+        gloss=.31;graininess=.14;
+      }else if(kind==84){
+        float u=tex.x,c=cos(TAU*tex.y)*.5+.5;
+        float slash=u-.23*c;
+        float line=lines(7.*u+.42*c,.024);
+        float gold=smoothstep(.51,.524,slash)-smoothstep(.58,.59,slash);
+        float band=smoothstep(.613,.62,slash)-smoothstep(.71,.72,slash);
+        base*=.88+.19*n2(plane*.73)-.32*line;
+        base=mix(base,vec3(.95,.97,1.),max(band,smoothstep(.87,.88,c)));
+        base=mix(base,vec3(1.,.54,.065),max(gold,smoothstep(.93,.94,u)));
+        lit+=base*.18;
+        metal=.44;gloss=.73;graininess=.09;
+      }else if(kind==85){
+        vec2 q=tex*vec2(41.,9.);
+        float seam=gap(q*vec2(.33,.5),vec2(.051,.06));
+        float d=f3(q+.72*noise2(q));
+        float crinkle=bell(abs(d-.51)*17.);
+        base*=.54+.51*d+.58*crinkle-.22*seam;
+        metal=.84;gloss=.97;
+        lit+=base*(.31*crinkle+.21)+vec3(.27,.14,.05)*rim;
       }else if(kind==12){
         float ribs=lines(local.x*.27,.053);
         float gutter=lines(local.y*.37,.086);
@@ -350,6 +1002,9 @@
         metal=.26;gloss=.38;
       }else if(kind==13){
         base*=.81+.33*f3(plane*2.);gloss=.16;
+      }else if(kind==88){
+        base=attract(tex,id)*(1.-.94*wardOutage(world));
+        gloss=.84;emission=1.18;
       }else if(kind==19||kind==27){
         float w=.96+.04*sin(p.y*2.+time*4.);
         base*=w*(1.-.8*wardOutage(world));
@@ -366,16 +1021,19 @@
         #endif
         color=vec4(water*.6,1.);return;
       }else if(kind==22||kind==30){
-        vec2 q=vec2(tex.x*13.+id,3.73*sqrt(max(.0,tex.y))-.9*time);
+        float flow=3.73*sqrt(max(.0,tex.y));
+        float bend=.21*sin(tex.x*32.+id)+.072*sin(8.*tex.x+flow*7.-time*5.3);
+        vec2 q=vec2(tex.x*13.+bend+id,flow-.9*time);
         float v=n2(q*vec2(1.,.69));
         vec2 f=q*vec2(3.4,1.86)+vec2(.3*v,-time*1.2);
         float veil=n2(f);
         float col=v+.29*veil+.14*fbm(f*1.6);
-        base*=.61+col*.52;
+        float lace=lines(q.x*1.66+.54*veil,.114);
+        base*=.54+col*.54+.13*lace;
         emission=kind==22?.94:1.22;
         float mist=.36*bell(tex.y*36.)+.55*pow(tex.y,5.);
         lit+=vec3(.56,.57,.62)*(smoothstep(.67,1.14,col)+mist);
-        lit+=vec3(.34,.5,.57)*smoothstep(.74,.91,veil)*v;
+        lit+=vec3(.34,.5,.57)*(smoothstep(.74,.91,veil)*v+.26*lace*veil);
         if(district==6)lit*=vec3(1.,.59,.072);
       }else if(kind==25||kind==26){
         metal=.33;gloss=.34;emission=.33;
@@ -400,7 +1058,7 @@
         col+=base*vec3(0.,.2,.32)*rim;
       }
       if(district==6){
-        float fire=sat(normal.y*.81+.13+.33*progress);
+        float fire=sat(normal.y*.81+.13+.33*progress)*(kind==75?.34:1.);
         col+=vec3(1.,.21,.015)*fire*fire*(.23+.13*n2(world.xz/41.+time)+.14*power);
       }
       if(district==2){
@@ -408,7 +1066,7 @@
         col+=(.19*rim+metal*.11)*mix(vec3(1.,.16,.45),vec3(.08,.88,1.),flick)*(1.-illumination.z);
       }
       // The visible plane has its own roughness, streaks and edge glints.
-      if((world.z<150.||district==2&&kind==8)&&world.y>floorLine.y-10.&&normal.y<-.64){
+      if(windowPx.w>.5&&(world.z<150.||district==2&&kind==8)&&world.y>floorLine.y-10.&&normal.y<-.64){
         float y=p.y-floorLine.y;
         vec2 warp=vec2(n2(world.xz*.14)-.5,fbm(world.xz*.07)-.5);
         float clear=illumination.w;
@@ -438,6 +1096,7 @@
       #endif
       float fog=(1.-exp(-max(world.z-112.,0.)*haze.w));
       fog*=1.-.3*sat(emission);
+      if(kind==75)fog*=.83-.41*ramp(.25,.82,tex.y);
       col=mix(col,haze.rgb,fog);
       #ifdef CINEMA
       float respond=(1.-.91*sat(emission))*(1.-fog);
@@ -462,6 +1121,42 @@
       if(district==2)amount*=1.-.81*mix(illumination.z,wardOutage(world),smoothstep(160.,410.,world.z));
       float f=0.,a=0.;
       vec3 base=ink.rgb;
+      if(shape==86||shape==87){
+        // These are curved surfaces in the transparent pass. Depth from
+        // the solid pass masks the cabin and both sides of the hatch.
+        vec3 n=normalize(N),ray=normalize(world-vec3(lens,-580.));
+        float facing=-dot(ray,n);
+        if(facing<0.){
+          if(shape==86)discard;
+          // Occluded by the suit, the far wall cuts glare from the star
+          // or disk behind it without muting the astronaut's silhouette.
+          float f=amount*(1.-smoothstep(.65,1.,tex.y))*smoothstep(.0,.26,-facing);
+          color=vec4(.014*f,.074*f,.067*f,.56*f);
+          return;
+        }
+        float rim=sq(1.-facing);
+        if(shape==86){
+          vec3 r=reflect(ray,n);
+          float horizon=r.y+.34*r.x-.13;
+          float band=bell(horizon*21.)+.44*bell((horizon+.16)*35.);
+          float glint=smoothstep(.86,.97,dot(r,normalize(vec3(-.84,-.65,.16))));
+          float streak=bell((r.x-.52+.41*r.y)*23.)*smoothstep(.27,.92,-r.y);
+          float specular=band*.39+glint+streak*.72;
+          float a=.16+rim*.66+specular*.34;
+          vec3 c=base*(.12+rim*.91)+vec3(.71,.99,1.)*specular;
+          color=vec4(.6*c*amount,sat(a*amount));
+        }else{
+          float u=tex.x,v=tex.y;
+          float veil=n2(vec2(u*92.,v*3.+time*2.84));
+          float line=lines(u*27.+v*1.3+time*.27,.045);
+          float travel=fract(5.*v+time*.88+.11*sin(5.*TAU*u-time*2.1));
+          float ring=bell((travel-.5)*27.);
+          float fade=(1.-smoothstep(.55,1.,v))*(.42+.58*sq(1.-v));
+          float energy=.16+rim*.54+line*.21+.27*veil+.56*ring;
+          color=vec4(.47*base*energy*fade*amount,sat((.25+.17*rim)*fade*amount));
+        }
+        return;
+      }
       if(shape==0){
         f=exp2(-8.2*m)*.68+.42*exp2(-44.*m)+.15*exp2(-2.7*m);
       }else if(shape==1){

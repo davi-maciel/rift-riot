@@ -144,10 +144,11 @@
     twin=!!right
     scenePair=!!(twin&&left.cues[0]?.scene&&right.cues[0]?.scene)
     const lab=left.title==='Afterglow',transit=left.title==='In Transit'
-    $('#live').hidden=!transit&&!lab&&left.title!=='Orbital Velocity'
-    $('#live').href=transit?'transit.html':lab?'lighting.html':'orbit.html'
-    fightStart.textContent=transit?'Journeys':lab?'Comparison':'Fights'
-    scenery.textContent=lab?'Scenery':'Finales'
+    const focus=left.title==='In Focus'||left.title==='Double Take'
+    $('#live').hidden=!focus&&!transit&&!lab&&left.title!=='Orbital Velocity'
+    $('#live').href=focus?'models.html':transit?'transit.html':lab?'lighting.html':'orbit.html'
+    fightStart.textContent=focus?'Openings':transit?'Journeys':lab?'Comparison':'Fights'
+    scenery.textContent=focus?'Highlights':lab?'Scenery':'Finales'
     loop.textContent=scenePair?'Loop scene':'Loop arena'
     pause()
     resetRepeat()

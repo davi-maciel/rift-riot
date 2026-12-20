@@ -4,6 +4,59 @@
 const assert=require('node:assert/strict')
 const {resolve}=require('node:path'),{pathToFileURL}=require('node:url')
 const open=require('./browser.cjs')
+const windowed=process.argv.includes('--window'),diagnose=process.argv.includes('--probe')
+
+// Optional diagnostics for a long gap between animation callbacks. Use
+// a second timer to ask whether the GPU has reached the fence following
+// the previous draw. Never wait for it or insert a synchronous readback.
+// This observes the stage GL context, not the browser's final compositor.
+function installProbe(){
+  window.beginProbe=p=>{
+    let draw=0,previous,polled=0,observed=0
+    const gaps=[],paint=p.draw,own=Object.hasOwn(p,'draw')
+    p.draw=function(...args){
+      const t=performance.now()
+      try{return paint.apply(this,args)}finally{draw=performance.now()-t}
+    }
+    const timer=setInterval(()=>{
+      if(!previous||previous.ready!==null)return
+      const {gl,sync,end}=previous
+      if(performance.now()-end<8)return
+      const state=gl.clientWaitSync(sync,0,0)
+      if(state===gl.WAIT_FAILED)throw Error('Could not sample stage GPU completion')
+      if(previous.polls===0)polled++
+      previous.polls++
+      if(state!==gl.TIMEOUT_EXPIRED){
+        previous.ready=Math.round(performance.now()-end)
+        observed++
+      }
+    },10)
+    const round=n=>Math.round(n*10)/10
+    return {
+      frame(gl,tick,stamp){
+        const end=performance.now()
+        if(previous){
+          const ms=stamp-previous.stamp
+          if(ms>75)gaps.push({tick,ms:round(ms),previousDraw:round(previous.draw),nextDraw:round(draw),
+            polls:previous.polls,readyAfter:previous.ready,visible:previous.visible&&!document.hidden})
+          gl.deleteSync(previous.sync)
+        }
+        const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+        if(!sync)throw Error('No GPU fence available')
+        gl.flush()
+        previous={gl,sync,stamp,end,draw,polls:0,ready:null,visible:!document.hidden}
+        draw=0
+      },
+      finish(){
+        clearInterval(timer)
+        if(previous)previous.gl.deleteSync(previous.sync)
+        if(own)p.draw=paint
+        else delete p.draw
+        return {polled,observed,gaps}
+      }
+    }
+  }
+}
 
 // Play the same fights that drove In Transit in real time. Warm up on
 // the lead-in, measure all four phases, including KOs and the next tag.
@@ -13,6 +66,7 @@ async function journeys(page,browser,widths,stages){
   const results=[]
   await page.keyboard.press('ArrowDown')
   await page.waitForFunction(()=>game.sound.ctx?.state==='running')
+  if(diagnose)await page.evaluate(installProbe)
   for(const width of widths){
     await page.setViewportSize({width,height:Math.round(width*9/16)})
     for(const stage of stages){
@@ -25,6 +79,7 @@ async function journeys(page,browser,widths,stages){
         a.bots=[new Riot.Bot(0,3),new Riot.Bot(1,level)]
         while(g.tick<entry-90)g.step(...a.bots.map(b=>b.input(g)))
         a.sound.cut();a.sound.music(stage,true)
+        const probe=window.beginProbe?.(p)
         const frame=()=>new Promise(done=>requestAnimationFrame(done))
         let last=await frame(),first,begin,peak=0,at=0,irregular=0,previous
         const dt=[],changes=[],phases=new Set()
@@ -35,6 +90,7 @@ async function journeys(page,browser,widths,stages){
           if(!gpu?.stats.cinema||p.world.noInk||p.world.fallback)throw Error('Cinema unavailable')
           if(gpu.stats.width!==changes.at(-1)?.[1])changes.push([g.tick-entry,gpu.stats.width])
           if(g.tick>=entry){
+            if(probe)probe.frame(gpu.gl,g.tick,now)
             const phase=g.scene.encore==null?Riot.phaseAt(stage,g.scene.age):3
             phases.add(phase)
             if(first===undefined){first=g.tick;begin=now}
@@ -53,6 +109,7 @@ async function journeys(page,browser,widths,stages){
           }
           last=now;previous=g.tick
         }
+        const timing=probe?.finish()
         const gl=p.world.gpu.gl,ext=gl.getExtension('WEBGL_debug_renderer_info')
         const renderer=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL 2'
         const seconds=(last-begin)/1000
@@ -61,7 +118,7 @@ async function journeys(page,browser,widths,stages){
           phases:[...phases],byPhase,entry:first,exit:g.tick,entered:g.scene.entered,encore:g.scene.encore,
           fps:+(dt.length/seconds).toFixed(2),simulation:+((g.tick-first)/seconds).toFixed(2),
           p95:+dt[Math.floor(.95*(dt.length-1))].toFixed(2),max:+peak.toFixed(2),at,
-          late:dt.filter(t=>t>25).length,irregular,error:gl.getError(),renderer}
+          late:dt.filter(t=>t>25).length,irregular,error:gl.getError(),renderer,...(timing?{timing}:{})}
       },{...config,until:clip.rows.at(-1).tick})
       console.log(JSON.stringify(row))
       assert.equal(row.error,0)
@@ -77,14 +134,15 @@ async function journeys(page,browser,widths,stages){
   }
   const i=process.argv.indexOf('--out')
   if(i>0){
-    const info={browser:browser.version(),renderer:results[0].renderer,
+    const info={browser:browser.version(),renderer:results[0].renderer,...(windowed||diagnose?{windowed,diagnose}:{}),
       results:results.map(({renderer,error,...row})=>row)}
     require('node:fs').writeFileSync(process.argv[i+1],JSON.stringify(info,null,2)+'\n')
   }
 }
 async function run(){
   const file=process.argv.includes('--portable')?'Rift Riot.html':'index.html'
-  const {page,browser}=await open(pathToFileURL(resolve(__dirname,'..',file)).href)
+  if(diagnose&&!process.argv.includes('--transit'))throw Error('--probe requires --transit')
+  const {page,browser}=await open(pathToFileURL(resolve(__dirname,'..',file)).href,{windowed})
   try{
     await page.waitForFunction(()=>window.game?.tick>0)
     const errors=[]

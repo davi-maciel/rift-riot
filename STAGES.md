@@ -22,6 +22,76 @@ Press **B** on the title screen or at arena select. You can jump to every chapte
 
 In a fight, press Esc and set **Motion** to **Reduced** to turn off deck bobbing, camera shake and close particles. Distant scenery scrolls more slowly. The same controls, movement and damage apply in both settings. Your browser remembers this preference when local storage is available.
 
+## In Focus
+
+[Watch the side-by-side film](demos/Rift%20Riot%20v14%20-%20Double%20Take.mp4) · [Watch v13](demos/Rift%20Riot%20v13%20-%20In%20Focus.mp4) · [Compare the models](demos/models.html#angler) · [Browse the checklist](MODELS.md) · [Inspect the mesh tables](docs/meshes.md)
+
+Start with [the angler’s bite](demos/models.html#teeth). Its upper teeth sit inside a curved gum. The lower row shares a hinge with the jaw. Step through the bite and watch the two rows interleave. The [Leviathan](demos/models.html#leviathan) can raise a tip before its eyes appear. All eight arms begin under the same mantle. Their two rows of suction cups roll with the skin as each arm twists.
+
+| Arena | What to watch for |
+|---|---|
+| Sunset Line | Follow the [pickup shoe](demos/models.html#pantograph) along the wire. On the paddle steamer, look for the [bandleader’s downbeat](demos/models.html#band). |
+| Moonfall | Step through the [fox’s leap](demos/models.html#leap) and watch the paws land. The [dragon’s whiskers](demos/models.html#whiskers) trail the turn of its head. |
+| Neon Ward | Compare the [interceptor](demos/models.html#chase) and [taxi](demos/models.html#cab). Look for the rider’s [passenger](demos/models.html#delivery) and the [live fight](demos/models.html#broadcast) above the street. |
+| Titan Falls | Watch the [guardian’s fingers](demos/models.html#fingers) hinge as the [three bands](demos/models.html#offering) rotate over the palm. |
+| Cloud Express | Follow [the whale’s throat pleats](demos/models.html#pleats) back to the flukes. Look up under the [airship](demos/models.html#airship) for the suspension and propellers. |
+| Hadal Lift | Follow a [single arm](demos/models.html#suckers) through its curl and compare the swimming strokes of the [shark](demos/models.html#shark) and [rays](demos/models.html#mantas). |
+| Furnace Rush | Check the gear teeth at [the tunnel entrance](demos/models.html#tunnel), then follow the [screw threads](demos/models.html#threads) to the [press](demos/models.html#steel). |
+| Orbit Break | Track an [exhaust plume](demos/models.html#nozzle) as the ship banks. Watch the [astronaut’s pack](demos/models.html#hatch) clear the hatch. |
+
+Open [the standalone viewer](Rift%20Riot%20-%20In%20Focus.html) or [the version in the extracted repository](demos/models.html). On GitHub choose **Download raw file** for the standalone viewer. Both include all eight stages and the previous models. **/** or **Share** opens the searchable list. **1–8** or **L1 / R1** changes arenas. Press **Space** or **✕** to animate a shot. The left and right arrows and the D-pad step one tick at a time. **V** or **□** cycles the comparison layouts. **Z** or **△** fits the whole arena. **P** or **R3** saves a PNG. **Controls** lists the other shortcuts.
+
+In **Model list**, switch from **Shots** to **Meshes**. Filter by stage and search by part, material or builder. Try [Hadal Lift](demos/models.html#angler/list) and type **enamel** or **kraken arm**. The number beside **Peak** is the largest copy count in the sample. The inspector counts the copies in the current pose, including those outside the crop. On a controller, press **□** while the list is open to switch tabs.
+
+Select **Inspect** or press **I** to pause on the new meshes. Click a solid part to see its material and triangle count. Cyan shows the exposed part and amber stripes show the area behind other surfaces. Select **All** to highlight every instance of that mesh. The menu lists all the meshes on the stage. Choosing one from **Other shots** jumps to a frame that has it. **Locate** frames the selected part. The transparent canopy and tractor beam are in the menu so you can click through them to pick what’s inside. Zoom out with **Z** for the whole stage. A DualShock 4 can use **L2 + □** or a touchpad press to enter inspection, **✕** to pick at the center and **○** to exit.
+
+The [104 cameras](demos/lenses.js) use the same clock, visitor timing and crop on both sides. Each renderer keeps its own geometry, lighting and animation buffers. The viewer opens at a chosen pose. In a real fight, hits and knockouts change when it appears. The game loads only the current renderer. The v11 and v12 halves of [In Transit](demos/transit.html) use their archived renderers.
+
+The [model tests](tests/models.test.cjs) check the positions of moving parts in 3D. They cover all 27 tooth roots, all 256 suction cups, arm clearance, gear engagement, rail contact, the orbital rescue and more. On Hadal Lift, the tests check each arm around its full base. In 144 poses, 19,008 points along those rims sat inside the moving mantle. The tests use the front and back triangles of the actual shell.
+
+The [mesh inventory](docs/meshes.md) accounts for 347 opaque meshes, two transparent meshes and a shared light quad. It lists the materials, moving surfaces and peak instance counts measured on each stage. Effects drawn directly by the sky and lighting shaders appear in the [art checklist](MODELS.md).
+
+An [attachment check](tools/attachments.cjs) sampled 2,086,767 solid instances across 544 poses. It projects transformed vertices onto 13 axes and flags visible gaps in assemblies that should touch. Its control pose moves one tooth out of the gum to check detection. Small, hidden and independently moving parts can pass that screen, so the model tests also check roots, hinges and clearances in local coordinates.
+
+The [animated surface check](tools/skincheck.cjs) reads positions and normals back from the game's WebGL vertex shader. It tested 31 meshes at 96 poses each. None of the 3,354,432 sampled triangles collapsed or turned inward. The CPU tests separately exercise the flexible arm meshes, animated clearances and mirrored parts.
+
+### Checking the models in motion
+
+The [motion test](tools/transitioncheck.cjs) compares neighboring frames, then looks for a change that stands out from the movement around it. It checks the whole picture and each region in a 12 × 12 grid. [How the measurement works](#reading-the-numbers) describes the scale. A small score can still miss a misplaced part that moves smoothly, which is why there are separate checks for the jaws, hinges, perches and other joints.
+
+| Run on the current game | Frames | Largest isolated change | Arena | Limit |
+|---|---:|---:|---|---:|
+| [Two minutes per stage, five visitor calls each](docs/models-motion.json) | 57,608 | 1.828 | Cloud Express | 5 |
+| [Both walls, jumps and early knockouts](docs/models-stress.json) | 16,328 | 2.640 | Cloud Express | 8 |
+| [Vector fallback through the crossings and finales](docs/models-vector.json) | 11,536 | 1.043 | Orbit Break | 8 |
+| [Reduced motion on the eight match timelines](docs/models-reel.json) | 9,135 | 0.782 | Hadal Lift | 5 |
+
+To repeat a run, use `npm run transitioncheck -- --portable` and append `--long`, `--stress`, `--vector` or `--low --reel` respectively. The last pass follows the camera and event timings from In Transit with the new scenery. The [archived comparison](demos/transit.html) stays on v11 and v12.
+
+### Model performance
+
+[View all eight fights](docs/models-v13/fights.webp) at 1280 × 720 per panel. The [capture tool](tools/stagebook.cjs) replays both teams’ inputs from [In Transit](demos/transit-events.js) in the current game with the regular match camera, HUD and Cinema lighting. The tick under each image is the simulation frame in that match.
+
+The [first run](docs/models-playback.json) and [reverse order](docs/models-reverse.json) timed 48 fights on the portable build. The tests used headless Chrome 159.0.8154.110 and ANGLE Metal on an Apple M1. Each fight includes both CPU teams, Cinema lighting, the HUD and audio. The comparison viewer renders two scenes and has a different cost.
+
+| Game output | Frames per second | Individual fight averages | Final scenery width | Intervals over 25 ms | Longest interval |
+|---|---:|---:|---:|---:|---:|
+| 1280 × 720 | 58.68 | 56.48–60 | 960–1280 px | 134 of 18,065 | 650.1 ms |
+| 1920 × 1080 | 58.71 | 54.97–60 | 960–1440 px | 195 of 18,008 | 666.6 ms |
+| 2560 × 1440 | 57.97 | 55.56–59.76 | 960–1440 px | 338 of 17,719 | 516.6 ms |
+
+These are intervals between animation callbacks after a short warmup, including the slowest frames. In 47 fights the 95th percentile was at most 16.8 ms. One Furnace Rush run at 1440p reached 33.3 ms at the 95th percentile. Twelve of the 48 fights had at least one interval over 100 ms. The game can lower the scenery resolution while the fighters retain their own pixel grid and the HUD stays at output size. The simulation targets 60 ticks per second and advances at most six ticks after a long pause.
+
+The [initial run](docs/models-preflight.json) recorded an 866.7 ms pause in Sunset Line at 720p and pauses of 350–450 ms in three other fights. Two instrumented replays each of Sunset Line, Hadal Lift and Furnace Rush peaked at 33.4 ms or below during the measured parts of the fights. The pauses didn't recur at those cues, so their cause remains uncertain.
+
+In a [separate 720p run in a desktop window](docs/models-window.json), the eight matches averaged **59.51 fps**. There were 61 intervals over 25 ms in 9,057 frames. Hadal Lift averaged 59.48 fps and peaked at 33.4 ms. The two largest delays were on Cloud Express at 150.1 ms and 133.3 ms. The longest interval during a crossing or finale was 34.3 ms.
+
+That desktop run and a [headless repeat](docs/models-probe.json) used `--probe`. A separate timer checks WebGL completion while waiting for the next frame. For intervals over 75 ms, `timing.gaps` lists the JavaScript draw durations on each side of the gap and the number of checks. A null `readyAfter` means the test didn't observe completion before the next callback. On Cloud Express both delays had pending GPU work at the last check. The draws themselves took 1.8–2.1 ms. Similar pauses occurred in the archived v12 game. This test can't separate time waiting in the browser's graphics queue from time spent on the GPU.
+
+The [renderer](src/sculpt.js) now looks up each mesh by draw pass and name without creating a string for every copy. It writes the common camera-facing lights directly into the instance buffer. A comparison of 2,280 stage poses produced identical instance data and moving vertices before and after this change. The [billboard test](tests/models.test.cjs) checks the pivots and radii against the general transform, including a mirrored group and both sides of a moving deck.
+
+To repeat the measurements, run `npm run stagepace -- --portable --transit --sizes`, then run it again with `7 6 5 4 3 2 1 0` appended. Add `--out report.json` to save an individual run. For the desktop test, run `npm run stagepace -- --portable --transit --probe --window 4 5 6 7 3 1 2 0`. The game runs its normal sound code with output muted in that window. The diagnostic inserts GPU fences, so keep its numbers separate from ordinary gameplay timings.
+
 ## Stage transitions
 
 [Watch In Transit](demos/Rift%20Riot%20v12%20-%20In%20Transit.mp4) · [Preview the jump gate](docs/jump-gate-v12.webp) · [Preview a Hadal Lift fight](docs/leviathan-v12.webp) · [Compare v11 and v12](demos/transit.html) · [Inspect the frame measurements](docs/transition-timings.json)
@@ -67,7 +137,9 @@ On a busy GPU, asking the browser to confirm a new framebuffer can hold up an en
 
 ### Transition performance
 
-The [first run](docs/transition-playback.json) and [second run](docs/transition-reverse.json) cover 48 CPU fights in the portable game. The second run reverses the arena order. Both used headless Chrome 159.0.8154.59 with ANGLE Metal on an Apple M1. Each sample includes all four chapters with Cinema lighting, the fighters, HUD, music and sound effects. It measures a single game view after a short warmup.
+These measurements cover the archived v12 stages. See [Model performance](#model-performance) for the current game.
+
+The [first run](docs/transition-playback.json) and [second run](docs/transition-reverse.json) cover 48 CPU fights in the v12 portable game. The second run reverses the arena order. Both used headless Chrome 159.0.8154.59 with ANGLE Metal on an Apple M1. Each sample includes all four chapters with Cinema lighting, the fighters, HUD, music and sound effects. It measures a single game view after a short warmup.
 
 The table counts a display interval over 25 ms as late. The crossing and finale columns cover the whole second and fourth chapters. FPS is the approximate number of displayed frames per second across both runs at each size. The range gives individual fight averages.
 
@@ -217,7 +289,7 @@ That experiment covered one arena on one computer. The v10 rebuild carried the W
 | Arena | What to watch for |
 |---|---|
 | **Cloud Express** | Propellers turn over a chain of islands. Bridge cables race by the carriage as the railway disappears into the clouds. A skywhale and calf swim past the sunset terminal. Look for a puff of spray as the adult finishes a stroke. Sky clippers sail through a midnight squall. |
-| **Hadal Lift** | A whale shark threads the ruins in the shallows. Jellyfish drift past the spotlights. A luminous lure emerges near the wreck. Six independently moving arms rise around the lift at the vents. |
+| **Hadal Lift** | A whale shark threads the ruins in the shallows. Jellyfish drift past the spotlights. A luminous lure emerges near the wreck. As the lift descends, the Leviathan’s curled tips appear above the vents. Follow all eight arms back to the mantle. |
 | **Furnace Rush** | Ladles swing over a rail line. The hauler runs through a gear train and out over the lava. The final press drops between spinning flywheels and kicks sparks across the hall. |
 | **Orbit Break** | The deck pulls clear of the launch tower. A rotating gate expands until you pass through it. A fleet threads the rings of a planet. Near the black hole, rocks spiral in while racers skim over the disk. |
 
@@ -256,7 +328,7 @@ With Player 1 controls, **Q** calls an assist, **S + Q** tags, tapping **S** bef
 
 ## How the stages move
 
-The [swimming rigs](src/ocean.js) send a wave down each animal's spine. The skywhale drives its flukes vertically while the whale shark sweeps its tail from side to side. The calf sets its own rhythm. [Moonfall’s fox](src/shrine.js) runs on a 22-second clock, with six jumps, three perches and a shadow that stays on the wood.
+The [swimming rigs](src/ocean.js) send a wave down each animal's spine. The skywhale drives its flukes vertically while the whale shark sweeps its tail from side to side. The calf sets its own rhythm. The [shrine fox](src/spirits.js) moves around Moonfall on a [22-second route](src/shrine.js) with six jumps, three perches and a shadow that stays on the wood.
 
 The floor, fighters, shadows and collision boxes share a camera transform. Deck motion is visual. Every arena has the same combat space. Distant panoramas shift less than nearby rails, trees, cables, traffic and debris. At a wall, a high jump widens the view. The camera moves inward to keep the edges of the arena on screen. Background parallax now follows the players’ horizontal motion separately so that lens adjustment no longer pulls the skyline sideways. Reflections sample narrow moving strips from the water. The orbital gate projects stars outward from a vanishing point.
 

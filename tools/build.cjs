@@ -75,6 +75,29 @@ const transit=desk
   .replace('Step <kbd>□','Step <span id="shoulders"><kbd>L1 R1</kbd> Chapter </span><kbd>L2</kbd> Speed <kbd>R2</kbd> Sound <kbd>L3</kbd> Fight <kbd>□')
   .replace('demos/light-replay.js','demos/v11-stages.js')
   .replace('<script src="demos/desk.js"></script>',
-    '<script src="demos/transit-events.js"></script><script src="demos/transit-replay.js"></script>')
+    '<script src="demos/v12-stages.js"></script><script src="demos/transit-events.js"></script><script src="demos/transit-replay.js"></script>')
 fs.writeFileSync(path.join(root,'demos/transit.html'),transit)
+const viewer=get('demos/models.html').replace(/<!-- Stage sources -->[\s\S]*?<!-- End stage sources -->/,
+  ()=>'<!-- Stage sources -->\n'+engine.slice(0,engine.indexOf('<script src="src/load.js"')).replaceAll('src="src/','src="../src/')+'<!-- End stage sources -->')
+fs.writeFileSync(path.join(root,'demos/models.html'),viewer)
+fs.writeFileSync(path.join(root,'demos/parts.js'),require('./parts.cjs').output())
 console.log('Built Rift Riot.html ('+(Buffer.byteLength(html)/1048576).toFixed(1)+' MiB)')
+
+// Keep the two renderers and the searchable catalog in a separate
+// portable document. Playing the game never loads the old geometry.
+const release='https://github.com/davi-maciel/rift-riot'
+const inline=file=>file.startsWith('../')?file.slice(3):'demos/'+file
+const theme=get('demos/models.css')
+  .replace(/url\(([\w/.-]+)\)/g,(_,file)=>'url('+embed(inline(file))+')')
+const review=viewer
+  .replace('../assets/icon.png',()=>embed('assets/icon.png'))
+  .replace('../assets/logo.png',()=>files['logo.png'])
+  .replace('alt="Play Rift Riot"','alt="Rift Riot on GitHub"')
+  .replaceAll('href="../index.html"','href="'+release+'" target="_blank" rel="noreferrer"')
+  .replace('href="index.html#v14">Watch films','href="'+release+'/tree/main/demos" target="_blank" rel="noreferrer">Recordings')
+  .replace('class="game">Play game','class="game">Get game')
+  .replace('<link rel="stylesheet" href="models.css">',()=>'<style>'+theme+'</style>')
+  .replace(/<script src="([\w/.-]+\.js)"><\/script>/g,(_,file)=>'<script>\n'+get(inline(file))+'\n</script>')
+  .replace('</body>',()=>'<script type="text/plain" id="font-licenses">'+licenses.join('\n\n')+'</script>\n</body>')
+fs.writeFileSync(path.join(root,'Rift Riot - In Focus.html'),review)
+console.log('Built Rift Riot - In Focus.html ('+(Buffer.byteLength(review)/1048576).toFixed(1)+' MiB)')

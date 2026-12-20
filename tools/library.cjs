@@ -14,6 +14,8 @@ function details(release,meta){
   const voyage=name.startsWith('World Tour')
   const lights=name.startsWith('Afterglow')
   const transit=name.startsWith('In Transit')
+  const focus=name.startsWith('In Focus')
+  const pair=name.startsWith('Double Take')
   const tour=name.startsWith('Living Arenas')
   const second=name.startsWith('Second Wind')
   const groove=name.startsWith('In the Groove')
@@ -24,7 +26,20 @@ function details(release,meta){
   const initial=version===1&&name.startsWith('Original')
   const classic=name.startsWith('Arcade Mix')
   let cues=[]
-  if(transit){
+  if(pair){
+    if(meta.chapters.length!==8)throw Error('Incomplete Double Take chapters')
+    const highlights=[12.75,21.59,29.91,38.02,51.47,56.92,68.22,76.82]
+    cues=meta.chapters.map((ch,i)=>({
+      label:ch.tags.title.split(' • ')[0],time:+ch.start_time+.18,
+      fight:+ch.start_time+.18,clean:highlights[i],end:+ch.end_time
+    }))
+  }else if(focus){
+    if(meta.chapters.length!==8)throw Error('Incomplete In Focus chapters')
+    cues=meta.chapters.map(ch=>({
+      label:ch.tags.title.split(' • ')[0],time:+ch.start_time+.32,
+      fight:+ch.start_time+.32,clean:+ch.start_time+8.3,end:+ch.end_time
+    }))
+  }else if(transit){
     // Keep these release times independent of later combat changes.
     const crossings=[114,1251,2447,3421,4563,5730,6989,8095]
     const finales=[736,1910,2906,4037,5176,6440,7586,8687]
@@ -96,6 +111,8 @@ function details(release,meta){
     cues=(meta.chapters||[]).map(c=>({label:c.tags?.title||'Chapter',time:+c.start_time,fight:+c.start_time}))
   }
   const title=initial?'Original':name
+  if(pair)return {title,caption:'Same camera, same frame. Compare the original v12 models with v13.',still:1.52,cues}
+  if(focus)return {title,caption:'A close look at the creatures and machines in all eight stages',still:1.16,cues}
   if(transit)return {title,caption:'Eight continuous journeys on the fight clock',still:85.51,cues}
   if(lights)return {title,caption:'Base and Cinema lighting across all eight arenas',still:2.89,cues}
   if(voyage)return {title,caption:'All eight rebuilt 3D arenas, from first sight to finale',still:51.59,cues}
@@ -111,7 +128,8 @@ async function stillFrame(file,out,seconds,scene=false){
   if(fs.existsSync(target))return
   // Each scene thumbnail shows the middle of the two views without the
   // header, progress bar or player UI.
-  const crop=scene==='arena'?['-vf','scale=464:-1']:scene?['-vf','crop=2560:720:0:96,scale=760:-1']:[]
+  const crop=scene==='pair'?['-vf','crop=960:540:960:0,scale=464:-1']:
+    scene==='arena'?['-vf','scale=464:-1']:scene?['-vf','crop=2560:720:0:96,scale=760:-1']:[]
   const bytes=execFileSync('ffmpeg',['-v','error','-ss',String(seconds),'-i',file,
     ...crop,'-frames:v','1','-f','image2pipe','-c:v','png','-'],{maxBuffer:8*1024*1024})
   const photo=await sharp(bytes).webp({quality:scene?84:95}).toBuffer()
@@ -146,6 +164,16 @@ async function index(){
     const poster='posters/'+version+'.webp'
     await stillFrame(item.path,poster,Math.min(still,+meta.format.duration*.95))
     for(const [i,cue] of cues.entries()){
+      if(title==='Double Take'){
+        cue.poster='posters/'+version+'-'+(i+1)+'.webp'
+        await stillFrame(item.path,cue.poster,[13.96,23.77,31.66,35.19,53.6,57.91,69.83,78.06][i],'pair')
+        continue
+      }
+      if(title==='In Focus'){
+        cue.poster='posters/'+version+'-'+(i+1)+'.webp'
+        await stillFrame(item.path,cue.poster,[10.38,18.62,29.84,42.7,53.86,65.97,76.91,89.81][i],'arena')
+        continue
+      }
       if(title==='In Transit'){
         cue.poster='posters/'+version+'-'+(i+1)+'.webp'
         await stillFrame(item.path,cue.poster,[15.5,36.5,51.5,73.5,85.5,112.5,129.5,149.5][i],'arena')

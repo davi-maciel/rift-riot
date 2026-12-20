@@ -80,8 +80,9 @@
     const vao=gl.createVertexArray()
     gl.bindVertexArray(vao)
     const {vertices,indices}=b.model
-    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
-    gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW)
+    const surface=gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER,surface)
+    gl.bufferData(gl.ARRAY_BUFFER,vertices,b.model.dynamic?gl.DYNAMIC_DRAW:gl.STATIC_DRAW)
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW)
     for(let i=0;i<3;i++){
@@ -95,7 +96,7 @@
       gl.vertexAttribPointer(i+3,4,gl.FLOAT,false,S.stride*4,i*16)
       gl.vertexAttribDivisor(i+3,1)
     }
-    return {vao,buffer,size:0,count:indices.length,type:indices.BYTES_PER_ELEMENT===4?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT}
+    return {vao,surface,buffer,size:0,count:indices.length,type:indices.BYTES_PER_ELEMENT===4?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT}
   }
   class Device{
     constructor(){
@@ -257,6 +258,11 @@
         if(!b.count)continue
         let mesh=this.layout.get(key)
         if(!mesh){mesh=setupBatch(gl,b);this.layout.set(key,mesh)}
+        else if(b.model.dynamic){
+          // Shadows, reflections and the color pass all consume this pose.
+          gl.bindBuffer(gl.ARRAY_BUFFER,mesh.surface)
+          gl.bufferSubData(gl.ARRAY_BUFFER,0,b.model.vertices)
+        }
         gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer)
         if(mesh.size<b.data.byteLength){
           mesh.size=b.data.byteLength;gl.bufferData(gl.ARRAY_BUFFER,mesh.size,gl.DYNAMIC_DRAW)
@@ -316,7 +322,7 @@
       if(this.lost||gl.isContextLost())return null
       const sw=Math.min(w,scene.w.p.stageWidth||w),sh=Math.round(h*sw/w)
       this.resize(w,h,sw,sh,lit,split||scene.w.p.paired)
-      params.windowPx[0]=sw;params.windowPx[1]=sh
+      params.windowPx[0]=sw;params.windowPx[1]=sh;params.windowPx[3]=0
       params.optics[2]=this.scaled?1:0;params.optics[3]=layers&&lit?1:0
       this.upload(scene)
       this.stats.width=sw;this.stats.height=sh;this.stats.cinema=lit
@@ -328,7 +334,12 @@
       gl.viewport(0,0,sw,sh)
       gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST)
       for(let pass=0;pass<4;pass++){
-        if(pass===2)this.copy(this.preview)
+        if(pass===2){
+          // Only this frame's reflection is valid. Before the copy the
+          // texture still holds the previous camera (or a different arena).
+          this.copy(this.preview)
+          params.windowPx[3]=1
+        }
         if(pass&1){gl.enable(gl.BLEND);gl.depthMask(false)}
         else{gl.disable(gl.BLEND);gl.depthMask(true)}
         if(lit&&!(pass&1)){

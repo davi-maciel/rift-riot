@@ -28,7 +28,10 @@
   const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
   const models=new Map()
   class Model{
-    constructor(name){this.name=name;this.verts=[];this.faces=[];models.set(name,this)}
+    constructor(name){
+      if(models.has(name))throw Error('Duplicate mesh name '+name)
+      this.name=name;this.verts=[];this.faces=[];models.set(name,this)
+    }
     vert(p,n,u=0,v=0){
       const k=this.verts.length/8
       this.verts.push(...p,...n,u,v)
@@ -38,7 +41,11 @@
     face(pts,n){
       const dir=n||normal(pts[0],pts[1],pts[2]),start=this.verts.length/8
       pts.forEach((p,i)=>this.vert(p,dir,i===1||i===2?1:0,i>1?1:0))
-      for(let i=2;i<pts.length;i++)this.tri(start,start+i-1,start+i)
+      const reverse=n&&dot(n,normal(pts[0],pts[1],pts[2]))<0
+      for(let i=2;i<pts.length;i++){
+        if(reverse)this.tri(start,start+i,start+i-1)
+        else this.tri(start,start+i-1,start+i)
+      }
     }
     grid(nx,ny,fn,flip=false,flat=false,poles=false){
       const rows=[]
@@ -47,14 +54,26 @@
         for(let i=0;i<=nx;i++)row.push(fn(i/nx,j/ny,i,j))
         rows.push(row)
       }
+      // Periodic patches have two UV vertices at their seam. Take the
+      // derivative across it, so a moving key light doesn't reveal a crease.
+      const same=(a,b)=>abs(a[0]-b[0])+abs(a[1]-b[1])+abs(a[2]-b[2])<1e-7
+      const closed=nx>2&&!flat&&rows.every(r=>same(r[0][0],r[nx][0]))
+      const closedV=ny>2&&!flat&&rows[0].every((p,i)=>same(p[0],rows[ny][i][0]))
+      const longitudinal=(i,j)=>sub(rows[j][i===nx&&closed?1:min(nx,i+1)][0],
+        rows[j][!i&&closed?nx-1:max(0,i-1)][0])
+      const lateral=(i,j)=>sub(rows[j===ny&&closedV?1:min(ny,j+1)][i][0],
+        rows[!j&&closedV?ny-1:max(0,j-1)][i][0])
       const start=this.verts.length/8
       for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
         const v=rows[j][i],p=v[0]
         if(!flat){
           let n=v[1]
           if(!n){
-            const a=sub(rows[j][min(nx,i+1)][0],rows[j][max(0,i-1)][0])
-            const b=sub(rows[min(ny,j+1)][i][0],rows[max(0,j-1)][i][0])
+            let a=longitudinal(i,j),b=lateral(i,j)
+            // At a folded leaf tip or a triangular sail apex one derivative
+            // vanishes. Borrow its direction from the next strip inwards.
+            if(dot(a,a)<1e-14)a=longitudinal(i,j===ny?j-1:j+1)
+            if(dot(b,b)<1e-14)b=lateral(i===nx?i-1:i+1,j)
             n=norm(flip?cross(b,a):cross(a,b))
           }
           this.vert(p,n,v[2]??i/nx,v[3]??j/ny)
@@ -69,8 +88,17 @@
             if(!poles||j!==(flip?1:ny))this.face([quad[0],quad[2],quad[3]])
           }else{
             const d=start+j*(nx+1)+i,a=d-nx-2,b=a+1,c=d-1
-            if(!poles||j!==1)this.tri(a,b,d)
-            if(!poles||j!==ny)this.tri(a,d,c)
+            // Leave the topology alone for the zero-radius templates
+            // (tubes and tori) whose normals are explicitly supplied.
+            const fold=!v[1]||poles==='start'
+            if(!(poles&&j===1)&&!(fold&&i===nx&&same(rows[j-1][i][0],p))){
+              if(flip)this.tri(a,d,b)
+              else this.tri(a,b,d)
+            }
+            if(!(poles===true&&j===ny)&&!(fold&&i===1&&same(rows[j-1][i-1][0],rows[j][i-1][0]))){
+              if(flip)this.tri(a,c,d)
+              else this.tri(a,d,c)
+            }
           }
         }
       }
@@ -104,7 +132,7 @@
     if(e)for(const a of [-1,1])for(const b of [-1,1])for(const c of [-1,1])
       g.face([[a*.5,b*s,c*s],[a*s,b*.5,c*s],[a*s,b*s,c*.5]],norm([a,b,c]))
   }
-  crate('box',0);crate('cut',.075);crate('soft',.16)
+  crate('box',0);crate('cut',.075)
   function orb(name,u,v,power=1,rock=0,flat=false){
     const exp=x=>Math.sign(x)*Math.pow(abs(x),power)
     new Model(name).grid(u,v,(x,y)=>{
@@ -148,7 +176,7 @@
   function loft(name,rings,n=24,power=1){
     const exp=x=>Math.sign(x)*Math.pow(abs(x),power)
     const g=new Model(name)
-    g.outline=rings.map(([x,y,r])=>[x,y-r]).concat(rings.slice().reverse().map(([x,y,r])=>[x,y+r]))
+    g.outline=rings.map(([x,y,r,,z=0])=>[x,y-r,z]).concat(rings.slice().reverse().map(([x,y,r,,z=0])=>[x,y+r,z]))
     return g.grid(n,rings.length-1,(u,v,i,j)=>{
       const [x,y,ry,rz,z=0]=rings[j],k=u*tau
       const pa=rings[max(0,j-1)],pb=rings[min(rings.length-1,j+1)]
@@ -221,12 +249,21 @@
   const MAT={PAINT:0,METAL:1,GOLD:2,LAMP:3,GLASS:4,WOOD:5,ROCK:6,LEAF:7,
     TILE:8,CITY:9,SCALE:10,SKIN:11,ROOF:12,LEATHER:13,BRICK:14,ICE:15,
     DECK:16,GRATE:17,COIL:18,SIGN:19,SEA:20,LAVA:21,CASCADE:22,ENGINE:23,
-    STRIPE:24,MOON:25,ORBIT:26,SCREEN:27,CABIN:28,PLANK:29,FOAM:30,GEM:31}
+    STRIPE:24,MOON:25,ORBIT:26,SCREEN:27,CABIN:28,PLANK:29,FOAM:30,GEM:31,
+    NACRE:32,MEMBRANE:33,MANTLE:34,ARM:35,IRIS:36,ENAMEL:37,MEDUSA:38,CUP:39,
+    SHARK:40,REEF:41,RAY:42,HULL:43,VANES:44,ALLOY:45,CABLE:46,WHALE:47,
+    SILK:48,WING:49,SAIL:50,COPPER:51,FUR:52,BRUSH:53,KOI:54,JADE:55,PAPER:56,BLOOM:57,SLATE:58,
+    BASALT:59,INLAY:60,FROND:61,PLUME:62,PRISM:63,LACQUER:64,STREAM:65,SALOON:66,PENNANT:67,
+    RUBBER:68,WINDSCREEN:69,FOUNDRY:70,BILLET:71,PINION:72,PLUMAGE:73,CLINKER:74,
+    MAGMA:75,CERAMIC:76,PHOTON:77,SOLAR:78,LENS:79,TITANIUM:80,PLASMA:81,REGOLITH:82,SUIT:83,FLIGHT:84,INSULATION:85,CANOPY:86,TRACTOR:87,ARCADE:88}
   // At x=320, y=146 the optical axis points into the stage, Z positive
   // away from the viewer. Stage units at the fighting plane are game pixels.
   class BatchList{
     constructor(){
+      // Cache by pass and name to avoid constructing a key for every
+      // instance. The ordered map still determines the submission order.
       this.cache=new Map()
+      this.passes=Array.from({length:4},()=>new Map())
       this.m=origin
       this.pass=0
       this.phase=0;this.rig=0;this.strength=1
@@ -236,9 +273,12 @@
       for(const b of this.cache.values())b.count=0
     }
     batch(name,pass=this.pass){
-      const key=name+pass
-      let b=this.cache.get(key)
-      if(!b){b=new Batch(name,pass);this.cache.set(key,b)}
+      const table=this.passes[pass]
+      let b=table.get(name)
+      if(!b){
+        b=new Batch(name,pass)
+        table.set(name,b);this.cache.set(name+pass,b)
+      }
       return b
     }
     // Place a group by screen-space anchor and true camera depth. The
@@ -303,10 +343,19 @@
     // in the fragment shader and have no sprite atlas.
     light(x,y,z,rx,ry,c,intensity=1,angle=0,shape=0,k=0){
       if(intensity*this.strength<=.002)return
-      const m=this.m,t=point(m,x,y,z),scale=hypot(m[0],m[4],m[8])
-      if(t[2]< -focal+20)return
+      const m=this.m,pz=m[8]*x+m[9]*y+m[10]*z+m[11]
+      if(pz< -focal+20)return
+      const px=m[0]*x+m[1]*y+m[2]*z+m[3],py=m[4]*x+m[5]*y+m[6]*z+m[7]
+      const scale=hypot(m[0],m[4],m[8])
       const b=this.batch('light',this.pass===2?3:1),i=b.next(),a=b.data
-      transform(a,i,origin,...t,scale*rx,scale*ry,1,0,0,angle)
+      // Most particles face the camera without any rotation. Emit
+      // their diagonal matrices directly, keeping the same 3D pivot.
+      if(angle)transform(a,i,origin,px,py,pz,scale*rx,scale*ry,1,0,0,angle)
+      else{
+        a[i]=scale*rx;a[i+1]=0;a[i+2]=0;a[i+3]=px
+        a[i+4]=0;a[i+5]=scale*ry;a[i+6]=0;a[i+7]=py
+        a[i+8]=0;a[i+9]=0;a[i+10]=1;a[i+11]=pz
+      }
       a[i+12]=(c>>16&255)/255;a[i+13]=(c>>8&255)/255;a[i+14]=(c&255)/255;a[i+15]=shape
       a[i+16]=intensity*this.strength;a[i+17]=k;a[i+18]=0;a[i+19]=0
     }

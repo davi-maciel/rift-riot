@@ -22,68 +22,83 @@
     [61,.5,19.8,27],[73,1,17.3,26],[84,1,14,25],[92,1,10,23],[97,1,7.2,19],
     [100,1,5.7,14],[102,1,3,10],[103,1,.1,.1]
   ]
-  loft('whale',whale,40);loft('whaleShark',shark,32,.83)
-  // A waterfoil has a rounded leading edge, camber and a thin trailing edge.
-  function fin(name,sections,n=14){
-    new S.Model(name).grid(n,sections.length-1,(u,v,i,j)=>{
-      const [z,x,r,thickness,bend=0]=sections[j],a=tau*u
-      return [[x+r*cos(a),bend+thickness*sin(a),z]]
-    })
-  }
-  fin('fluke',[[0,0,7,2.8],[5,-4,12,3.6],[12,-7,16,3.32],[20,-9,15,2.46],
+  const {foil,sweep,section}=S
+  const whaleShape=S.spline(whale,2,true)
+  S.loft('whale',whaleShape,44);S.form('whaleShark',shark,40,.83,2)
+  foil('fluke',[[0,0,7,2.8],[5,-4,12,3.6],[12,-7,16,3.32],[20,-9,15,2.46],
     [28,-13,13,1.96],[35,-18,10,1.46],[42,-23,6,1.04],[48,-28,2.4,.75],[51,-31,.1,.1]])
-  fin('flipper',[[0,0,8,4],[6,-2,9,4.5],[12,-5,10,3.6],[22,-12,8.6,3.1,1],
-    [31,-19,8.1,2.4,2],[40,-26,7.4,2,3],[49,-34,6,1.42,3.33],[56,-42,3,1.1,3],[61,-49,.1,.1,2]])
-  fin('sickle',[[0,0,8,4],[6,-3,10,4.4],[16,-9,10.7,3.14],[27,-16,9,2.5,2],
-    [39,-23,7,1.4,3],[50,-32,4,1,3.3],[59,-42,.1,.1,4]])
+  const longFin=[[0,0,8,4],[6,-2,9,4.5],[12,-5,10,3.6],[22,-12,8.6,3.1,1],
+    [31,-19,8.1,2.4,2],[40,-26,7.4,2,3],[49,-34,6,1.42,3.33],[56,-42,3,1.1,3],[61,-49,.1,.1,2]]
+  foil('flipper',longFin)
+  sweep('wingLeading',longFin.map(([z,x,w,,y=0])=>[x+w*.93,y,z,.18+w*.086]),10,3)
+  foil('hump',[[-8,-42,15,3],[-14,-43,12,3.7],[-17,-43,9.3,2.9],
+    [-21,-45,6,2],[-24,-48,4,1.31],[-27,-53,.17,.23]],true)
+  // Surface coordinates measured on the rounded cheek, not world-space
+  // line segments. A second convex roll below the crease catches sunlight.
+  for(const [name,offset,r] of [['whaleMouth',0,1.04],['whaleLip',.094,1.48]]){
+    const lip=[[52,1.33],[62,1.34],[74,1.48],[83,1.61],[89,1.73],[94,1.78],[97,1.81]]
+    const pts=lip.map(([x,a],i)=>[...section(whaleShape,x,a-offset,1,.21),i?r:.12])
+    pts.push([98.09,4.07+offset*18,0,r*.88])
+    sweep(name,pts,10,4)
+  }
+  for(let j=0;j<7;j++){
+    const knots=Array.from({length:14},(_,i)=>{
+      const u=i/13,k=.1+j*.173,x=-16+u*(109-j*.54)
+      return [...section(whaleShape,x,k+.168*u*u),.19+.46*sin(u*PI)]
+    })
+    sweep('pleat'+j,knots,6,2)
+  }
   function spine(x,phase,shark=false){
     const w=min(1,max(0,(38-x)/144))
     return w*w*(shark?31:24)*sin(phase-w*2.78)
   }
   S.spine=spine
   function humpback(s,w,t,phase,calf){
-    const skin=calf?0x3069b2:0x174584
+    const skin=calf?0x325fa6:0x143d79,m=MAT.WHALE
     const wave=x=>spine(x,phase)
-    s.bone(1,phase,()=>s.put('whale',0,0,0,1,1,1,skin,SKIN))
-    const pitch=Math.atan((wave(-101)-wave(-105))*.25)+.32*cos(phase-2.68)
+    s.bone(1,phase,()=>{
+      s.put('whale',0,0,0,1,1,1,skin,m)
+      s.put('hump',0,0,0,1,1,1,skin,m,0,0,0,1)
+    })
+    const pitch=Math.atan((wave(-101)-wave(-105))*.25)+.27*cos(phase-2.68)
     s.group(-105,wave(-105)-4,0,()=>{
       for(const side of [-1,1]){
-        s.group(0,0,0,()=>{
-          s.put('fluke',0,0,0,1,1,1,skin,SKIN)
-          s.line([[5,0,1],[9,0,11],[4,0,21],[-2,0,28],[-14,0,38],[-29,0,49]],1.2,foam,METAL)
-        },side*(.12*sin(phase-1.26)),0,0,1,1,side)
+        s.group(0,0,0,()=>s.bone(9,phase-2.93,()=>{
+          s.put('fluke',0,0,0,1,1,1,skin,m,0,0,0,1)
+        }),side*(.14*sin(phase-1.26)),0,0,1,1,side)
       }
-    },.28+.25*cos(phase*.7),0,pitch)
-    s.put('fin',-48,-18+wave(-48),0,24,15,4.8,skin,SKIN,0,PI,.22)
+    },.32+.27*cos(phase*.7),0,pitch)
     const pad=cos(phase-.72)
-    for(let side of [-1,1]){
-      s.group(27,10+wave(27),21*side,()=>{
-        s.put('flipper',0,0,0,1,1,1,0x2169ad,SKIN)
-        s.line([[6,1,3],[4,1,12],[-6,3,24],[-15,4,34],[-23,3,43],[-33,4,51],[-47,2,60]],1.23,ivory,METAL)
-        for(let i=0;i<8;i++)s.dot(4-4*i,1.4+2*sin(i*.38),10+5.79*i,1.58,i%2?ivory:0x49aff4,METAL)
-      },-side*(.45+.6*pad+.08*side),side*(-.13+.12*sin(phase)),0,1,1,side)
-      // Eye and jaw hinge remain stable as the tail reverses.
-      s.ball(56,4,25.8*side,4.41,3.2,1.78,0x07273e,0,-.34)
-      s.dot(57,4.2,26.54*side,2.63,0xeca237,GEM)
-      s.dot(57.5,4.2,28.07*side,1.69,0x020623)
-      s.dot(58,3.54,29.46*side,.61,ivory,LAMP)
-      s.line([[58,9,25*side],[68,7.8,24*side],[79,4,21.5*side],[90,1.61,14*side],[96,2,8*side],[98.1,4,0]],1.17,navy)
-      s.line([[59,11,25*side],[69,10,24*side],[80,6,21*side],[90,4,15*side],[96,4,9*side],[98.2,5,0]],1.4,ivory,METAL)
-      // Bumps on the rostrum and individual throat pleats follow the jaw.
-      for(let j=0;j<7;j++){
-        const a=j/6
-        s.dot(69+26*a,-13+12*a**1.83,(18-10*a)*side,1.63,0x326599,SKIN)
-      }
-      for(let j=0;j<(calf?3:6);j++){
-        const pts=[]
-        for(const [x,y,ry,rz] of whale){
-          if(x< -19||x>91)continue
-          const a=.3+j*.175+Math.max(0,x-40)*.00456
-          pts.push([x,y+ry*cos(a)+wave(x),side*(rz+.49)*sin(a)])
+    for(const side of [-1,1])s.group(0,0,0,()=>{
+      s.group(26,10+wave(26),19,()=>{
+        s.bone(9,phase-.37,()=>{
+          s.put('flipper',0,0,0,1,1,1,0x2c639b,m,0,0,0,1)
+          s.put('wingLeading',0,0,0,1,1,1,ivory,ICE)
+        })
+        for(let i=1;i<8;i++){
+          const [z,x,width,,y=0]=longFin[i]
+          const u=z/61
+          s.ball(x+width*.94,y+u*u*9*sin(phase-.37-u*1.54),z,1.33,1.16,1.45,i%2?ivory:foam,ICE)
         }
-        s.line(pts,.49,0x548fa7)
+      },-(.51+.48*pad+.08*side),-.18+.13*sin(phase),-.16)
+      s.put('whaleMouth',0,0,0,1,1,1,0x09142c)
+      s.put('whaleLip',0,0,0,1,1,1,0xb2d3e5)
+      for(let j=0;j<8;j++){
+        const x=66+4*j
+        s.dot(...section(whaleShape,x,2.15+.31*sin(j*.54)),1.29+.57*sin(.51*j),0x3d7095,ICE)
+        s.dot(...section(whaleShape,x,2.73),.78+.4*sin(j*.42),foam,ICE)
       }
-    }
+      s.put('oval',55,3,25.4,6.3,4.26,2.11,0x0c2453,0,0,.06,.15)
+      const blink=1-.89*smooth(.147,.05,abs(mod(t+(calf?.4:0),4.93)-.29))
+      s.group(56,3.45,26.7,()=>{
+        s.put('oval',0,0,0,3.26,2.7,1.83,0xf89833,GEM)
+        s.put('oval',.34,.04,1.23,2.1,2,.89,0x0a0924)
+        s.dot(1,-.81,2.12,.65,ivory,LAMP)
+      },0,.15,0,1,blink,1)
+      s.bone(1,phase,()=>{
+        for(let i=0;i<7;i+=calf?2:1)s.put('pleat'+i,0,0,0,1,1,1,0x5183aa)
+      })
+    },0,0,0,1,1,side)
     if(calf)return
     s.ball(47,-26.24,0,5.3,1.07,3.2,navy)
     const e=mod(phase/tau+.16,2)
@@ -97,27 +112,70 @@
       }
     }
   }
+
+  // Both dorsal fins include a submerged root. They deform at every
+  // vertex with the back, including while the tail changes direction.
+  foil('dorsal',[[-9,-13,22,1],[-16,-12,20,4.6],[-20,-12,16.4,4],
+    [-26,-13,12,2.9],[-32,-16,9,2.2],[-38,-20,6.4,1.56],[-43,-25,2.8,.9],[-44,-27,.19,.03]],true)
+  foil('dorsalSmall',[[-7,-65,11,1.8],[-11,-65,10,2.27],[-15,-65,5,1.9],[-20,-70,2,.8],[-21,-71,.14,.1]],true)
+  foil('crescent',[[0,-1,9.5,3.5],[8,-4,11.5,3.6],[18,-9,10.4,3.32],[29,-14,8.2,2.7],
+    [39,-20,7.5,2.3],[48,-26,6,1.8],[55,-32,3.5,1.1],[60,-38,.08,.08]],true)
+  foil('pectoral',[[0,0,10,3],[8,-1,15,4.6],[14,-3,14,4],[23,-8,11.1,3.1],
+    [34,-14,9.4,2.3,1],[41,-18,9,1.94,2],[49,-25,6,1.41,3.2],[55,-32,2.9,.89,4],[58,-36,.1,.1,5]])
+  for(let j=0;j<3;j++){
+    const pts=[]
+    for(let i=0;i<=17;i++){
+      const u=i/17,x=-88+119*u,a=1.75+.24*j+.073*sin(5*u)
+      pts.push([...section(shark,x,a,.83),.17+sin(u*PI)*.87])
+    }
+    sweep('sharkKeel'+j,pts,8,2)
+  }
+  // Gill openings wrap the changing radius of the head. The raised edge
+  // immediately aft of each opening catches the moving surface light.
+  for(let j=0;j<5;j++){
+    const pts=[],lips=[]
+    for(let i=0;i<=5;i++){
+      const u=i/5,x=44+4.2*j-2.4*sin(u*PI)+1.6*u
+      const a=1.02+.049*j+u*(.83-.063*j)
+      pts.push([...section(shark,x,a,.83,.02),.08+.78*sin(u*PI)])
+      lips.push([...section(shark,x-1.12,a,.83,.03),.11+1.16*sin(u*PI)])
+    }
+    sweep('gillSlot'+j,pts,8,2);sweep('gillEdge'+j,lips,8,2)
+  }
+  sweep('sharkSmile',[[81,5.1,24.3,.14],[90,5.3,22.6,1.18],[97,3.5,18.9,1.79],
+    [101.5,2.16,13.2,1.97],[103,1.48,6,2.39],[103.5,1.46,0,2.46]])
+  sweep('sharkLip',[[83,6.4,23.4,.1],[90,7.2,21,1.19],[96,5.7,18,1.46],
+    [100.5,4.6,13,1.65],[102,4.2,6,1.48],[103,4,0,1.58]])
   function whaleShark(s,w,t,phase){
-    const wave=x=>spine(x,phase,true),body=0x104874
-    s.bone(2,phase,()=>s.put('whaleShark',0,0,0,1,1,1,body,SKIN))
-    const yaw=-Math.atan((wave(-96)-wave(-101))*.2)-.35*cos(phase-2.68)
+    const wave=x=>spine(x,phase,true),body=0x165077,m=MAT.SHARK
+    s.bone(2,phase,()=>{
+      s.put('whaleShark',0,0,0,1,1,1,body,m)
+      s.put('dorsal',0,0,0,1,1,1,body,m,0,0,0,.76)
+      s.put('dorsalSmall',0,0,0,1,1,1,body,m,0,0,0,.42)
+    })
+    const yaw=-Math.atan((wave(-96)-wave(-101))*.2)-.24*cos(phase-2.68)
     s.group(-100,0,wave(-100),()=>{
-      for(const d of [-1,1])s.put('sickle',0,0,0,d<0?1:.77,1,d<0?1:.68,body,SKIN,-d*PI/2)
-    },0,yaw)
-    for(const [x,r] of [[-22,1],[-68,.42]]){
-      s.put('fin',x,-(13+16*r),wave(x),48*r,30*r,6*r,body,SKIN,0,PI,.18)
-    }
-    for(let d of [-1,1]){
-      s.put('sickle',34,8,17*d,.86,1,.85*d,body,SKIN,-d*(.49+.23*sin(phase)),0,-.25)
-      s.put('sickle',-29,10,wave(-29)+9*d,.45,.81,.44*d,body,SKIN,-d*.34)
-      s.put('sickle',-73,3,wave(-73)+4*d,.24,.5,.25*d,body,SKIN,-d*.43)
-      s.dot(84,-1.76,25*d,2.98,0x2c9cb2)
-      s.dot(84,-1.76,26.91*d,1.94,0x031934)
-      s.dot(85,-2.18,28.45*d,.61,ivory,LAMP)
-      for(let i=0;i<5;i++)s.ball(46+4.7*i,4,(27+.17*i)*d,.91,8-.53*i,.81,0x092b3f,0,.18)
-      s.line([[96,5,17*d],[103,4,10*d],[104,4,0]],1.64,0x0d2a3a)
-      s.line([[96,6,17*d],[103,5.6,10*d],[104,6.1,0]],1.22,ivory)
-    }
+      s.put('crescent',0,0,0,1,-1,1,body,m,0,0,0,1.41)
+      s.put('crescent',0,0,0,.73,.67,.87,body,m,0,0,0,.98)
+    },.092*cos(phase),yaw)
+    for(const d of [-1,1])s.group(0,0,0,()=>{
+      s.bone(2,phase+(d===1?0:PI),()=>{
+        for(let i=0;i<3;i++)s.put('sharkKeel'+i,0,0,0,1,1,1,0x3378a2,MAT.ICE)
+      })
+      s.put('pectoral',31,8,17,.87,1,.84,body,m,-.41-.23*sin(phase+.41*d),-.16,-.12,1.21)
+      s.put('pectoral',-31,8,wave(-31)*d+8,.48,.69,.46,body,m,-.42-.15*sin(phase-.87),-.18,0,.7)
+      s.put('pectoral',-73,3,wave(-73)*d+3,.21,.45,.23,body,m,-.47,-.29,0,.48)
+      s.put('oval',84,-1.4,24.5,4,2.73,1.57,0x0a2f48,0,0,.16,.25)
+      s.put('oval',85,-1.46,25.69,1.97,1.95,1.21,0xe4b05d,MAT.GOLD)
+      s.dot(85.4,-1.41,26.8,1.33,0x03112d)
+      s.dot(85.9,-2,27.97,.47,ivory,LAMP)
+      for(let i=0;i<5;i++){
+        s.put('gillSlot'+i,0,0,0,1,1,1,0x092435)
+        s.put('gillEdge'+i,0,0,0,1,1,1,0x356784)
+      }
+      s.put('sharkSmile',0,0,0,1,1,1,0x052036)
+      s.put('sharkLip',0,0,0,1,1,1,0x82acbe)
+    },0,0,0,1,1,d)
   }
   function swimmer(s,w,x,y,z,scale,shark,cycles,pitch,calf=false){
     if(x< -205*scale-90||x>640+225*scale+90||scale<.01)return

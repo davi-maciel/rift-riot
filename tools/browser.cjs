@@ -2,9 +2,10 @@ const {chromium}=require('playwright')
 const {resolve}=require('node:path')
 const {pathToFileURL}=require('node:url')
 module.exports=async function(url,opts={}){
-  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BIN||undefined})
+  const {archive,windowed=false,...settings}=opts
+  const browser=await chromium.launch({headless:!windowed,executablePath:process.env.CHROME_BIN||undefined,
+    ...(windowed?{args:['--mute-audio']}:{})})
   try{
-    const {archive,...settings}=opts
     const page=await browser.newPage({viewport:{width:1280,height:720},...settings})
     if(archive){
       // Recreate the frozen v09 capture entry point in this tab. The live

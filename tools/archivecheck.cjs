@@ -31,12 +31,48 @@ async function check(){
       await page.waitForFunction(b=>[...document.querySelectorAll('video')].slice(0,b?2:1).every(v=>v.readyState>=1),pair)
     }
     const active=()=>page.locator('#number').textContent()
-    const button=id=>'#versions button:has-text("'+id+'")'
+    // A new film can refer to earlier builds in its caption.
+    const button=id=>'#versions button:has(small:has-text("'+id+'"))'
     const cue=label=>'#chapters button:has-text("'+label+'")'
     await meta()
     await page.evaluate(()=>document.fonts.ready)
     assert.equal(await page.locator('#versions button').count(),clips.length)
     await shot('library')
+    if(clips.some(r=>r.version===14&&r.name==='Double Take')){
+      await page.click(button('v14'));await meta()
+      assert.equal(await page.locator('#live').getAttribute('href'),'models.html')
+      assert.equal(await page.locator('#chapters button').count(),8)
+      assert.match(await page.locator(cue('Orbit Break')).getAttribute('style'),/posters\/v14-8/)
+      const frame=await page.locator('#first video').evaluate(v=>[v.videoWidth,v.videoHeight,v.duration])
+      assert.deepEqual(frame.slice(0,2),[1920,624])
+      assert.ok(Math.abs(frame[2]-84.2)<.04)
+      await page.click('#scenery');await page.click(cue('Hadal Lift'))
+      await page.waitForFunction(()=>{const v=document.querySelector('video');return !v.paused&&!v.seeking&&v.currentTime>=12.75&&v.currentTime<14.2})
+      await shot('double-take')
+      await page.click('#fightStart')
+      await page.click('#compare');await meta(true)
+      assert.equal(await active(),'v14 / v13')
+      await page.click(cue('Orbit Break'))
+      await page.waitForFunction(()=>[...document.querySelectorAll('video')].every((v,i)=>
+        !v.paused&&!v.seeking&&Math.abs(v.currentTime-[71.76,83.29][i])<1.4))
+      await page.click('#both');await page.click('#compare')
+      console.log('Verified Double Take proportions, highlights, live viewer and v14 / v13 playback')
+    }
+    if(clips.some(r=>r.version===13&&r.name==='In Focus')){
+      await page.click(button('v13'));await meta()
+      assert.equal(await page.locator('#live').getAttribute('href'),'models.html')
+      assert.equal(await page.locator('#chapters button').count(),8)
+      assert.match(await page.locator(cue('Hadal Lift')).getAttribute('style'),/posters\/v13-1/)
+      await page.click('#scenery');await page.click(cue('Hadal Lift'))
+      await page.waitForFunction(()=>{const v=document.querySelector('video');return !v.paused&&!v.seeking&&v.currentTime>=8.3&&v.currentTime<9.7})
+      await page.click('#compare');await meta(true)
+      assert.equal(await active(),'v13 / v12')
+      await page.click(cue('Cloud Express'))
+      await page.waitForFunction(()=>[...document.querySelectorAll('video')].every((v,i)=>
+        !v.paused&&!v.seeking&&Math.abs(v.currentTime-[59.59,4563/60][i])<1.4))
+      await page.click('#both');await page.click('#compare')
+      console.log('Verified In Focus chapters, live viewer and v13 / v12 chapter playback')
+    }
     if(clips.some(r=>r.version===12&&r.name==='In Transit')){
       await page.click(button('v12'));await meta()
       assert.equal(await page.locator('#live').getAttribute('href'),'transit.html')

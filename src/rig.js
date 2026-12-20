@@ -4,7 +4,10 @@
 ;((R)=>{
   const S=R.Sets,{norm,point,tint,smooth,mod,mix}=S
   const {hypot,cos,sin,abs,min,max}=Math
-  const scenic=10,count=scenic+9
+  // Neon Ward can show the counter light, both cars, two beacons,
+  // the courier, the broadcast and all three street lamps at once.
+  // Reserve the same eight combat lights and optional inspection lamp.
+  const scenic=12,count=scenic+9
   const rgb=c=>[(c>>16&255)/255,(c>>8&255)/255,(c&255)/255]
   const dye=s=>typeof s==='string'?parseInt(s.slice(1),16):s
   const bolts=[0xff5724,0x20d7ff,0x42dfff,0xe24bff,0x54aaff,0xff4777,0xb936ff,0xcbff25]

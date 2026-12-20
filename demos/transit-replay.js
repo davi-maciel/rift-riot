@@ -59,7 +59,7 @@
     }
   }
   function draw(p,frame,{g,match},renderer='gpu'){
-    const version=renderer==='classic'?R.v11:R
+    const version=renderer==='classic'?R.v11:R.v12
     if(!(p.world instanceof version.World))p.world=new version.World(p)
     p.renderer='gpu';p.begin(match?match.tick:frame)
     if(match)p.fight(match,null)

@@ -2,6 +2,21 @@
 
 The current pass covers the controls, animation, combat and stage requests. Checked items have an implementation and a verification pass.
 
+## 3D model pass
+
+[Individual model checklist](MODELS.md) · [Measured mesh ledger](docs/meshes.md) · [Offline viewer](Rift%20Riot%20-%20In%20Focus.html) · [Overview](docs/models-v13/overview.webp)
+
+- [x] Inventory the scenery, animals, vehicles, visitors, moving parts and deck hardware of all eight arenas. Check emitted meshes and materials against the list.
+- [x] Hadal Lift. Rebuild the angler's mouth and tooth sockets. Give the Leviathan eight arms connected to its mantle. Check every swimmer, wreck, ruin, light, cable and vent.
+- [x] Cloud Express. Check the two whales, town, mill, terminal, railway structures, aircraft and storm fleet.
+- [x] Moonfall. Check the fox, dragon, koi, procession, shrine, pagodas, blossoms and riverside.
+- [x] Titan Falls. Check the guardian, offering, technician, wildlife, canopy, rock islands, water and temple.
+- [x] Sunset Line. Check the bridge, shore, buildings, railway, harbor traffic, aircraft, fireworks and blimp.
+- [x] Neon Ward. Check the market, signs, rooftops, vehicles, delivery rider, broadcast and wet street.
+- [x] Furnace Rush. Check the works, tunnel, caldera, press, firebird, welder, heat effects and machinery.
+- [x] Orbit Break. Check the portal, dock, ships, satellite, asteroid field, rescue and flight deck.
+- [x] Check attachment and motion, both camera limits, lighting, the vector fallback and live frame timing. Preserve the earlier recordings and publish a numbered inspection reel.
+
 ## Stage transitions
 
 - [x] Measure adjacent frames in every arena and check how hits and early knockouts change the timing.
@@ -26,6 +41,17 @@ The current pass covers the controls, animation, combat and stage requests. Chec
 - [x] Design distinct moving light sources, atmospheric scattering, shadows and reflections for each location.
 - [x] Connect the light on the fighters and floor to the environment, hit flashes, projectiles and supers. Preserve the pixel grid and hard edges.
 - [x] Compare matched moments before and after, check combat visibility, motion settings and GPU cost, then publish a separately numbered recording.
+
+## Model verification
+
+- [Compare the angler](demos/models.html#angler) and [the Leviathan](demos/models.html#leviathan) against v12. The [illustrated checklist](MODELS.md) covers all eight stages in 104 views. The [inventory](docs/meshes.md) lists 350 meshes including the shared light quad. Each of the 512 stage-specific entries for solid and transparent shapes has a close-up in the viewer.
+- Press **I** to inspect an assembly. Click a tooth to see its buried root and select **All** to show both rows. Use [Arm & suckers](demos/models.html#suckers) to follow a curl back to the mantle. Check [a propeller](demos/models.html#sub/impeller), [the wrist](demos/models.html#fingers), [the skywhale](demos/models.html#pleats) or [the rescue hatch](demos/models.html#hatch) the same way.
+- All 134 automated tests passed. The attachment check sampled 2,086,767 instances in 544 poses. It also detected a tooth that the test deliberately pulled out of its socket. All 19,008 sample points around the eight arm bases were inside the moving mantle.
+- The GPU surface check covered 3,354,432 animated triangles. All four [motion checks](STAGES.md#checking-the-models-in-motion) passed across 94,607 frames, including the vector fallback, both camera limits, jumping, reduced motion and early knockouts.
+- The game passed a full Arcade circuit and recovered WebGL in the middle of a match without advancing the fight. Across 96 visitor boundary cases, no pixels changed on the empty side of an entrance or exit. Lighting, simulated DualShock 4 input, two local players and touch controls passed.
+- Open [In Focus offline](Rift%20Riot%20-%20In%20Focus.html). All 104 comparisons worked in the single file with networking disabled. The stage filter, all 512 mesh entries, part picking, frame export and simulated controller input passed. On Hadal Lift try searching for **Leviathan tentacles** or **tooth**.
+- The desktop [fight timings](STAGES.md#model-performance) averaged 59.51 fps at 720p. The longest delay in that run was 150.1 ms on Cloud Express. Headless tests saw longer pauses. [Compare the eight fights](docs/models-v13/fights.webp) with the normal match camera and HUD.
+- [In Focus](demos/Rift%20Riot%20v13%20-%20In%20Focus.mp4) runs for 94.8 seconds at 1600 × 900 and 60 fps. [Double Take](demos/Rift%20Riot%20v14%20-%20Double%20Take.mp4) runs for 84.2 seconds at 1920 × 624 and 60 fps. It puts 28 pairs of matching shots side by side and includes the later refinements to the submarine, cruiser and firebird. Both have stereo music and stage cues. Both decoded in full and all fourteen [recording checksums](demos/SHA256SUMS) passed.
 
 ## In Transit verification
 

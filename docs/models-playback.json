@@ -1,0 +1,1454 @@
+{
+  "browser": "159.0.8154.110",
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+  "results": [
+    {
+      "arena": "Sunset Line",
+      "width": 1280,
+      "changes": [
+        [
+          -83,
+          1280
+        ]
+      ],
+      "frames": 1142,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Last train",
+          "frames": 113,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Blue hour",
+          "frames": 370,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Harbor lights",
+          "frames": 252,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Harbor swing",
+          "frames": 407,
+          "late": 0,
+          "max": 16.8
+        }
+      ],
+      "entry": 497,
+      "exit": 1639,
+      "entered": 754,
+      "encore": 1233,
+      "fps": 60,
+      "simulation": 60,
+      "p95": 16.8,
+      "max": 16.8,
+      "at": 1433,
+      "late": 0,
+      "irregular": 0
+    },
+    {
+      "arena": "Moonfall",
+      "width": 1280,
+      "changes": [
+        [
+          -83,
+          1280
+        ],
+        [
+          197,
+          1088
+        ],
+        [
+          626,
+          1280
+        ],
+        [
+          1187,
+          1088
+        ]
+      ],
+      "frames": 1172,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Moonrise",
+          "frames": 108,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Lantern festival",
+          "frames": 446,
+          "late": 8,
+          "max": 33.3
+        },
+        {
+          "name": "Celestial procession",
+          "frames": 205,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Spirit tide",
+          "frames": 413,
+          "late": 9,
+          "max": 33.4
+        }
+      ],
+      "entry": 268,
+      "exit": 1456,
+      "entered": 466,
+      "encore": 1035,
+      "fps": 59.14,
+      "simulation": 59.95,
+      "p95": 16.8,
+      "max": 33.4,
+      "at": 1131,
+      "late": 17,
+      "irregular": 1
+    },
+    {
+      "arena": "Neon Ward",
+      "width": 1280,
+      "changes": [
+        [
+          -85,
+          1280
+        ],
+        [
+          301,
+          1088
+        ]
+      ],
+      "frames": 956,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Night market",
+          "frames": 107,
+          "late": 7,
+          "max": 33.4
+        },
+        {
+          "name": "Power cut",
+          "frames": 195,
+          "late": 14,
+          "max": 33.4
+        },
+        {
+          "name": "Hot pursuit",
+          "frames": 250,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "On the air",
+          "frames": 404,
+          "late": 0,
+          "max": 16.8
+        }
+      ],
+      "entry": 439,
+      "exit": 1416,
+      "entered": 572,
+      "encore": 1013,
+      "fps": 58.71,
+      "simulation": 60,
+      "p95": 16.8,
+      "max": 33.4,
+      "at": 521,
+      "late": 21,
+      "irregular": 0
+    },
+    {
+      "arena": "Titan Falls",
+      "width": 1280,
+      "changes": [
+        [
+          -88,
+          1280
+        ],
+        [
+          785,
+          1088
+        ],
+        [
+          821,
+          960
+        ]
+      ],
+      "frames": 1122,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Emerald lagoon",
+          "frames": 110,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Awakening",
+          "frames": 415,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Guardian online",
+          "frames": 201,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "The offering",
+          "frames": 396,
+          "late": 14,
+          "max": 33.4
+        }
+      ],
+      "entry": 340,
+      "exit": 1476,
+      "entered": 553,
+      "encore": 1067,
+      "fps": 59.26,
+      "simulation": 60,
+      "p95": 16.8,
+      "max": 33.4,
+      "at": 1113,
+      "late": 14,
+      "irregular": 0
+    },
+    {
+      "arena": "Cloud Express",
+      "width": 1280,
+      "changes": [
+        [
+          -88,
+          1088
+        ],
+        [
+          530,
+          1280
+        ]
+      ],
+      "frames": 1153,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Island railway",
+          "frames": 115,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Through the clouds",
+          "frames": 355,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Solstice terminal",
+          "frames": 258,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Storm front",
+          "frames": 425,
+          "late": 3,
+          "max": 583.3
+        }
+      ],
+      "entry": 456,
+      "exit": 1620,
+      "entered": 721,
+      "encore": 1185,
+      "fps": 57.7,
+      "simulation": 58.25,
+      "p95": 16.7,
+      "max": 583.3,
+      "at": 1615,
+      "late": 3,
+      "irregular": 0
+    },
+    {
+      "arena": "Hadal Lift",
+      "width": 1280,
+      "changes": [
+        [
+          -87,
+          1280
+        ],
+        [
+          752,
+          1088
+        ]
+      ],
+      "frames": 1247,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Marble shallows",
+          "frames": 117,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "The thermocline",
+          "frames": 496,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Lost fleet",
+          "frames": 209,
+          "late": 5,
+          "max": 33.4
+        },
+        {
+          "name": "Leviathan",
+          "frames": 425,
+          "late": 2,
+          "max": 549.9
+        }
+      ],
+      "entry": 534,
+      "exit": 1796,
+      "entered": 850,
+      "encore": 1362,
+      "fps": 57.6,
+      "simulation": 58.29,
+      "p95": 16.7,
+      "max": 549.9,
+      "at": 1585,
+      "late": 7,
+      "irregular": 0
+    },
+    {
+      "arena": "Furnace Rush",
+      "width": 1280,
+      "changes": [
+        [
+          -86,
+          1280
+        ],
+        [
+          234,
+          1088
+        ],
+        [
+          607,
+          1280
+        ]
+      ],
+      "frames": 1075,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Steel works",
+          "frames": 97,
+          "late": 4,
+          "max": 316.7
+        },
+        {
+          "name": "Blast tunnel",
+          "frames": 317,
+          "late": 8,
+          "max": 33.5
+        },
+        {
+          "name": "The caldera",
+          "frames": 272,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "World forge",
+          "frames": 389,
+          "late": 0,
+          "max": 16.8
+        }
+      ],
+      "entry": 569,
+      "exit": 1668,
+      "entered": 744,
+      "encore": 1280,
+      "fps": 57.13,
+      "simulation": 58.41,
+      "p95": 16.8,
+      "max": 316.7,
+      "at": 660,
+      "late": 12,
+      "irregular": 0
+    },
+    {
+      "arena": "Orbit Break",
+      "width": 1280,
+      "changes": [
+        [
+          -88,
+          1280
+        ]
+      ],
+      "frames": 1159,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Low orbit",
+          "frames": 119,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Jump gate",
+          "frames": 397,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "The outer rings",
+          "frames": 195,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Event horizon",
+          "frames": 448,
+          "late": 0,
+          "max": 16.8
+        }
+      ],
+      "entry": 503,
+      "exit": 1662,
+      "entered": 751,
+      "encore": 1215,
+      "fps": 60,
+      "simulation": 60,
+      "p95": 16.7,
+      "max": 16.8,
+      "at": 593,
+      "late": 0,
+      "irregular": 0
+    },
+    {
+      "arena": "Sunset Line",
+      "width": 1920,
+      "changes": [
+        [
+          -85,
+          1920
+        ],
+        [
+          -63,
+          1600
+        ],
+        [
+          155,
+          1280
+        ]
+      ],
+      "frames": 1132,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Last train",
+          "frames": 108,
+          "late": 5,
+          "max": 33.4
+        },
+        {
+          "name": "Blue hour",
+          "frames": 366,
+          "late": 4,
+          "max": 33.3
+        },
+        {
+          "name": "Harbor lights",
+          "frames": 252,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Harbor swing",
+          "frames": 406,
+          "late": 1,
+          "max": 33.3
+        }
+      ],
+      "entry": 497,
+      "exit": 1639,
+      "entered": 754,
+      "encore": 1233,
+      "fps": 59.48,
+      "simulation": 60,
+      "p95": 16.8,
+      "max": 33.4,
+      "at": 504,
+      "late": 10,
+      "irregular": 0
+    },
+    {
+      "arena": "Moonfall",
+      "width": 1920,
+      "changes": [
+        [
+          -85,
+          1440
+        ],
+        [
+          21,
+          1280
+        ],
+        [
+          166,
+          1088
+        ],
+        [
+          202,
+          960
+        ]
+      ],
+      "frames": 1169,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Moonrise",
+          "frames": 102,
+          "late": 5,
+          "max": 33.4
+        },
+        {
+          "name": "Lantern festival",
+          "frames": 442,
+          "late": 12,
+          "max": 33.4
+        },
+        {
+          "name": "Celestial procession",
+          "frames": 205,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Spirit tide",
+          "frames": 420,
+          "late": 2,
+          "max": 33.4
+        }
+      ],
+      "entry": 268,
+      "exit": 1456,
+      "entered": 466,
+      "encore": 1035,
+      "fps": 59.04,
+      "simulation": 60,
+      "p95": 16.8,
+      "max": 33.4,
+      "at": 469,
+      "late": 19,
+      "irregular": 0
+    },
+    {
+      "arena": "Neon Ward",
+      "width": 1920,
+      "changes": [
+        [
+          -85,
+          1088
+        ]
+      ],
+      "frames": 970,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Night market",
+          "frames": 114,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Power cut",
+          "frames": 209,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Hot pursuit",
+          "frames": 243,
+          "late": 7,
+          "max": 33.4
+        },
+        {
+          "name": "On the air",
+          "frames": 404,
+          "late": 0,
+          "max": 16.8
+        }
+      ],
+      "entry": 439,
+      "exit": 1416,
+      "entered": 572,
+      "encore": 1013,
+      "fps": 59.57,
+      "simulation": 60,
+      "p95": 16.8,
+      "max": 33.4,
+      "at": 891,
+      "late": 7,
+      "irregular": 0
+    },
+    {
+      "arena": "Titan Falls",
+      "width": 1920,
+      "changes": [
+        [
+          -88,
+          1280
+        ],
+        [
+          54,
+          1088
+        ],
+        [
+          590,
+          1280
+        ],
+        [
+          841,
+          1088
+        ],
+        [
+          877,
+          960
+        ]
+      ],
+      "frames": 1115,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Emerald lagoon",
+          "frames": 102,
+          "late": 8,
+          "max": 33.4
+        },
+        {
+          "name": "Awakening",
+          "frames": 415,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Guardian online",
+          "frames": 201,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "The offering",
+          "frames": 397,
+          "late": 13,
+          "max": 33.4
+        }
+      ],
+      "entry": 340,
+      "exit": 1476,
+      "entered": 553,
+      "encore": 1067,
+      "fps": 58.89,
+      "simulation": 60,
+      "p95": 16.8,
+      "max": 33.4,
+      "at": 1219,
+      "late": 21,
+      "irregular": 0
+    },
+    {
+      "arena": "Cloud Express",
+      "width": 1920,
+      "changes": [
+        [
+          -88,
+          1088
+        ]
+      ],
+      "frames": 1139,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Island railway",
+          "frames": 115,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Through the clouds",
+          "frames": 348,
+          "late": 2,
+          "max": 99.9
+        },
+        {
+          "name": "Solstice terminal",
+          "frames": 253,
+          "late": 1,
+          "max": 266.7
+        },
+        {
+          "name": "Storm front",
+          "frames": 423,
+          "late": 3,
+          "max": 383.4
+        }
+      ],
+      "entry": 456,
+      "exit": 1620,
+      "entered": 721,
+      "encore": 1185,
+      "fps": 57.29,
+      "simulation": 58.54,
+      "p95": 16.7,
+      "max": 383.4,
+      "at": 1427,
+      "late": 6,
+      "irregular": 0
+    },
+    {
+      "arena": "Hadal Lift",
+      "width": 1920,
+      "changes": [
+        [
+          -88,
+          1280
+        ],
+        [
+          673,
+          1440
+        ]
+      ],
+      "frames": 1246,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Marble shallows",
+          "frames": 117,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "The thermocline",
+          "frames": 496,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Lost fleet",
+          "frames": 207,
+          "late": 7,
+          "max": 33.4
+        },
+        {
+          "name": "Leviathan",
+          "frames": 426,
+          "late": 9,
+          "max": 33.4
+        }
+      ],
+      "entry": 534,
+      "exit": 1796,
+      "entered": 850,
+      "encore": 1362,
+      "fps": 59.24,
+      "simulation": 60,
+      "p95": 16.8,
+      "max": 33.4,
+      "at": 1305,
+      "late": 16,
+      "irregular": 0
+    },
+    {
+      "arena": "Furnace Rush",
+      "width": 1920,
+      "changes": [
+        [
+          -88,
+          1600
+        ],
+        [
+          -41,
+          1280
+        ],
+        [
+          511,
+          1440
+        ]
+      ],
+      "frames": 1099,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Steel works",
+          "frames": 113,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Blast tunnel",
+          "frames": 325,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "The caldera",
+          "frames": 272,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "World forge",
+          "frames": 389,
+          "late": 0,
+          "max": 16.8
+        }
+      ],
+      "entry": 569,
+      "exit": 1668,
+      "entered": 744,
+      "encore": 1280,
+      "fps": 60,
+      "simulation": 60,
+      "p95": 16.7,
+      "max": 16.8,
+      "at": 599,
+      "late": 0,
+      "irregular": 0
+    },
+    {
+      "arena": "Orbit Break",
+      "width": 1920,
+      "changes": [
+        [
+          -88,
+          1600
+        ],
+        [
+          108,
+          1280
+        ],
+        [
+          606,
+          1440
+        ]
+      ],
+      "frames": 1149,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Low orbit",
+          "frames": 109,
+          "late": 10,
+          "max": 33.4
+        },
+        {
+          "name": "Jump gate",
+          "frames": 397,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "The outer rings",
+          "frames": 195,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Event horizon",
+          "frames": 448,
+          "late": 0,
+          "max": 16.8
+        }
+      ],
+      "entry": 503,
+      "exit": 1662,
+      "entered": 751,
+      "encore": 1215,
+      "fps": 59.48,
+      "simulation": 60,
+      "p95": 16.8,
+      "max": 33.4,
+      "at": 599,
+      "late": 10,
+      "irregular": 0
+    },
+    {
+      "arena": "Sunset Line",
+      "width": 2560,
+      "changes": [
+        [
+          -88,
+          2560
+        ],
+        [
+          -54,
+          1600
+        ],
+        [
+          -3,
+          1280
+        ],
+        [
+          462,
+          1088
+        ],
+        [
+          1065,
+          960
+        ]
+      ],
+      "frames": 1098,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Last train",
+          "frames": 113,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Blue hour",
+          "frames": 355,
+          "late": 12,
+          "max": 50
+        },
+        {
+          "name": "Harbor lights",
+          "frames": 248,
+          "late": 3,
+          "max": 50.1
+        },
+        {
+          "name": "Harbor swing",
+          "frames": 382,
+          "late": 11,
+          "max": 66.7
+        }
+      ],
+      "entry": 497,
+      "exit": 1639,
+      "entered": 754,
+      "encore": 1233,
+      "fps": 57.69,
+      "simulation": 60,
+      "p95": 16.8,
+      "max": 66.7,
+      "at": 1541,
+      "late": 26,
+      "irregular": 0
+    },
+    {
+      "arena": "Moonfall",
+      "width": 2560,
+      "changes": [
+        [
+          -88,
+          1088
+        ],
+        [
+          193,
+          960
+        ]
+      ],
+      "frames": 1160,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Moonrise",
+          "frames": 105,
+          "late": 1,
+          "max": 50
+        },
+        {
+          "name": "Lantern festival",
+          "frames": 446,
+          "late": 6,
+          "max": 66.7
+        },
+        {
+          "name": "Celestial procession",
+          "frames": 190,
+          "late": 13,
+          "max": 66.7
+        },
+        {
+          "name": "Spirit tide",
+          "frames": 419,
+          "late": 1,
+          "max": 66.6
+        }
+      ],
+      "entry": 268,
+      "exit": 1456,
+      "entered": 466,
+      "encore": 1035,
+      "fps": 58.59,
+      "simulation": 60,
+      "p95": 16.8,
+      "max": 66.7,
+      "at": 690,
+      "late": 21,
+      "irregular": 0
+    },
+    {
+      "arena": "Neon Ward",
+      "width": 2560,
+      "changes": [
+        [
+          -88,
+          1088
+        ],
+        [
+          291,
+          960
+        ]
+      ],
+      "frames": 933,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Night market",
+          "frames": 114,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Power cut",
+          "frames": 181,
+          "late": 13,
+          "max": 66.7
+        },
+        {
+          "name": "Hot pursuit",
+          "frames": 247,
+          "late": 1,
+          "max": 66.7
+        },
+        {
+          "name": "On the air",
+          "frames": 391,
+          "late": 11,
+          "max": 66.6
+        }
+      ],
+      "entry": 439,
+      "exit": 1416,
+      "entered": 572,
+      "encore": 1013,
+      "fps": 57.3,
+      "simulation": 60,
+      "p95": 16.8,
+      "max": 66.7,
+      "at": 697,
+      "late": 25,
+      "irregular": 0
+    },
+    {
+      "arena": "Titan Falls",
+      "width": 2560,
+      "changes": [
+        [
+          -88,
+          1088
+        ],
+        [
+          51,
+          960
+        ]
+      ],
+      "frames": 1102,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Emerald lagoon",
+          "frames": 85,
+          "late": 11,
+          "max": 66.8
+        },
+        {
+          "name": "Awakening",
+          "frames": 411,
+          "late": 3,
+          "max": 50
+        },
+        {
+          "name": "Guardian online",
+          "frames": 201,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "The offering",
+          "frames": 405,
+          "late": 3,
+          "max": 50.1
+        }
+      ],
+      "entry": 340,
+      "exit": 1476,
+      "entered": 553,
+      "encore": 1067,
+      "fps": 58.21,
+      "simulation": 60,
+      "p95": 16.8,
+      "max": 66.8,
+      "at": 386,
+      "late": 17,
+      "irregular": 0
+    },
+    {
+      "arena": "Cloud Express",
+      "width": 2560,
+      "changes": [
+        [
+          -88,
+          1088
+        ],
+        [
+          532,
+          1280
+        ],
+        [
+          984,
+          960
+        ]
+      ],
+      "frames": 1137,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Island railway",
+          "frames": 115,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Through the clouds",
+          "frames": 353,
+          "late": 1,
+          "max": 50
+        },
+        {
+          "name": "Solstice terminal",
+          "frames": 257,
+          "late": 1,
+          "max": 50
+        },
+        {
+          "name": "Storm front",
+          "frames": 412,
+          "late": 12,
+          "max": 66.6
+        }
+      ],
+      "entry": 456,
+      "exit": 1620,
+      "entered": 721,
+      "encore": 1185,
+      "fps": 58.56,
+      "simulation": 59.95,
+      "p95": 16.8,
+      "max": 66.6,
+      "at": 1431,
+      "late": 14,
+      "irregular": 1
+    },
+    {
+      "arena": "Hadal Lift",
+      "width": 2560,
+      "changes": [
+        [
+          -87,
+          1088
+        ]
+      ],
+      "frames": 1257,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Marble shallows",
+          "frames": 117,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "The thermocline",
+          "frames": 493,
+          "late": 2,
+          "max": 50
+        },
+        {
+          "name": "Lost fleet",
+          "frames": 213,
+          "late": 1,
+          "max": 33.3
+        },
+        {
+          "name": "Leviathan",
+          "frames": 434,
+          "late": 1,
+          "max": 33.4
+        }
+      ],
+      "entry": 534,
+      "exit": 1796,
+      "entered": 850,
+      "encore": 1362,
+      "fps": 59.76,
+      "simulation": 60,
+      "p95": 16.8,
+      "max": 50,
+      "at": 880,
+      "late": 4,
+      "irregular": 0
+    },
+    {
+      "arena": "Furnace Rush",
+      "width": 2560,
+      "changes": [
+        [
+          -86,
+          1280
+        ],
+        [
+          233,
+          1088
+        ],
+        [
+          360,
+          960
+        ]
+      ],
+      "frames": 1073,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Steel works",
+          "frames": 111,
+          "late": 1,
+          "max": 50
+        },
+        {
+          "name": "Blast tunnel",
+          "frames": 311,
+          "late": 13,
+          "max": 50.1
+        },
+        {
+          "name": "The caldera",
+          "frames": 272,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "World forge",
+          "frames": 379,
+          "late": 10,
+          "max": 33.4
+        }
+      ],
+      "entry": 569,
+      "exit": 1668,
+      "entered": 744,
+      "encore": 1280,
+      "fps": 58.58,
+      "simulation": 60,
+      "p95": 16.8,
+      "max": 50.1,
+      "at": 911,
+      "late": 24,
+      "irregular": 0
+    },
+    {
+      "arena": "Orbit Break",
+      "width": 2560,
+      "changes": [
+        [
+          -86,
+          1088
+        ],
+        [
+          65,
+          960
+        ],
+        [
+          603,
+          1088
+        ],
+        [
+          782,
+          960
+        ]
+      ],
+      "frames": 1111,
+      "phases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "byPhase": [
+        {
+          "name": "Low orbit",
+          "frames": 96,
+          "late": 13,
+          "max": 50.1
+        },
+        {
+          "name": "Jump gate",
+          "frames": 397,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "The outer rings",
+          "frames": 195,
+          "late": 0,
+          "max": 16.8
+        },
+        {
+          "name": "Event horizon",
+          "frames": 423,
+          "late": 15,
+          "max": 66.7
+        }
+      ],
+      "entry": 503,
+      "exit": 1662,
+      "entered": 751,
+      "encore": 1215,
+      "fps": 57.52,
+      "simulation": 60,
+      "p95": 16.8,
+      "max": 66.7,
+      "at": 1250,
+      "late": 28,
+      "irregular": 0
+    }
+  ]
+}
