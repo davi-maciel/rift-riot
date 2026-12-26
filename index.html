@@ -4,16 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Rift Riot • Tag Team Arcade</title>
+<meta name="description" content="A three-on-three arcade fighter. Pick your team and invite a friend to battle across eight evolving arenas.">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="Rift Riot • Tag Team Arcade">
+<meta property="og:description" content="Pick your team and fight a friend online. Open in a browser to play.">
+<meta property="og:image" content="https://davi-maciel.github.io/rift-riot/assets/title.webp">
 <meta name="theme-color" content="#080821">
 <link rel="icon" type="image/png" href="assets/icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main aria-label="Rift Riot, a three-on-three arcade fighting game">
-<canvas id="arena" width="1280" height="720" tabindex="0" aria-label="Rift Riot. Use arrows or the D-pad to navigate. On the title and pause screens press P or the right stick for button prompts."></canvas>
+<canvas id="arena" width="1280" height="720" tabindex="0" aria-label="Rift Riot. Use arrows or the D-pad to navigate. Press O for an online room. On the title and pause screens press P or the right stick for button prompts."></canvas>
 <div id="loader"><img src="assets/logo.png" alt="Rift Riot"><div><i></i></div><span>LOADING</span></div>
 </main>
 <div id="touch"></div>
+<dialog id="invite" aria-labelledby="invite-title">
+  <form method="dialog">
+    <h2 id="invite-title">Copy your invite link</h2>
+    <p>Send this link to one friend. Keep the game open while they join.</p>
+    <input type="text" aria-label="Private invite link" readonly spellcheck="false">
+    <button>Done</button>
+  </form>
+</dialog>
 <script src="src/data.js"></script>
 <script src="src/engine.js"></script>
 <script src="src/trials.js"></script>
@@ -54,6 +67,11 @@
 <script src="src/prompts.js"></script>
 <script src="src/screens.js"></script>
 <script src="src/studio.js"></script>
+<script src="src/netlib.js"></script>
+<script src="src/rollback.js"></script>
+<script src="src/rooms.js"></script>
+<script src="src/online.js"></script>
+<script src="src/lobby.js"></script>
 <script src="src/app.js"></script>
 </body>
 </html>

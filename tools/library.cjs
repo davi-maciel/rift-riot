@@ -16,6 +16,7 @@ function details(release,meta){
   const transit=name.startsWith('In Transit')
   const focus=name.startsWith('In Focus')
   const pair=name.startsWith('Double Take')
+  const online=name.startsWith('Link Up')
   const tour=name.startsWith('Living Arenas')
   const second=name.startsWith('Second Wind')
   const groove=name.startsWith('In the Groove')
@@ -26,7 +27,15 @@ function details(release,meta){
   const initial=version===1&&name.startsWith('Original')
   const classic=name.startsWith('Arcade Mix')
   let cues=[]
-  if(pair){
+  if(online){
+    const arenas=meta.chapters.filter(ch=>ch.tags.title.includes(' • '))
+    const highlights=[18.38,29.29,37.28,46.32,52.26,62.16,69.19,82.04]
+    if(arenas.length!==8)throw Error('Incomplete Link Up chapters')
+    cues=arenas.map((ch,i)=>({
+      label:ch.tags.title.split(' • ')[0],time:+ch.start_time+.18,
+      fight:+ch.start_time+.18,clean:highlights[i],end:+ch.end_time
+    }))
+  }else if(pair){
     if(meta.chapters.length!==8)throw Error('Incomplete Double Take chapters')
     const highlights=[12.75,21.59,29.91,38.02,51.47,56.92,68.22,76.82]
     cues=meta.chapters.map((ch,i)=>({
@@ -111,6 +120,7 @@ function details(release,meta){
     cues=(meta.chapters||[]).map(c=>({label:c.tags?.title||'Chapter',time:+c.start_time,fight:+c.start_time}))
   }
   const title=initial?'Original':name
+  if(online)return {title,caption:'One private room, two browsers and eight fights on the rebuilt stages',still:9.52,cues}
   if(pair)return {title,caption:'Same camera, same frame. Compare the original v12 models with v13.',still:1.52,cues}
   if(focus)return {title,caption:'A close look at the creatures and machines in all eight stages',still:1.16,cues}
   if(transit)return {title,caption:'Eight continuous journeys on the fight clock',still:85.51,cues}
@@ -164,6 +174,11 @@ async function index(){
     const poster='posters/'+version+'.webp'
     await stillFrame(item.path,poster,Math.min(still,+meta.format.duration*.95))
     for(const [i,cue] of cues.entries()){
+      if(title==='Link Up'){
+        cue.poster='posters/'+version+'-'+(i+1)+'.webp'
+        await stillFrame(item.path,cue.poster,[18.52,26.52,37.52,44.52,54.52,60.52,68.52,82.52][i],'arena')
+        continue
+      }
       if(title==='Double Take'){
         cue.poster='posters/'+version+'-'+(i+1)+'.webp'
         await stillFrame(item.path,cue.poster,[13.96,23.77,31.66,35.19,53.6,57.91,69.83,78.06][i],'pair')

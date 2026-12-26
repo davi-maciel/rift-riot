@@ -13,6 +13,7 @@ const listen=process.argv.includes('--listen')
 const remix=process.argv.includes('--remix')
 const classic=process.argv.includes('--classic')||remix
 const edits=[
+  ['online','linkup','Link Up',7750],
   ['pair','doubletake','Double Take',9240],
   ['focus','focus','In Focus',8050],
   ['transit','transit','In Transit',4920],
@@ -49,7 +50,7 @@ function chapters(){
   const blocks=[';FFMETADATA1']
   const add=(start,end,title)=>blocks.push('[CHAPTER]','TIMEBASE=1/60','START='+start,'END='+end,'title='+title)
   if(parade)add(0,fights[0].play,release)
-  else if(fights[0].start)add(0,fights[0].start,'Button prompts')
+  else if(fights[0].start)add(0,fights[0].start,layout==='online'?'Invite a friend':'Button prompts')
   for(const ch of fights){
     const arena=Riot.stages[ch.stage]
     if(compare){
@@ -104,7 +105,8 @@ async function mix(page){
   result=spawnSync('ffmpeg',['-loglevel','error','-n','-i',movie,'-i',review,...(classic?[]:chapters()),
     '-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','256k','-ar',String(rate),'-t',String(seconds),
     '-movflags','+faststart','-metadata','title=Rift Riot | '+release,'-metadata','artist=Rift Riot',
-    '-metadata',layout==='pair'?'comment=Original score: Down in Blue. Matched v12 and v13 cameras.':
+    '-metadata',layout==='online'?'comment=Eight private WebRTC fights replayed from the inputs of two browser test players. Original stage music, voices and effects.':
+      layout==='pair'?'comment=Original score: Down in Blue. Matched v12 and v13 cameras.':
       layout==='focus'?'comment=Original score: Overtime on Ninth. Eight arenas captured in WebGL 2.':
       compare?'comment=Orbit Break, Canvas 2D and WebGL 2. Original score: Slingshot.':'comment=Original music. Vocal: CHiAKi (DiffSinger).',rendered],{stdio:'inherit'})
   if(result.status!==0)throw Error('Audio mux failed')

@@ -9,7 +9,7 @@
   keyBit[0].ShiftLeft=keyBit[1].ShiftRight=B.a1|B.a2
   const menuKeys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'up',KeyA:'left',KeyD:'right',
     KeyS:'down',KeyW:'up',Enter:'ok',Space:'ok',KeyJ:'ok',KeyK:'back',Digit1:'ok',Digit2:'back',
-    Escape:'back',Backspace:'back',KeyV:'watch',KeyB:'tour',KeyR:'random',KeyC:'guide',KeyF:'fullscreen',KeyM:'mute',KeyZ:'assists',KeyN:'studio',KeyP:'prompts',KeyG:'renderer'}
+    Escape:'back',Backspace:'back',KeyV:'watch',KeyB:'tour',KeyR:'random',KeyC:'guide',KeyF:'fullscreen',KeyM:'mute',KeyZ:'assists',KeyN:'studio',KeyP:'prompts',KeyG:'renderer',KeyO:'online'}
   const gameKeys={KeyM:'mute',KeyF:'fullscreen',Escape:'pause',KeyP:'pause',KeyR:'reset',KeyT:'trial',KeyG:'demo',KeyC:'guide'}
   const standard=[14,15,12,13,2,0,3,1,5,7,4,6,11,10]
   const promptModes=['auto','ps4','xbox','keyboard']
@@ -34,7 +34,7 @@
       this.touchRoot=document.querySelector('#touch')
       this.buildTouch()
       window.addEventListener('keydown',e=>{
-        if(e.altKey||e.metaKey||e.ctrlKey)return
+        if(e.altKey||e.metaKey||e.ctrlKey||e.target.closest?.('dialog'))return
         const code=codeOf(e)
         const cmd=(a.screen==='fight'?gameKeys:menuKeys)[code]
         if(!cmd&&!keyBit[0][code]&&!keyBit[1][code])return
@@ -54,7 +54,7 @@
       })
       window.addEventListener('blur',()=>{
         this.reset()
-        if(a.screen==='fight'&&!a.watching)a.command('pause')
+        if(a.screen==='fight'&&!a.watching&&!a.online)a.command('pause')
       })
       const zone=e=>{
         const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*640/r.width,y=(e.clientY-r.top)*360/r.height
@@ -90,6 +90,13 @@
         e.preventDefault();a.unlock()
         if(e.pointerType==='touch')this.last='touch'
         const z=zone(e)
+        // Most mobile browsers grant clipboard and share permissions on
+        // pointerup. Wait for that activation before trying either action.
+        if(e.pointerType!=='mouse'&&a.screen==='lobby'&&a.online?.status==='waiting'&&
+          (z?.action==='ok'||z?.action==='share')){
+          this.pendingInvite={pointer:e.pointerId,action:z.action}
+          return
+        }
         if(z?.action==='fader'){
           canvas.setPointerCapture(e.pointerId)
           this.slider={id:e.pointerId,zone:z}
@@ -98,6 +105,12 @@
           const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*640/r.width
           a.command('seek',(x-z.x)/z.w)
         }else if(z)a.command(z.action,z.index)
+      })
+      canvas.addEventListener('pointerup',e=>{
+        if(this.pendingInvite?.pointer!==e.pointerId)return
+        const {action}=this.pendingInvite
+        this.pendingInvite=null
+        if(zone(e)?.action===action)a.command(action)
       })
     }
     get method(){return this.resolve(this.prompts)}
@@ -108,6 +121,7 @@
       try{localStorage.setItem('riot.prompts',choice)}catch{}
     }
     reset(){
+      this.pendingInvite=null
       this.slider=null;this.held=[0,0];this.taps=[0,0];this.touch={};this.moving=new Set()
       this.pad=[0,0];this.blockPad=this.padOld?.slice()||[]
       if(this.touchRoot)this.light()
@@ -163,7 +177,8 @@
       for(const el of this.virtual)el.classList.toggle('on',!!(bits&B[el.dataset.id]))
     }
     controllers(){
-      const players=Array.from(navigator.getGamepads?.()||[]).filter(p=>p&&p.connected!==false).slice(0,2)
+      let players=[]
+      try{players=Array.from(navigator.getGamepads?.()||[]).filter(p=>p&&p.connected!==false).slice(0,2)}catch{}
       const a=this.a
       const layouts=players.map(p=>padLayout(p.id))
       if(!this.layouts.length&&layouts.length)this.last=layouts[0]
@@ -189,6 +204,10 @@
         if(!press)return
         if(!side||a.screen!=='fight')this.last=layouts[i]
         a.unlock()
+        if(a.screen==='lobby'&&document.querySelector('#invite')?.open){
+          if(press&(B.lk|B.hk|32768))a.online.closeDialog()
+          return
+        }
         if(a.screen==='fight'){
           if(press&32768)a.command('pause')
           if(press&65536)a.command('reset')
@@ -203,7 +222,8 @@
           else if(press&B.a1&&(a.screen==='home'||a.screen==='tour'))a.command('watch')
           else if(press&B.skill)a.command('tour')
           else if(press&B.lp)a.command(a.screen==='stage'?'rival':'guide')
-          else if(press&B.hp)a.command(a.screen==='stage'?'assists':'random')
+          else if(press&B.hyper&&a.screen==='home')a.command('online')
+          else if(press&B.hp)a.command(a.screen==='stage'||a.screen==='room'?'assists':'random')
           else for(const k of ['up','down','left','right'])if(press&B[k]){a.command(k);break}
         }
       })
@@ -212,6 +232,11 @@
     }
     input(side){
       let b=this.held[side]|this.taps[side]|this.pad[side]
+      // Online, either local keyboard layout controls the same fighter.
+      if(side===0&&this.a.online){
+        b|=this.held[1]|this.taps[1]
+        this.taps[1]=0
+      }
       if(side===0)for(const value of Object.values(this.touch))b|=value
       this.taps[side]=0
       return b

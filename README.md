@@ -2,6 +2,16 @@
 
 A three-on-three arcade fighter with eight voiced fighters, eight evolving arenas and twelve original pieces of jazz, funk, Latin dance music and breakbeat.
 
+**[Invite a friend](https://davi-maciel.github.io/rift-riot/#online)** · **[Play in your browser](https://davi-maciel.github.io/rift-riot/)** · **[Watch Link Up · v15](https://davi-maciel.github.io/rift-riot/demos/#v15)**
+
+1. Open **Invite a friend**, click **Copy invite link** and send that private link to one friend. Keep the game open. Your friend clicks **Join fight**.
+2. Each of you picks three fighters or uses **Auto pick**. The host chooses the arena. Both players can change their assists.
+3. Both select **Ready up**. After a fight, select **Rematch** together or **Back to room** to change teams and keep the score.
+
+[![Copy the invite link](docs/online-invite.webp)](https://davi-maciel.github.io/rift-riot/#online)
+
+No account, download or server setup needed. Share with someone you trust. A direct connection can reveal your IP address to your opponent. [Controls, connection help and how online play works](ONLINE.md).
+
 **[Download Rift Riot.html](Rift%20Riot.html)** and open it in a desktop browser to play offline. On GitHub, choose **Download raw file** on the file page. The single file includes all eight fighters, stages, voices and music. No install or server is required.
 
 **[Download the In Focus viewer](Rift%20Riot%20-%20In%20Focus.html)** to compare all 104 views offline. Choose **Download raw file** and open the file in a browser with WebGL 2. It includes both versions of the scenery and the searchable list of parts. The game and movies are separate downloads.
@@ -73,6 +83,7 @@ At arena select, press **Z** to customize assists. Use W and S to select a fight
 - **Quick fight** plays a single match against the CPU.
 - **Arcade** takes the same team through all eight arenas, starting at your chosen stage.
 - **Local versus** lets two players draft teams and share one device.
+- **Online versus** opens a private room with two seats. Press **O** or **R2** at the title screen. Each player uses their own keyboard, controller or touch screen.
 - **Training** offers regenerating health, refilling meter, input history, hitboxes and ten combo lessons per fighter. Press **T** to cycle challenges and **G** to watch or stop a slow demonstration. Tap the next gold input as the previous move lands. Correct steps light up blue. Press **R** to reset positions or Esc for dummy settings. Watching a demonstration preserves your personal best.
 - **Fighter guide** shows the controls, each character's moves and advanced techniques. Press C in a match to open the current fighter's moves. Use A and D to change pages, W and S to select a fighter on the Moves, Combos and Style pages. The Style page explains each fighter’s movement and tactics.
 - Press **V** at the main menu to watch a CPU match, **M** to mute audio or **F** for fullscreen. Sound starts on first interaction.
@@ -195,10 +206,13 @@ Lessons 7 and 8 feature a command move and a special-to-hyper combo for the curr
 | [v12 · In Transit](demos/Rift%20Riot%20v12%20-%20In%20Transit.mp4) | Eight continuous shots following stage changes during CPU matches | 152.25 seconds with all eight themes and stage effects |
 | [v13 · In Focus](demos/Rift%20Riot%20v13%20-%20In%20Focus.mp4) | 35 tracking shots of the creatures, machines and architecture on eight stages | 94.8 seconds with *Overtime on Ninth* and nine stage cues |
 | [v14 · Double Take](demos/Rift%20Riot%20v14%20-%20Double%20Take.mp4) | 28 matched shots of the v12 and v13 models, including the finishing pass on the cruiser, the phoenix and the submarine | 84.2 seconds with *Down in Blue* and nine stage cues |
+| [v15 · Link Up](demos/Rift%20Riot%20v15%20-%20Link%20Up.mp4) | Invite walkthrough and highlights from eight online test fights on the rebuilt stages | 96.75 seconds with all eight themes, voices and fight sounds |
 
 The original [root video](Rift%20Riot%20-%20Gameplay.mp4) remains a byte-for-byte match for v02. Each new recording or remix receives a fresh number in `demos/`. Open [the archive](demos/index.html) to switch between recordings, jump to a scene or loop the same location in two versions. The second video starts muted. For v04, select **Finales** and then an arena to see the closing view.
 
 **[Compare v09 and v08](demos/index.html#v09+v08)** to see the visual changes on the same six shots. Use **Loop scene** to repeat a shot in both recordings. For frame-level comparisons of those two renderers, use the [v09 live viewer](demos/orbit.html#blind).
+
+In [Link Up](demos/index.html#v15), select **Fights** for the start of each clip or **Highlights** for a moment in the action. The opening demonstrates the invite screens without a live key. Two automated browser players fought through one private room. The game replays their [recorded inputs](demos/v15-inputs.json) at 60 fps. The [replay test](tests/linkup.test.cjs) checks all eight results against the original matches.
 
 In [Double Take](demos/index.html#v14), select **Openings** to start each chapter or **Highlights** to jump to a detail. The version in the player is the recording number. The two labels inside the picture identify the earlier and current models.
 
@@ -218,10 +232,13 @@ The archive contains edited highlights. The early reels combine planned inputs a
 
 ## Development
 
-The browser game has no external runtime dependencies. Use Node.js 22 or newer for the tooling.
+Local play works offline. [Online rooms](ONLINE.md) use WebRTC and Poki Netlib. Use Node.js 22 or newer for the tooling.
 
 - `npm start` serves the [game](http://127.0.0.1:4173), [In Focus](http://127.0.0.1:4173/demos/models.html), [In Transit](http://127.0.0.1:4173/demos/transit.html#orbit-break/jump-gate), [Light Lab](http://127.0.0.1:4173/demos/lighting.html), [v09 comparison](http://127.0.0.1:4173/demos/orbit.html#blind) and [replay archive](http://127.0.0.1:4173/demos/) on loopback.
-- `npm test` checks combat, replays, audio timing, 3D attachments, moving joints, stage transitions and the model catalog.
+- `npm test` checks combat, replays, rollback, room handshakes, audio timing, 3D attachments, moving joints, stage transitions and the model catalog without using the network.
+- `npm run site` prepares the playable web build in `build/site`. Include `-- --demo` for the v15 player, then run `npm run archivecheck -- --site` to check it. `npm run netlib` rebuilds the pinned browser library after `npm install`.
+- `npm run onlinecheck -- --public --full` plays through the deployed game with two isolated browser sessions and checks that a third player cannot enter. [More network checks](ONLINE.md#verification).
+- `npm run demo -- --online` records a fresh numbered *Link Up* from the v15 matches. Add `--review` to render without publishing.
 - `npm run balance` runs 3,000 CPU matches with the teams switching sides. Use `npm run balance -- 100` for a shorter 100-pair run. The output compares team and lead win rates under CPU play.
 - `npm run art` rebuilds the v06 atlases, portraits, cover and stage textures from the archived sources.
 - `npm run build` regenerates the standalone game and model viewer, comparison pages, searchable part list, audio indexes and offline source caches.

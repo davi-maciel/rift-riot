@@ -167,13 +167,22 @@ const exercise=async()=>{
     await page.evaluate(()=>{pad.connected=false})
     await step()
     assert.deepEqual(await menu(),['home',0,'ps4','ps4'])
-    assert.deepEqual(await icons(),['L2','R3','vertical','cross','L1','R1','Share','L3','expand'])
+    assert.deepEqual(await icons(),['R2','L2','R3','vertical','cross','L1','R1','Share','L3','expand'])
     await save('ps4-title')
     await page.keyboard.press('p')
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Escape')
     assert.deepEqual(await menu(),['home',0,'ps4','ps4'])
     await page.evaluate(()=>{pad.connected=true})
+    await page.context().setOffline(true)
+    await press(7) // R2 opens online rooms. An offline device can back out.
+    assert.deepEqual(await page.evaluate(()=>[game.screen,game.online.error]),['lobby','offline'])
+    await save('ps4-offline')
+    await press(1)
+    assert.deepEqual(await menu(),['home',5,'ps4','ps4'])
+    await press(13)
+    assert.deepEqual(await menu(),['home',0,'ps4','ps4'])
+    await page.context().setOffline(false)
     await press(6) // L2 opens Orbit Break. In the arena this is assist 2.
     assert.deepEqual(await page.evaluate(()=>[game.screen,game.index,game.renderer]),['tour',7,'gpu'])
     await press(6)
@@ -212,7 +221,7 @@ const exercise=async()=>{
     const styles=await icons()
     assert.ok(['square','cross','triangle','circle','L1','L2','down','R2'].every(k=>styles.includes(k)))
     await save('ps4-style')
-    await press(1,12,12,0,0,0,0,0) // Circle, Training, three fighters, arena
+    await press(1,13,13,13,0,0,0,0,0) // Circle, Training, three fighters, arena
     assert.equal(await page.evaluate(()=>game.screen),'fight')
     await press(11)
     assert.ok(await page.evaluate(()=>game.screen==='fight'&&game.game.point(0).dash>0))

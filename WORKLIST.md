@@ -2,6 +2,21 @@
 
 The current pass covers the controls, animation, combat and stage requests. Checked items have an implementation and a verification pass.
 
+## Online versus
+
+- [x] Check private, two-seat WebRTC rooms, full and invalid invites, direct connections and relayed data in isolated browsers.
+- [x] Ship a [public browser entry point](https://davi-maciel.github.io/rift-riot/#online). Create a room from the game and share one invite link. Keep offline play independent.
+- [x] Let each player draft their own team and assists with their normal keyboard, controller or touch controls. Confirm the arena and both players before the fight.
+- [x] Keep combat responsive with rollback, packet recovery, state checks and a bounded wait for a lagging opponent.
+- [x] Check round results, rematches, team changes, disconnects, stale invites and leaving the room.
+- [x] Play through the deployed game with two browser sessions. Record a new numbered gameplay film on the rebuilt stages.
+
+[Host a fight](https://davi-maciel.github.io/rift-riot/#online) · [Watch Link Up](https://davi-maciel.github.io/rift-riot/demos/#v15) · [Controls and connection help](ONLINE.md)
+
+- The [browser check](tools/onlinecheck.cjs) covered Chrome, Firefox and WebKit sessions on one Mac. Direct and relayed connections reached the same final state on both sides. A standalone host also reached a public guest after an interrupted negotiation, a TLS-only relay and dropped input packets.
+- The [rollback tests](tests/rollback.test.cjs) compare eight full matches and their sound cues against local play, with loss, duplication, reordering and interruptions. [Room tests](tests/rooms.test.cjs) cover concurrent ready, cancel and stage changes.
+- [v15](demos/Rift%20Riot%20v15%20-%20Link%20Up.mp4) replays two test players’ confirmed inputs from one eight-match room. All eight [replay checks](tests/linkup.test.cjs) matched. The video decoded through frame 5,805 with 48 kHz stereo audio. All fourteen earlier movie checksums and the [archive player checks](tools/archivecheck.cjs) passed.
+
 ## 3D model pass
 
 [Individual model checklist](MODELS.md) · [Measured mesh ledger](docs/meshes.md) · [Offline viewer](Rift%20Riot%20-%20In%20Focus.html) · [Overview](docs/models-v13/overview.webp)

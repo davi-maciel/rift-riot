@@ -35,6 +35,15 @@ h2{font-size:clamp(23px,2.1vw,32px);letter-spacing:.04em}
 #compare i{display:inline-block;width:21px;height:15px;border:2px solid currentColor;background:linear-gradient(to right,transparent 42%,currentColor 42% 56%,transparent 56%)}
 .layout{display:grid;grid-template-columns:minmax(0,2.22fr) minmax(295px,1fr);column-gap:clamp(18px,2vw,32px)}
 .chapter-panel{grid-column:1/-1}
+.featured aside{display:none}
+@media(min-width:991px){
+  .featured .chapter-panel{grid-column:2;display:flex;flex-direction:column;padding-bottom:42px}
+  .featured .chapter-head{margin:0 0 9px;min-height:35px}
+  .featured h3{font-size:12px;letter-spacing:.07em}
+  .featured #jumpMode button{font-size:12px;padding:5px 9px}
+  .featured #chapters{grid-template-columns:1fr;grid-template-rows:repeat(8,1fr);flex:1;gap:7px}
+  .featured #chapters button{min-height:35px;font-size:clamp(15px,1.34vw,19px)}
+}
 .seat{min-width:0}
 video{display:block;width:100%;aspect-ratio:16/9;background:#050514;box-shadow:0 12px 38px #03031588,0 0 0 1px #474d7a}
 .meta{padding:13px 1px;font-size:13px;letter-spacing:.04em;color:#c8cbed;text-transform:uppercase;flex-wrap:wrap;gap:9px}

@@ -47,3 +47,8 @@ canvas{display:block;width:100%;height:100%;outline:none}
   #touch button[data-id=pause]{right:calc(var(--right) + var(--deck) - var(--size))}
   #touch button{background:#16183e}
 }
+#invite{width:min(92vw,510px);border:2px solid #49edff;background:#101032;color:#fffaec;padding:clamp(16px,4vw,30px);box-shadow:-7px 7px #ff4862}
+#invite::backdrop{background:#040420cf}
+#invite h2{margin:0;font:italic 29px ImpactFace,sans-serif;text-transform:uppercase}
+#invite input{font:16px Tech,sans-serif;background:#080821;color:#49edff;padding:12px;width:100%;border:1px solid #a7bdff;user-select:all;-webkit-user-select:all;touch-action:auto}
+#invite button{margin-top:20px;padding:7px 30px;background:#ffce29;border:0;color:#080821;font:italic 19px ImpactFace,sans-serif;text-transform:uppercase;cursor:pointer}

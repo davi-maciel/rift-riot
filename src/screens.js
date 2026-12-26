@@ -1,8 +1,8 @@
 'use strict'
 ;((R)=>{
   const {PromptPaint,controls,commands,chord,ink,cream,gold,aqua,pink,teams,hash,fade,clamp,stages,fighters,moves,B,trials}=R
-  const modes=['Quick fight','Arcade','Local versus','Training','Fighter guide']
-  const desc=['One battle against the CPU','Win eight battles to clear the circuit','Two players on this device','Practice combos with endless health','Controls, move lists and combo routes']
+  const modes=['Quick fight','Arcade','Local versus','Training','Fighter guide','Online versus']
+  const desc=['One battle against the CPU','Win eight battles to clear the circuit','Two players on this device','Practice combos with endless health','Controls, move lists and combo routes','Invite a friend to a private match']
   const levels=['Rookie','Normal','Expert','Master']
   const dummies=['Stand','Block','Low guard','Jump','CPU','Player 2']
   const guides=['Controls','Moves','Combos','Advanced','Style']
@@ -83,7 +83,8 @@
       }
       c.drawImage(this.img.logo,5,3+1.4*Math.sin(t*.04),224,149)
       this.label('3  ON  3     /     TAG TEAM ARCADE',112,155,9.6,cream,'center')
-      for(let i=0;i<modes.length;i++)this.option(modes[i],26-i*2,169+i*27,146,a.index===i,i,23)
+      for(let i=0;i<5;i++)this.option(modes[i],26-i*2,169+i*27,146,a.index===i,i,23)
+      this.onlineShortcut(a)
       this.text(desc[a.index],19,315,11.5,'#fff','left','Condensed',0,2)
       this.scenerySwitch(a,442,273,true)
       this.promptShortcut(a)
@@ -105,7 +106,9 @@
       this.label(u.style,15,270,12,color)
       this.label('ASSIST',15,291,9.5,gold)
       this.big(moves[a.assists[side][u.id]].name,14,306,14,cream,'left',2,117)
-      this.header('Select your team',(side?a.mode===2?'Player 2':'Opponent':'Player 1')+'   /   '+['Lead','Assist 1','Assist 2'][team.length])
+      const role=a.online?'Online   /   You   P'+(side+1):side?a.mode===2?'Player 2':'Opponent':'Player 1'
+      this.header('Select your team',role+'   /   '+['Lead','Assist 1','Assist 2'][team.length])
+      if(a.online)this.draftProgress(a)
       for(let i=0;i<8;i++){
         const x=233+(i%4)*73-15*Math.floor(i/4),y=66+82*Math.floor(i/4)
         const on=a.index===i,slot=team.indexOf(i)
@@ -242,14 +245,20 @@
     }
     assists(a){
       this.menuBG()
-      this.header('Assist moves','Choose a move for each teammate')
+      this.header('Assist moves',a.online?'Online   /   You   P'+(a.side+1):'Choose a move for each teammate')
+      if(a.online){
+        this.big('Your team',27,82,23,cream)
+        this.label('Pick one assist for each fighter',610,84,11,aqua,'right')
+        this.label('Your rival sets their own assists',320,285,10.4,cream,'center')
+      }
       for(let i=0;i<6;i++){
         const side=Math.floor(i/3),slot=i%3,id=a.picks[side][slot]
-        const f=fighters[id],selected=a.assists[side][id],y=53+i*44+side*8
+        if(a.online&&side!==a.side)continue
+        const f=fighters[id],selected=a.assists[side][id],y=a.online?113+slot*52:53+i*44+side*8
         const focus=i===a.index
         this.bar(21,y,131,39,focus?gold:ink,9)
         this.face(id,33,y+2,35,35,!!side)
-        const who=side?a.mode===2?'2P':a.mode===3?'Lab':'CPU':'1P'
+        const who=a.online?'P'+(side+1):side?a.mode===2?'2P':a.mode===3?'Lab':'CPU':'1P'
         this.label(who+'   /   '+['Lead','A1','A2'][slot],75,y+10,8.5,focus?ink:teams[side])
         this.big(f.name,74,y+25,14,focus?ink:cream)
         for(const [j,skill] of f.assists.entries()){
@@ -286,7 +295,7 @@
     }
     guide(a){
       const c=this.c,i=a.page,u=fighters[a.guideId],method=a.input.method
-      const scheme=method==='keyboard'?'Player 1 keys':R.promptNames[method]
+      const scheme=method==='keyboard'?(a.online?'Your keys':'Player 1 keys'):R.promptNames[method]
       const [,,heavy,,skill,hyper,first,second,dash,grab]=controls[method]
       this.menuBG()
       this.header('Fighter guide',guides[i]+'    /    0'+(i+1))
@@ -306,8 +315,8 @@
       if(i===0){
         this.label('Input',35,87,10,aqua)
         if(method==='keyboard'){
-          this.label('Player 1',185,87,10,aqua,'center')
-          this.label('Player 2',267,87,10,aqua,'center')
+          this.label(a.online?'Your keys':'Player 1',185,87,10,aqua,'center')
+          this.label(a.online?'Alternate':'Player 2',267,87,10,aqua,'center')
         }else this.label(scheme,222,87,10,aqua,'center')
         ;['Movement',...commands].forEach((s,j)=>{
           const y=104+j*19
@@ -535,7 +544,7 @@
     }
     result(a){
       const g=a.game,w=g.winner,t=g.teams[w<0?0:w],c=this.c
-      const won=w===0&&a.mode!==2&&!a.watching
+      const won=w===(a.online?.side??0)&&a.mode!==2&&!a.watching
       this.menuBG()
       c.save()
       this.poly([0,0,347,0,213,360,0,360],gold)
@@ -552,7 +561,8 @@
       this.label(stages[g.stage].name+'    /    '+(a.mode===1?'Bout '+(a.round+1)+' of '+stages.length:modes[a.mode]),461,109,10.6,aqua,'center')
       this.label('P1 best   '+g.teams[0].best+' hits      •      P2 best   '+g.teams[1].best+' hits',460,137,11,cream,'center')
       a.resultItems().forEach((name,i)=>this.option(name,363-i*5,171+i*32,181,i===a.index,i))
-      this.footer([['W S','Move'],['Enter','Select','ok'],['Esc','Main menu','back']])
+      if(a.online)this.setScore(a)
+      this.footer([['W S','Move'],['Enter','Select','ok'],['Esc',a.online?'Room':'Main menu','back']])
     }
     discovery(a){
       const g=a.game,at=g.scene.discoveredAt
@@ -581,23 +591,27 @@
         const local=a.mode===2||a.mode===3&&a.dummy===5
         const layouts=a.input.layouts
         const active=a.input.prompts==='auto'?layouts:[this.scheme,this.scheme]
-        if(!local||layouts.length!==1)this.assistLabels[0]=controls[active[0]]
+        if(!local||layouts.length!==1)this.assistLabels[a.online?.side??0]=controls[active[0]]
         if(local)this.assistLabels[1]=controls[active[1]||active[0]]
       }
       this.debug=a.mode===3&&a.hitboxes
       this.lowFX=a.lowFX
       if(a.screen==='fight'||a.screen==='pause'){
-        this.fight(a.game,a.watching?['CPU 1','CPU 2']:['1P',a.mode===2?'2P':a.mode===3?'LAB':'CPU'])
+        this.fight(a.game,a.online?(a.side?['1P','YOU']:['YOU','2P']):a.watching?['CPU 1','CPU 2']:['1P',a.mode===2?'2P':a.mode===3?'LAB':'CPU'])
         if(a.mode===3)this.training(a)
         if(a.screen==='pause')this.pause(a)
         else{
           this.zone(296,6,48,48,'pause')
           if(!a.game.cinema&&!this.discovery(a)&&a.mode!==3){
-            this.bar(261,338,114,15,ink+'a9',5)
-            this.label(a.watching?'CPU MATCH':a.mode===1?'ARCADE     '+(a.round+1)+' / '+stages.length:stages[a.game.stage].name,320,345,9,cream,'center')
+            if(a.online)this.networkHUD(a)
+            else{
+              this.bar(261,338,114,15,ink+'a9',5)
+              this.label(a.watching?'CPU MATCH':a.mode===1?'ARCADE     '+(a.round+1)+' / '+stages.length:stages[a.game.stage].name,320,345,9,cream,'center')
+            }
           }
         }
       }else this[a.screen](a)
+      if(a.online)this.onlineNotice(a)
     }
   }
   Object.assign(R,{Screens,modes,levels,dummies})

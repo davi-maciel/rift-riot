@@ -1107,7 +1107,9 @@ globalThis.Riot = {}
         }
         if(m.type==='pounce'){
           if(age===0)a.base=f.y
-          f.y=Math.min(ceiling,a.base+68*Math.sin(Math.PI*age/(m.active-1)))
+          // Keep browser-specific last bits of sin() out of hit detection.
+          const arc=Math.round(68e8*Math.sin(Math.PI*age/(m.active-1)))/1e8
+          f.y=Math.min(ceiling,a.base+arc)
         }
       }
       if(a.t>=m.total){f.action=null;f.vx*=.35;return}

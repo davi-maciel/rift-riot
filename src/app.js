@@ -45,7 +45,7 @@
       }else if(screen==='tour'){
         this.tourTick=0;this.cameo=-1;this.clean=false
         this.tourHold=false;this.tourRate=1;this.tourWait=0;this.tourCut=null
-      }else if(['select','stage','assists'].includes(screen)){
+      }else if(['select','stage','assists','room'].includes(screen)){
         // Let the announcer finish over the last drum fill before the singer.
         this.sound.music('menu',false,R.tracks[1].duration-1.19)
       }else if(screen==='pause'&&before==='fight'){
@@ -59,11 +59,11 @@
       this.game=null;this.demo=null;this.watching=false;this.round=0
       this.go('home',this.mode)
     }
-    draft(){
+    draft(side=0){
       this.assists=defaultAssists()
-      this.watching=false;this.picks=[[],[]];this.side=0;this.round=0;this.cleared={};this.trial=0
+      this.watching=false;this.picks=[[],[]];this.side=side;this.round=0;this.cleared={};this.trial=0
       this.sound.cut()
-      this.arena=0;this.custom=false;this.go('select')
+      this.arena=0;this.custom=false;this.go('select',side*4)
       this.sound.play('draft')
     }
     autoRivals(){
@@ -78,9 +78,11 @@
         list.push(this.index)
       }
       this.sound.play('pick',{id:all?list[0]:this.index,size:list.length,side:this.side,pan:this.side?.28:-.28})
+      if(this.online)this.online.pick()
       if(list.length<3){
         while(list.includes(this.index))this.index=wrap(this.index+1,8)
-      }else if(!this.side&&this.mode===2){
+      }else if(this.online)return
+      else if(!this.side&&this.mode===2){
         this.side=1;this.go('select',4)
       }else{
         if(!this.side)this.autoRivals()
@@ -94,14 +96,15 @@
     }
     guide(page){
       this.lastScreen=this.screen;this.lastIndex=this.index;this.page=page
-      this.guideId=this.screen==='select'?this.index:this.screen==='home'?0:this.game.point(0).id
+      this.guideId=this.screen==='select'?this.index:this.screen==='room'?(this.picks[this.side][0]??0):
+        this.screen==='home'?0:this.game.point(0).id
       this.guideRow=1
       this.go('guide')
     }
     previewMove(row=this.guideRow){
       // Include the actual partners if the guide was opened from a fight or
       // a half-completed draft. Never borrow the live match or its input log.
-      const ids=this.lastScreen==='select'?this.picks[this.side]:
+      const ids=this.lastScreen==='select'||this.lastScreen==='room'?this.picks[this.side]:
         this.lastScreen==='home'?[]:this.game.teams[0].units.map(f=>f.id)
       this.guideRow=wrap(row,R.guideMoves[this.guideId].length)
       this.preview=new R.MovePreview(this.guideId,this.guideRow,ids)
@@ -167,6 +170,7 @@
       return list
     }
     resultItems(){
+      if(this.online)return this.online.resultItems()
       if(this.watching)return ['Next fight','Main menu']
       const next=this.mode===1&&this.game.winner===0
       return [next?(this.round===R.stages.length-1?'New circuit':'Next battle'):'Rematch','Change teams','Main menu']
@@ -184,6 +188,7 @@
         else document.documentElement.requestFullscreen?.().catch(()=>{})
         return
       }
+      if(this.online?.command(key,index))return
       if(key==='prompts'&&(this.screen==='home'||this.screen==='pause')){
         this.promptReturn={screen:this.screen,index:this.index}
         this.go('prompts',R.promptModes.indexOf(this.input.prompts))
@@ -235,6 +240,7 @@
         case 'home':
           if(dx||dy)this.index=wrap(this.index+dx+dy,modes.length)
           if(key==='watch')this.watch()
+          if(key==='online'||ok&&this.index===5){new R.Online(this,'#online');return}
           if(ok||key==='guide'){
             if(this.index===4||key==='guide')this.guide(0)
             else{this.mode=this.index;this.draft()}
@@ -416,9 +422,16 @@
       if(this.tourTick===R.encoreAt*60+R.encoreSound[this.index])this.sound.play('encore',{stage:this.index})
       if(this.cameo>=0&&++this.cameo===R.encounter[this.index])this.sound.play('sighting',{stage:this.index})
     }
+    discover(g){
+      if(g.scene.secret!==g.tick||this.sightings&(1<<g.stage))return
+      this.sightings|=1<<g.stage
+      g.scene.discoveredAt=g.tick+R.encounter[g.stage]
+      try{localStorage.setItem('riot.sightings',String(this.sightings))}catch{}
+    }
     update(){
       this.tick++;this.elapsed++
       this.input.controllers()
+      if(this.online?.update())return
       if(this.tick===this.introduce&&this.screen==='home')this.sound.play('title')
       if(this.screen==='preview'){
         // Audition a move once. Automatic loops and single stepping stay
@@ -446,11 +459,7 @@
       const p1=this.demo?(this.demo.lesson.inputs[g.tick-24]||0):this.watching?this.bots[0].input(g):this.input.input(0)
       const p2=this.demo?0:this.mode===2?this.input.input(1):this.mode===3?this.dummyInput():this.bots[1].input(g)
       g.step(p1,p2)
-      if(!this.demo&&!this.watching&&g.scene.secret===g.tick&&!(this.sightings&(1<<g.stage))){
-        this.sightings|=1<<g.stage
-        g.scene.discoveredAt=g.tick+R.encounter[g.stage]
-        try{localStorage.setItem('riot.sightings',String(this.sightings))}catch{}
-      }
+      if(!this.demo&&!this.watching)this.discover(g)
       for(const s of g.sounds)this.sound.play(s)
       if(this.demo){
         if(g.tick>this.demo.finish&&!g.point(0).action&&!g.point(1).stun&&!g.point(1).fall)this.trainingReset()
@@ -478,6 +487,16 @@
     window.game=a
     document.querySelector('#loader').remove()
     const recording=location.hash==='#capture'
+    const openLink=()=>{
+      const hash=location.hash
+      if(hash==='#online'||hash.startsWith('#join')){
+        if(a.screen==='home')new R.Online(a,hash)
+      }
+    }
+    openLink()
+    window.addEventListener('hashchange',openLink)
+    window.addEventListener('pagehide',()=>{if(a.online)a.online.link?.close()})
+    window.addEventListener('pageshow',e=>{if(e.persisted&&a.online?.link)a.online.fail('left')})
     let last=performance.now(),ratio=0,dirty=true
     const clock=new R.FrameClock()
     const detail=R.Sets?.Detail&&new R.Sets.Detail()
@@ -501,7 +520,7 @@
       const resized=dirty||ratio!==window.devicePixelRatio
       if(resized)fit()
       if(detail){
-        const arena=a.screen==='fight'?a.game?.stage:a.screen==='stage'||a.screen==='tour'?a.index:null
+        const arena=a.screen==='fight'?a.game?.stage:a.screen==='room'?a.arena:a.screen==='stage'||a.screen==='tour'?a.index:null
         const changing=a.paint.world?.changing||a.screen==='tour'&&!!a.tourCut
         a.paint.stageWidth=detail.step(time-last,canvas.width,arena==null?null:arena+'/'+a.renderer,changing)
       }

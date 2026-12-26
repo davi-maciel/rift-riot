@@ -34,10 +34,60 @@ async function check(){
     // A new film can refer to earlier builds in its caption.
     const button=id=>'#versions button:has(small:has-text("'+id+'"))'
     const cue=label=>'#chapters button:has-text("'+label+'")'
+    if(process.argv.includes('--site')||process.argv.includes('--public')){
+      const root=process.argv.includes('--public')?'https://davi-maciel.github.io/rift-riot/':new URL('../build/site/',http).href
+      page.on('response',r=>{if(r.status()>=400)problems.push(r.status()+' '+new URL(r.url()).pathname)})
+      await page.goto(root+'demos/#v15')
+      await meta()
+      await page.evaluate(()=>document.fonts.ready)
+      assert.equal(await active(),'v15')
+      assert.equal(await page.locator('#compare').isVisible(),false)
+      assert.equal(await page.locator('#chapters button').count(),8)
+      assert.equal(await page.locator('header a').evaluate(a=>a.href),root)
+      assert.equal(await page.locator('#live').getAttribute('href'),'https://davi-maciel.github.io/rift-riot/#online')
+      for(const width of [320,390,768,991,1100,1440]){
+        await page.setViewportSize({width,height:840})
+        await page.waitForFunction(()=>document.body.scrollWidth<=innerWidth+1)
+        if([320,390,991,1440].includes(width))await shot('featured-'+width)
+      }
+      for(const [label,time] of [['Orbit Break',76.9],['Hadal Lift',8.46],['Cloud Express',32.11]]){
+        await page.click(cue(label))
+        await page.waitForFunction(t=>{
+          const v=document.querySelector('video')
+          return v.videoWidth===1280&&v.videoHeight===720&&!v.paused&&!v.seeking&&v.currentTime>t+.1&&v.currentTime<t+1.6
+        },time)
+      }
+      await page.click('#scenery');await page.click(cue('Hadal Lift'))
+      await page.waitForFunction(()=>{const v=document.querySelector('video');return !v.paused&&!v.seeking&&v.currentTime>18.49&&v.currentTime<20})
+      await shot('featured-highlight')
+      assert.deepEqual(problems,[])
+      console.log('Verified the v15 player, mobile layout, game links and playback in both chapter modes.')
+      return
+    }
     await meta()
     await page.evaluate(()=>document.fonts.ready)
     assert.equal(await page.locator('#versions button').count(),clips.length)
     await shot('library')
+    if(clips.some(r=>r.version===15&&r.name==='Link Up')){
+      await page.click(button('v15'));await meta()
+      assert.equal(await page.locator('#live').getAttribute('href'),'https://davi-maciel.github.io/rift-riot/#online')
+      assert.equal(await page.locator('#chapters button').count(),8)
+      assert.match(await page.locator(cue('Hadal Lift')).getAttribute('style'),/posters\/v15-1/)
+      const frame=await page.locator('#first video').evaluate(v=>[v.videoWidth,v.videoHeight,v.duration])
+      assert.deepEqual(frame.slice(0,2),[1280,720])
+      assert.ok(Math.abs(frame[2]-96.75)<.04)
+      await page.click('#scenery');await page.click(cue('Hadal Lift'))
+      await page.waitForFunction(()=>{const v=document.querySelector('video');return !v.paused&&!v.seeking&&v.currentTime>=18.38&&v.currentTime<19.8})
+      await shot('link-up')
+      await page.click('#fightStart')
+      await page.click('#compare');await meta(true)
+      assert.equal(await active(),'v15 / v14')
+      await page.click(cue('Orbit Break'))
+      await page.waitForFunction(()=>[...document.querySelectorAll('video')].every((v,i)=>
+        !v.paused&&!v.seeking&&Math.abs(v.currentTime-[76.9,71.76][i])<1.4))
+      await page.click('#both');await page.click('#compare')
+      console.log('Verified Link Up invitations, highlights and v15 / v14 playback')
+    }
     if(clips.some(r=>r.version===14&&r.name==='Double Take')){
       await page.click(button('v14'));await meta()
       assert.equal(await page.locator('#live').getAttribute('href'),'models.html')
