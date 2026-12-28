@@ -188,6 +188,28 @@ const exercise=async()=>{
     }
     await tap('pause');await zone('choice',9)
     assert.equal(await page.evaluate(()=>game.screen),'home')
+    // Previewing an invitation is offline. At these phone sizes the first
+    // Edit name button overlaps the future Save button in screen space.
+    // One touch must open the field and must never also submit the form.
+    await page.evaluate(()=>{new Riot.Online(game,'#join='+'a'.repeat(32)+'.'+'b'.repeat(32))})
+    await step()
+    await zone('profile')
+    const nickname=page.locator('#nickname input')
+    for(const [width,height] of [[844,390],[740,360],[667,375],[390,844]]){
+      await page.setViewportSize({width,height})
+      await step()
+      await zone('card',0)
+      assert.ok(await nickname.isVisible(),'A tap immediately closed the name field at '+width)
+      await nickname.fill('Seat '+width)
+      await page.locator('#nickname button[value="save"]').tap()
+      assert.equal(await page.evaluate(()=>game.online.card.name),'Seat '+width)
+    }
+    await page.setViewportSize({width:667,height:375})
+    await step()
+    await zone('card',1)
+    await zone('back')
+    assert.equal(await page.evaluate(()=>game.screen),'home')
+    console.log('Verified one-tap player name editing in portrait and landscape.')
     await zone('choice',2)
     const card=(action,index)=>page.evaluate(({action,index})=>{
       const z=game.paint.zones.find(p=>p.action===action&&p.index===index)
@@ -256,8 +278,12 @@ const exercise=async()=>{
       only:'[[],[4]]',dual:'[[1],[4,6]]'})
     await page.setViewportSize({width:1280,height:720})
     const connect=async()=>{
+      // Closing an invite removes its URL fragment. Reload in manual
+      // capture mode so only our test inputs advance the frame counter.
+      await page.evaluate(()=>history.replaceState(null,'','#capture'))
       await page.reload()
       await page.waitForFunction(()=>!!window.game)
+      assert.equal(new URL(page.url()).hash,'#capture')
       await page.evaluate(()=>{
         window.pad={id:'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)',
           axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false})),connected:true}

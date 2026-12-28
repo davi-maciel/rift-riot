@@ -154,10 +154,24 @@
           a.index=z.index;a.sound.play('cursor')
         }
       })
+      // Opening a native dialog on pointerdown lets Chrome deliver the
+      // click from that same tap to whatever is now under the finger.
+      // On smaller landscape screens that can be Save name. Consume the
+      // full gesture on the canvas before showing or focusing the field.
+      let namePress
+      const editName=z=>z?.action==='card'&&z.index===0&&a.online?.profile
+      canvas.addEventListener('click',e=>{
+        const profile=namePress
+        namePress=null
+        if(profile&&editName(zone(e))===profile)a.command('card',0)
+      })
       canvas.addEventListener('pointerdown',e=>{
-        e.preventDefault();a.unlock()
+        a.unlock()
         if(e.pointerType==='touch')this.last='touch'
         const z=zone(e)
+        namePress=editName(z)
+        if(namePress)return
+        e.preventDefault()
         if(drafting()&&z){
           // Start on a player panel and slide onto a card, or tap a
           // card for the active seat. Track each finger independently.
