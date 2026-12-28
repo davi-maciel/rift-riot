@@ -9,6 +9,7 @@
   }
   const time=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
   const byId=id=>releases.find(r=>r.version===id)
+  const firstBell=r=>r?.version==='v17'&&r.title==='First Bell'
   const one=$('#first'),two=$('#second'),compare=$('#compare'),both=$('#both')
   const menu=$('#versions'),jumps=$('#chapters'),status=$('#status')
   const loop=$('#loop'),mode=$('#jumpMode'),scenery=$('#scenery'),fightStart=$('#fightStart')
@@ -151,16 +152,20 @@
   function display(left,right){
     twin=!!right
     scenePair=!!(twin&&left.cues[0]?.scene&&right.cues[0]?.scene)
+    const bell=firstBell(left)
+    // Compare the same fighter's title drill and move reel even though
+    // First Bell and Showtime introduce the roster in different orders.
+    const fighters=!!(twin&&(bell&&right.cues[0]?.moves||firstBell(right)&&left.cues[0]?.moves))
     const lab=left.title==='Afterglow',transit=left.title==='In Transit'
     const focus=left.title==='In Focus'||left.title==='Double Take'
     const online=left.title==='Link Up'||left.title==='Showtime'
-    $('#live').hidden=!online&&!focus&&!transit&&!lab&&left.title!=='Orbital Velocity'
-    $('#live').textContent=online?'Invite a friend ↗':'Live comparison ↗'
-    $('#live').href=online?'https://davi-maciel.github.io/rift-riot/#online':
+    $('#live').hidden=!bell&&!online&&!focus&&!transit&&!lab&&left.title!=='Orbital Velocity'
+    $('#live').textContent=bell?'Try Super Neon ↗':online?'Invite a friend ↗':'Live comparison ↗'
+    $('#live').href=bell?'ward.html#snes':online?'https://davi-maciel.github.io/rift-riot/#online':
       focus?'models.html':transit?'transit.html':lab?'lighting.html':'orbit.html'
     fightStart.textContent=focus?'Openings':transit?'Journeys':lab?'Comparison':'Fights'
     scenery.textContent=focus||online?'Highlights':lab?'Scenery':'Finales'
-    loop.textContent=scenePair?'Loop scene':'Loop arena'
+    loop.textContent=fighters?'Loop fighter':scenePair?'Loop scene':'Loop arena'
     pause()
     resetRepeat()
     loopClip(null)
@@ -175,6 +180,7 @@
       scenesNav.append(button)
     }
     document.body.classList.toggle('twin',twin)
+    document.body.classList.toggle('first-bell',bell&&!twin)
     document.body.classList.toggle('same-wide',scenePair)
     document.body.classList.toggle('wide',!twin&&!!left.width)
     two.hidden=both.hidden=!twin
@@ -185,20 +191,24 @@
     load(views[0],left)
     load(views[1],right)
     for(const [i,button] of [...menu.children].entries())button.setAttribute('aria-pressed',String(left===releases[i]))
-    status.textContent=scenePair?'Choose a scene to start both recordings together. The second video starts muted.':
+    status.textContent=fighters?'Choose a fighter to compare their warm-up and moves. The second video starts muted.':
+      scenePair?'Choose a scene to start both recordings together. The second video starts muted.':
       twin?'Choose an arena to start both recordings together. The second video starts muted.':
       left.sound==='Silent'?'Only the picture survived from this first recording. It plays without sound.':''
     status.hidden=!status.textContent
-    markers=left.cues.map(c=>[c,right?.cues.find(other=>scenePair?c.scene===other.scene:c.label===other.label)]).filter(row=>!twin||row[1])
+    const match=(c,other)=>fighters?c.fighter&&c.fighter===other.fighter:
+      scenePair?c.scene===other.scene:c.label===other.label
+    markers=left.cues.map(c=>[c,right?.cues.find(other=>match(c,other))]).filter(row=>!twin||row[1])
     loop.hidden=!twin||!markers.length
     mode.hidden=twin||!markers.length||!markers.every(([row])=>Number.isFinite(row.clean))
     jumps.replaceChildren()
     for(const row of markers){
       const item=row[0],idx=scenes.indexOf(item.arena||item.label),button=make('button')
-      if(specials.hidden)button.textContent=twin&&!scenePair?item.label:item.scene||item.label
+      if(fighters)button.textContent=item.fighter
+      else if(specials.hidden&&(!bell||twin))button.textContent=twin&&!scenePair?item.label:item.scene||item.label
       else{
-        const name=make('b',item.fighter)
-        name.append(make('span',item.label))
+        const name=make('b',bell?item.label:item.fighter)
+        name.append(make('span',bell?item.detail:item.label))
         button.append(name)
       }
       if(item.poster&&(scenePair||!item.scene))button.style.setProperty('--scene','url("'+item.poster+'")')
@@ -207,7 +217,14 @@
       button.onclick=()=>start(row)
       jumps.append(button)
     }
-    $('#arenaTitle').textContent=markers.length?(scenePair?'Shared scenes':twin?'Shared arenas':left.cues[0].arena?'Jump to scene':specials.hidden?'Jump to arena':'Jump to fighter'):(twin?'No shared arenas':'')
+    const heading=()=> {
+      if(!markers.length)return twin?'No shared arenas':''
+      if(twin)return fighters?'Shared fighters':scenePair?'Shared scenes':'Shared arenas'
+      if(bell)return 'Jump to chapter'
+      if(left.cues[0].arena)return 'Jump to scene'
+      return specials.hidden?'Jump to arena':'Jump to fighter'
+    }
+    $('#arenaTitle').textContent=heading()
     jumps.setAttribute('aria-label',$('#arenaTitle').textContent)
     setJumpPoint(false)
     mark()

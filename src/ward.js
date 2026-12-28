@@ -93,7 +93,7 @@
         }
       }
     })
-    const metro=S.crossings.railway(t,true)
+    const {metro}=w.ward
     S.train(s,w,metro.x,154,1158,5,.46,true,1,metro.speed)
   }
   // Tube paths in sign units, fitted into the brackets on each storefront.
@@ -414,7 +414,7 @@
     const x=320+d*[97,158,243,398][k],z=[1450,880,538,327][k],size=[.52,.72,.96,1.12][k]
     // The pavement is a level step above the street. Keep its sockets
     // in world space so the front feet still land on an airborne pan.
-    s.at(x,atRoad(w,z)-1.68*size,z,()=>{
+    s.at(x,w.ward.road(z)-1.68*size,z,()=>{
       s.cut(0,-144,37,148,351,86,wall,BRICK)
       for(let edge of [-1,1])s.rod([68*edge,-302,-28],[68*edge,-79,-28],1.36,iron,METAL)
       s.cut(0,-181,-11,136,167,13,dark,CITY,0,0,0,id)
@@ -511,9 +511,6 @@
       if(k!==3)vertical(s,t,dx,-143,-59,[['ゲーム','ラーメン','カラオケ'],['カラオケ','ゲーム','ラーメン']][shop?0:1][k],color,k===2?1:.79)
     },size,0,d*(.47+.063*k))
   }
-  function atRoad(w,z){
-    return S.axis+(304-S.axis+w.g.camera.y-.83*w.air)/(1+z/S.focal)
-  }
   function wires(s,w){
     const {t}=w
     s.at(321,0,420,()=>{
@@ -567,7 +564,7 @@
       s.cut(0,0,-8,181,88,5,tint(0x462044,pink,on),SIGN)
       s.cut(0,0,-11.5,177,84,3.7,0x070726)
       // The whole front face is one display plane. The renderer uploads a
-      // 320 x 144 live picture before opaque geometry and reflections.
+      // native cabinet picture before opaque geometry and reflections.
       s.box(0,0,-14.6,168,75.6,1.8,0x11102e,SCREEN,0,0,0,1)
       const glow=[0x73d7ff,0xff8241,0xa5df77][globalThis.Riot.broadcastStyle]||aqua
       s.illuminate(0,0,-42,221,glow,.5*picture,.37)
@@ -590,32 +587,22 @@
     },1,0,.05*sin(t*.74),.045*damp*cos(4.77*brake),.83,.83*down)
   }
   function traffic(s,w){
-    const {travel,t,low}=w
-    const paths=S.crossings,taxi=paths.taxi(t)
+    const {t,taxi,cars,road}=w.ward
     s.at(taxi.x,taxi.y,taxi.z,()=>s.group(0,0,0,()=>S.taxi(s,t,taxi),0,0,0,-1,1,1),
       taxi.size,taxi.bank,taxi.yaw,taxi.pitch)
-    function drive(pose,j=0){
+    for(const {pose,index:j} of cars){
       const {x,z,yaw}=pose
-      if(x<=-362||x>=1012)return
+      if(x<=-362||x>=1012)continue
       const size=.91-j*.15
       const light=smooth(-362,-138,x)*smooth(1012,803,x)
-      s.at(x,atRoad(w,z)-22.6*size,z,()=>{
+      s.at(x,road(z)-22.6*size,z,()=>{
         s.radiance(light,()=>S.car(s,t,j,size,pose))
       },size,0,yaw)
     }
-    // No car changes routes mid-pass. The two civilian runs have time
-    // to exit before the siren, even on the fastest combat clock.
-    drive(paths.drive(218+316*t))
-    if(!low)drive(paths.drive(1040+(w.age-Riot.crossing[2])*264))
-    if(travel<0)return
-    paths.chase(travel,low).forEach(drive)
   }
   S.scenes[2]=(s,w)=>{
-    const {t,age,low,reveal,egg}=w
-    const alarm=smooth(14,18.5,age)
-    const level=low?.61:.924+.036*cos(6*t)+.014*cos(12*t)
-    const outage=smooth(13,14.45,age)*smooth(17.61,15.93,age)*level
-    const flicker=alarm*(.5+.5*cos(t*3.6))*(low?.42:1)
+    const {t,low,reveal,egg}=w
+    const {alarm,level,outage,flicker,spots,bike,road}=w.ward=S.wardCues(w)
     const lamp=tint(0x6089ff,0xff2759,flicker)
     w.lighting(shade(lamp,1-outage*.73),shade(0x3c4aa6,1-outage*.87),0x46155e,
       shade(0x024887,1-outage*.76),.0004,[-.54,-.73,-.58],[321,213],.98,outage)
@@ -643,16 +630,14 @@
     })
     traffic(s,w)
     if(alarm>.01){
-      const spots=S.crossings.spots(t)
       for(let d of [-1,1]){
         const end=spots[d>0?1:0],x=320+d*207
         const a=Math.atan((x-end)/324)
         s.at((end+x)*.5,137,328,()=>s.light(0,0,0,78,178/Math.cos(a),d<0?blue:pink,alarm*.67,a,2))
       }
     }
-    if(egg>=0&&egg<9.4){
-      const bike=S.crossings.delivery(egg)
-      s.at(bike.x,atRoad(w,bike.z)-14.47*1.22,bike.z,
+    if(bike){
+      s.at(bike.x,road(bike.z)-14.47*1.22,bike.z,
         ()=>s.radiance(smooth(0,.53,egg)*smooth(9.4,8.62,egg),()=>S.courier(s,t,bike)),1.22,0,bike.yaw)
     }
     if(reveal>0)broadcast(s,w)

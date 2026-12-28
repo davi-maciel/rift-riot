@@ -9,15 +9,34 @@
   keyBit[0].ShiftLeft=keyBit[1].ShiftRight=B.a1|B.a2
   const menuKeys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'up',KeyA:'left',KeyD:'right',
     KeyS:'down',KeyW:'up',Enter:'ok',Space:'ok',KeyJ:'ok',KeyK:'back',Digit1:'ok',Digit2:'back',
-    Escape:'back',Backspace:'back',KeyV:'watch',KeyB:'tour',KeyR:'random',KeyC:'guide',KeyF:'fullscreen',KeyM:'mute',KeyZ:'assists',KeyN:'studio',KeyP:'prompts',KeyG:'renderer',KeyO:'online'}
+    Escape:'back',Backspace:'back',KeyV:'watch',KeyB:'tour',KeyR:'random',KeyC:'guide',KeyF:'fullscreen',KeyM:'mute',KeyN:'studio',KeyP:'prompts',KeyO:'online'}
+  const menuG={home:'orbitTour',prompts:'check'}
   const gameKeys={KeyM:'mute',KeyF:'fullscreen',Escape:'pause',KeyP:'pause',KeyR:'reset',KeyT:'trial',KeyG:'demo',KeyC:'guide'}
   const standard=[14,15,12,13,2,0,3,1,5,7,4,6,11,10]
+  const stickThreshold=.48
   const promptModes=['auto','ps4','xbox','keyboard']
   const isPad=method=>method==='ps4'||method==='xbox'
-  // Browsers sometimes report a vendor number instead of the product name.
-  // Only the layout is kept. Device identifiers never go into storage.
+  // Chromium, WebKit and USB/Bluetooth drivers expose different strings.
+  // "Wireless Controller" is Sony's short name. Match the whole name so
+  // "Xbox Wireless Controller" does not inherit the PlayStation artwork.
   function padLayout(id=''){
-    return /dual\s*(?:shock|sense)|playstation|\bps[345]\b|\b054c\b|sony.*controller|^wireless controller$/i.test(id)?'ps4':'xbox'
+    const name=String(id).trim()
+    if(/dual[\s-]*(?:shock|sense)|play\s*station|\bps[345]\b|sony.*controller/i.test(name))return 'ps4'
+    if(/(?:^|[^a-z0-9])(?:0x)?054c(?![a-z0-9])|(?:vid|vendor)[\s_:=/-]*(?:0x)?0?54c(?![a-z0-9])/i.test(name))return 'ps4'
+    if(/^wireless\s+controller\b/i.test(name)&&!/(?:vendor|vid|xbox|xinput)/i.test(name))return 'ps4'
+    return 'xbox'
+  }
+  // The left stick acquires the prompts as soon as it can navigate.
+  // Re-arm only near neutral, so drift around the edge of the dead zone
+  // cannot keep pulling the display back from the keyboard.
+  function promptState(pad,buttons,old){
+    let bits=buttons
+    for(let i=0;i<4;i++){
+      const value=pad.axes[i],direction=1<<(17+i*2+(value>0?1:0))
+      const threshold=i<2?stickThreshold:.56
+      if(Math.abs(value)>(old&direction ? .32 : threshold))bits|=direction
+    }
+    return bits
   }
   const codeOf=e=>e.code.replace(/^Numpad(\d)$/,'Digit$1').replace('NumpadEnter','Enter')
   const seatOf=e=>/^(Arrow|Digit|Numpad|Backspace)/.test(e.code)?1:0
@@ -35,6 +54,10 @@
         this.quick=localStorage.getItem('riot.controls')==='quick'
       }catch{}
       this.padOld=[];this.pad=[0,0];this.touch={}
+      // The title (or an invite) is painted before the first game tick.
+      // Detect already exposed pads without consuming a press or playing
+      // a command while the game is still being constructed.
+      this.discoverPads()
       this.touchRoot=document.querySelector('#touch')
       this.buildTouch()
       window.addEventListener('keydown',e=>{
@@ -53,12 +76,15 @@
         }
         const drafting=a.screen==='select'&&a.selection
         let cmd=(a.screen==='fight'?gameKeys:menuKeys)[code]
+        if(code==='KeyG'&&a.screen!=='fight')cmd=menuG[a.screen]
         if(drafting&&code==='Digit4')cmd='guide'
         if(drafting&&code==='Digit5')cmd='random'
         if(!cmd&&!keyBit[0][code]&&!keyBit[1][code])return
         e.preventDefault()
         if(e.repeat&&!(a.screen==='studio'&&a.index<5&&(cmd==='left'||cmd==='right')))return
-        this.last='keyboard'
+        // Keyboard-only shortcuts like fullscreen and mute also serve pad
+        // players. Transfer prompts on navigation and play, not utilities.
+        if(!isPad(this.last)||!cmd||['ok','back','up','down','left','right'].includes(cmd))this.last='keyboard'
         a.unlock()
         if(cmd)a.command(cmd,drafting&&code==='Escape'?'escape':undefined,seatOf(e))
         else for(let p=0;p<2;p++){
@@ -117,6 +143,7 @@
         if(e.pointerType==='touch')return
         const z=zone(e)
         canvas.style.cursor=z?'pointer':'default'
+        if(a.screen==='select'&&a.pending?.[a.side])return
         if(z&&['pick','choice','stage'].includes(z.action)&&z.index!==a.index){
           a.index=z.index;a.sound.play('cursor')
         }
@@ -134,7 +161,8 @@
             canvas.setPointerCapture(e.pointerId)
             if(z.action==='focus')a.command('focus',undefined,side)
             else a.command('hover',z.index,side)
-          }else a.command(z.action,undefined,z.index)
+          }else if(z.action==='assist')a.command('assist',z.index,Math.floor(z.index/3))
+          else a.command(z.action,undefined,z.index)
           return
         }
         // Most mobile browsers grant clipboard and share permissions on
@@ -247,39 +275,60 @@
       const bits=Object.values(this.touch).reduce((a,b)=>a|b,0)
       for(const el of this.virtual)el.classList.toggle('on',!!(bits&B[el.dataset.id]))
     }
-    controllers(){
+    discoverPads(){
       let players=[]
       try{players=Array.from(navigator.getGamepads?.()||[]).filter(p=>p&&p.connected!==false).slice(0,2)}catch{}
-      const a=this.a
       const layouts=players.map(p=>padLayout(p.id))
-      if(!this.layouts.length&&layouts.length)this.last=layouts[0]
-      if(isPad(this.last)&&!layouts.includes(this.last))this.last=layouts[0]||this.fallback
+      const ids=players.map((p,i)=>p.index??i)
+      // Browser slots can be sparse. A surviving controller moving from
+      // the second seat to the first isn't a new connection.
+      const usable=this.a.online?layouts.slice(0,1):layouts
+      if(isPad(this.last)){
+        // A second idle pad must not take over the first player's menu.
+        if(!usable.includes(this.last))this.last=usable[0]||this.fallback
+      }else{
+        const arrived=usable.find((layout,i)=>{
+          const before=this.padIds?.indexOf(ids[i])??-1
+          return before<0||this.layouts[before]!==layout
+        })
+        if(arrived)this.last=arrived
+      }
       this.layouts=layouts
+      this.padIds=ids
+      return players
+    }
+    controllers(){
+      const previous=this.padIds||[],players=this.discoverPads()
+      const a=this.a,layouts=this.layouts
       this.pad=[0,0]
       const local=a.mode===2||a.mode===3&&a.dummy===5
       const first=players.length===1&&local?1:0
       this.haptics.connect(players,a.online?.side??first,local)
       const check=this.check
       if(check)check.pad=check.stick=0
-      this.padIds??=[]
+      this.promptBits??=[]
       players.forEach((pad,i)=>{
         const side=first+i
         let bits=0
         const down=j=>pad.buttons[j]?.pressed
         standard.forEach((j,k)=>{if(down(j))bits|=1<<k})
         const buttons=bits
-        if(pad.axes[0]<-.48)bits|=B.left
-        if(pad.axes[0]>.48)bits|=B.right
-        if(pad.axes[1]<-.48)bits|=B.up
-        if(pad.axes[1]>.48)bits|=B.down
+        if(pad.axes[0]<-stickThreshold)bits|=B.left
+        if(pad.axes[0]>stickThreshold)bits|=B.right
+        if(pad.axes[1]<-stickThreshold)bits|=B.up
+        if(pad.axes[1]>stickThreshold)bits|=B.down
         if(down(9))bits|=1<<15
         if(down(8))bits|=1<<16
         // On hot-plug a previously spare pad can move into the first
         // slot. Don't accept a held button as a fresh press in that seat.
-        if(this.padIds[i]!==undefined&&this.padIds[i]!==pad.index){
+        const moved=previous[i]!==undefined&&previous[i]!==this.padIds[i]
+        if(moved){
           this.padOld[i]=this.blockPad[i]=bits
         }
-        this.padIds[i]=pad.index
+        const old=this.promptBits[i]||0
+        const intent=promptState(pad,buttons|(bits&(32768|65536)),old)
+        if(!moved&&(!a.online||!i)&&(intent&~old))this.last=layouts[i]
+        this.promptBits[i]=intent
         const press=bits&~(this.padOld[i]||0)
         this.padOld[i]=bits
         // A held menu confirm must not become a kick on the first fight tick.
@@ -289,7 +338,6 @@
           // Read raw physical buttons here, before the Arcade shortcut
           // translation. Even a menu confirm is just a button under test.
           if(press&&this.check===check){
-            this.last=layouts[i]
             if(press&32768)a.command('check')
           }
           check.pad|=bits&~this.blockPad[i]
@@ -297,7 +345,6 @@
           return
         }
         if(!press||a.online&&i)return
-        if(!side||a.screen!=='fight')this.last=layouts[i]
         a.unlock()
         if(a.screen==='lobby'&&document.querySelector('#invite')?.open){
           if(press&(B.lk|B.hk|32768))a.online.closeDialog()
@@ -321,19 +368,19 @@
           else if(press&32768)a.command(a.screen==='pause'?'back':'ok')
           else if(press&B.lk)a.command('ok')
           else if(press&B.hk)a.command('back',undefined,side)
-          else if(press&B.a2)a.command('renderer')
+          else if(press&B.a2&&menuG[a.screen])a.command(menuG[a.screen])
           else if(press&B.a1&&a.screen==='prompts')a.command('style')
           else if(press&B.a1&&['home','tour','preview','stage'].includes(a.screen))a.command('watch')
           else if(press&B.skill)a.command('tour')
           else if(press&B.lp)a.command(a.screen==='stage'?'rival':'guide')
           else if(press&B.hyper&&['home','stage','tour','room'].includes(a.screen))a.command('online')
-          else if(press&B.hp)a.command(a.screen==='stage'||a.screen==='room'?'assists':'random')
+          else if(press&B.hp&&a.screen!=='stage'&&a.screen!=='room')a.command('random')
           else for(const k of ['up','down','left','right'])if(press&B[k]){a.command(k);break}
         }
       })
       this.padOld.length=players.length
       this.blockPad.length=players.length
-      this.padIds.length=players.length
+      this.promptBits.length=players.length
       if(a.online&&a.screen==='fight'&&players.length){
         // A network pacing wait can skip input() after this poll.
         // Keep changes in order, including releases. OR-ing them could

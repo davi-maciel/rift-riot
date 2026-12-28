@@ -137,7 +137,8 @@
       const rays=R.lightPaths()
       texture(gl,1,rays.width,rays.height,gl.RG8,gl.LINEAR)
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,rays.width,rays.height,gl.RG,gl.UNSIGNED_BYTE,rays.data)
-      this.wardFeed=texture(gl,14,320,144,gl.RGBA8,gl.LINEAR)
+      this.wardWidth=256
+      this.wardFeed=texture(gl,14,this.wardWidth,128,gl.RGBA8,gl.LINEAR)
       gl.disable(gl.CULL_FACE);gl.disable(gl.DITHER)
       gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
     }
@@ -331,8 +332,12 @@
       // and reflection go through the same passes as every other sign.
       const world=scene.w
       if(world.s===2&&world.reveal&&R.broadcastFeed&&(!lit||!split)){
-        const image=R.broadcastFeed(world.p.img,world.g,R.broadcastStyle,world.low)
-        bind(gl,14,this.wardFeed)
+        const image=R.broadcastFeed(world.p.img,world.g,R.broadcastStyle,world.low,world.ward)
+        if(image.width!==this.wardWidth){
+          gl.deleteTexture(this.wardFeed)
+          this.wardWidth=image.width
+          this.wardFeed=texture(gl,14,image.width,image.height,gl.RGBA8,gl.LINEAR)
+        }else bind(gl,14,this.wardFeed)
         gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,image)
       }
       this.stats.width=sw;this.stats.height=sh;this.stats.cinema=lit

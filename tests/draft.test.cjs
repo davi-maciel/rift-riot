@@ -19,6 +19,61 @@ function draft(side=0){
 function advance(a,ticks){
   while(ticks--){a.tick++;if(a.screen==='select')a.selection.step()}
 }
+function lock(s,seat,id){
+  s.command(id===undefined?'ok':'pick',id,seat)
+  s.command('ok',null,seat)
+}
+
+test('every fighter opens on their own default, cycles in either direction and accepts a move tap only for its seat',()=>{
+  for(const f of fighters)for(const side of [0,1]){
+    const a=draft(),s=a.selection
+    s.command('pick',f.id,side)
+    const slot=f.assists.indexOf(f.assist)
+    assert.deepEqual(a.pending[side],{id:f.id,slot})
+    s.command('left',null,side)
+    s.command('up',null,side)
+    assert.equal(a.pending[side].slot,(slot+1)%3)
+    s.command('right',null,side)
+    s.command('down',null,side)
+    s.command('hover',(f.id+1)%8,side)
+    s.command('pick',(f.id+1)%8,side)
+    assert.equal(s.cursor[side],f.id)
+    assert.equal(a.pending[side].slot,slot)
+    for(const bad of [-1,6,1.5,'1',null,undefined,3*(1-side)])s.command('assist',bad,side)
+    assert.deepEqual(a.picks,[[],[]])
+    s.command('assist',3*side+(slot+1)%3)
+    assert.deepEqual(a.picks[side],[f.id])
+    assert.equal(a.assists[side][f.id],f.assists[(slot+1)%3])
+    assert.deepEqual(a.pending,[null,null])
+    s.command('undo',null,side)
+    assert.equal(s.cursor[side],f.id)
+    assert.equal(a.assists[side][f.id],f.assist)
+  }
+})
+
+test('cancel frees only the tentative pick and Auto keeps manual choices while defaulting new slots',()=>{
+  const a=draft(),s=a.selection
+  s.command('pick',0,0)
+  s.command('assist',0,0)
+  s.command('pick',1,0)
+  s.command('pick',5,1)
+  s.command('left',null,0)
+  s.command('back',null,1)
+  assert.deepEqual(a.pending,[{id:1,slot:0},null])
+  assert.equal(a.screen,'select')
+  s.command('undo',null,0)
+  assert.deepEqual(a.picks,[[0],[]])
+  assert.deepEqual(s.cursor,[1,5])
+  s.command('ok',null,0)
+  s.command('left',null,0)
+  s.command('random',null,0)
+  assert.deepEqual(a.pending,[null,null])
+  const [first,second,third]=a.picks[0]
+  assert.deepEqual([first,second],[0,1])
+  assert.equal(a.assists[0][first],'flare')
+  assert.equal(a.assists[0][second],'glide')
+  assert.equal(a.assists[0][third],fighters[third].assist)
+})
 
 test('two local cursors can wrap, inspect moves and lock the same character on one tick',()=>{
   const a=draft(),s=a.selection
@@ -35,6 +90,15 @@ test('two local cursors can wrap, inspect moves and lock the same character on o
   assert.deepEqual(s.moves,[false,true])
   s.command('ok',null,0)
   s.command('ok',null,1)
+  assert.deepEqual(a.picks,[[],[]])
+  assert.deepEqual(a.pending,[{id:3,slot:1},{id:3,slot:1}])
+  assert.deepEqual(s.moves,[false,false])
+  s.command('up',null,0)
+  s.command('right',null,1)
+  assert.deepEqual(a.pending,[{id:3,slot:0},{id:3,slot:2}])
+  s.command('ok',null,0)
+  s.command('ok',null,1)
+  assert.deepEqual(a.assists.map(team=>team[3]),['ring','wheel'])
   assert.deepEqual(a.picks,[[3],[3]])
   assert.deepEqual(s.picked,[a.tick,a.tick])
   assert.deepEqual(s.cursor,[4,4])
@@ -43,6 +107,7 @@ test('two local cursors can wrap, inspect moves and lock the same character on o
   const [l,r]=a.cues.filter(e=>e.type==='pick')
   assert.ok(l.pan<0&&r.pan>0)
   assert.deepEqual([l.id,r.id],[3,3])
+  s.command('guide',null,1)
   s.command('back',null,1)
   assert.deepEqual(a.picks,[[3],[3]],'Back closes only P2’s move list')
   s.command('back',null,1)
@@ -53,8 +118,8 @@ test('two local cursors can wrap, inspect moves and lock the same character on o
 
 test('invalid slots and duplicate choices leave both lineups intact, and auto pick fills only free slots',()=>{
   const a=draft(),s=a.selection
-  s.command('pick',7,0)
-  s.command('pick',2,1)
+  lock(s,0,7)
+  lock(s,1,2)
   assert.deepEqual(s.cursor,[0,3])
   for(const bad of [-1,null,undefined,1.2,'2',8,NaN]){
     s.command('hover',bad,0)
@@ -76,7 +141,7 @@ test('invalid slots and duplicate choices leave both lineups intact, and auto pi
   s.command('left',null,0)
   s.command('pick',6,0)
   s.command('random',null,0)
-  s.command('pick',5)
+  lock(s,undefined,5)
   assert.deepEqual(a.picks,[locked,[2,5]])
   assert.equal(s.cursor[0],locked[2])
   advance(a,90)
@@ -86,14 +151,14 @@ test('invalid slots and duplicate choices leave both lineups intact, and auto pi
 test('a last-frame undo cancels the handoff and returning from arena select releases just one pick',()=>{
   const a=draft(),s=a.selection
   a.arena=5
-  for(let i=0;i<3;i++)for(const seat of [0,1])s.command('ok',null,seat)
+  for(let i=0;i<3;i++)for(const seat of [0,1])lock(s,seat)
   advance(a,35)
   assert.equal(a.screen,'select')
   s.command('undo',null,1)
   advance(a,36)
   assert.equal(a.screen,'select')
   assert.deepEqual(a.picks,[[0,1,2],[4,5]])
-  s.command('ok',null,1)
+  lock(s,1)
   advance(a,36)
   assert.deepEqual([a.screen,a.index],['stage',5])
   s.edit(0)
@@ -101,7 +166,7 @@ test('a last-frame undo cancels the handoff and returning from arena select rele
   assert.deepEqual(a.picks,[[0,1],[4,5,6]])
   assert.deepEqual(s.cursor,[2,6])
   assert.equal(s.pointer,0)
-  s.command('pick',7)
+  lock(s,0,7)
   advance(a,36)
   assert.deepEqual(a.picks,[[0,1,7],[4,5,6]])
   assert.deepEqual([a.screen,a.index],['stage',5])
@@ -109,7 +174,7 @@ test('a last-frame undo cancels the handoff and returning from arena select rele
 
 test('an empty seat cannot erase a partner’s picks with an accidental Back',()=>{
   const a=draft(),s=a.selection
-  s.command('ok',null,1)
+  lock(s,1)
   s.command('back',null,0)
   assert.equal(s.exiting,false)
   s.command('back','escape',0)
@@ -158,6 +223,54 @@ function pair(){
   return {peers,flush}
 }
 
+test('online assist previews can cross, change and cancel without occupying a confirmed slot',()=>{
+  const {peers:[h,g],flush}=pair()
+  const l=h.a.selection,r=g.a.selection
+  l.command('ok')
+  l.command('right')
+  r.command('pick',2)
+  r.command('left')
+  flush()
+  for(const n of [h,g]){
+    assert.deepEqual(n.a.pending,[{id:0,slot:0},{id:2,slot:1}])
+    assert.deepEqual(n.a.selection.cursor,[0,2])
+    assert.equal(n.choices(),'[0,[],[]]')
+    assert.deepEqual(n.ready,[false,false])
+  }
+  l.command('ok')
+  r.command('back')
+  r.command('right')
+  flush()
+  for(const n of [h,g]){
+    assert.deepEqual(n.a.pending,[null,null])
+    assert.deepEqual(n.a.picks,[[0],[]])
+    assert.equal(n.a.assists[0][0],'flare')
+    assert.deepEqual(n.a.selection.cursor,[1,3])
+    assert.equal(n.a.screen,'select')
+  }
+})
+
+test('malformed online previews cannot change the arena, move a pending cursor, or add slots',()=>{
+  const {peers:[h,g],flush}=pair()
+  h.a.selection.command('ok')
+  flush()
+  for(const bad of [-1,3,1.5,'2',null,false]){
+    g.message(['team',0,false,1,[],false,3,bad])
+  }
+  for(const data of [
+    ['team',0,false,1,[],false,undefined,1],
+    ['team',0,false,1,[[3,0]],false,3,0],
+    ['team',0,false,1,[[3,0],[2,1],[4,2]],false,6,1],
+    ['team',0,false,1,[[3,0],[2,1],[4,2]],true,6,0],
+    ['cursor',0,3]
+  ])g.message(data)
+  assert.equal(g.choices(),h.choices())
+  assert.deepEqual(g.a.pending,[{id:0,slot:2},null])
+  assert.deepEqual(g.a.selection.cursor,[0,4])
+  assert.deepEqual(g.ready,[false,false])
+  assert.equal(flush(),0)
+})
+
 test('remote hovers, locks and undos arrive in order, with no cursor echo or seat swapping',()=>{
   const {peers:[h,g],flush}=pair()
   const left=h.a.selection,right=g.a.selection
@@ -168,6 +281,13 @@ test('remote hovers, locks and undos arrive in order, with no cursor echo or sea
   assert.deepEqual(right.cursor,[0,3])
   assert.equal(flush(),2)
   for(const s of [left,right])assert.deepEqual(s.cursor,[5,3])
+  left.command('ok',null,1)
+  right.command('ok',null,0)
+  assert.equal(flush(),2)
+  for(const n of [h,g]){
+    assert.deepEqual(n.a.pending,[{id:5,slot:0},{id:3,slot:1}])
+    assert.deepEqual(n.a.picks,[[],[]])
+  }
   left.command('ok',null,1)
   right.command('ok',null,0)
   right.command('pick',3)
@@ -182,10 +302,10 @@ test('remote hovers, locks and undos arrive in order, with no cursor echo or sea
     assert.equal(voices[1].id,undefined,'remote locks must not interrupt the local character voice')
   }
   left.command('hover',7)
-  left.command('pick',7)
+  lock(left,0,7)
   left.command('undo')
   right.command('undo')
-  assert.equal(flush(),4)
+  assert.equal(flush(),5)
   for(const n of [h,g]){
     assert.deepEqual(n.a.picks,[[5],[]])
     assert.deepEqual(n.a.selection.cursor,[7,3])
@@ -194,8 +314,8 @@ test('remote hovers, locks and undos arrive in order, with no cursor echo or sea
 
 test('late or malformed cursor and lineup messages cannot change either seat',()=>{
   const {peers:[h,g],flush}=pair()
-  h.a.selection.command('ok')
-  g.a.selection.command('ok')
+  lock(h.a.selection)
+  lock(g.a.selection)
   flush()
   const before=h.choices()
   for(const cursor of [-1,8,1.2,'0',null,false]){
@@ -221,7 +341,7 @@ test('late or malformed cursor and lineup messages cannot change either seat',()
 })
 
 function fill(peers,flush){
-  for(const n of peers)for(let i=0;i<3;i++)n.a.selection.command('ok')
+  for(const n of peers)for(let i=n.a.picks[n.side].length;i<3;i++)lock(n.a.selection)
   flush()
 }
 test('an undo crosses a late ready vote and reopens the draft even after one peer entered the room',()=>{
@@ -244,7 +364,7 @@ test('an undo crosses a late ready vote and reopens the draft even after one pee
       advance(n.a,60)
       assert.equal(n.a.screen,'select')
     }
-    slow.a.selection.command('pick',7)
+    lock(slow.a.selection,slow.side,7)
     flush()
     for(const n of peers){
       advance(n.a,36)
@@ -269,8 +389,8 @@ test('editing a team interrupts a remote move preview, and both players may chan
   assert.equal(g.a.screen,'select')
   assert.deepEqual(g.a.picks,[[0,1],[4,5,6]])
   g.a.selection.command('undo')
-  h.a.selection.command('pick',7)
-  g.a.selection.command('pick',2)
+  lock(h.a.selection,0,7)
+  lock(g.a.selection,1,2)
   flush()
   for(const n of peers){
     assert.deepEqual(n.a.picks,[[0,1,7],[4,5,2]])
@@ -293,12 +413,14 @@ function knockout(n,winner=0){
 
 test('ready and rematch preserve identical ordered teams, assists and stage across both games',()=>{
   const {peers,flush}=pair(),[h,g]=peers
+  g.a.selection.command('ok')
+  g.a.selection.command('assist',5)
   fill(peers,flush)
   for(const n of peers)advance(n.a,36)
   h.command('right')
   g.command('assists')
-  g.command('loadout',11)
-  g.command('ok')
+  g.command('loadout',9)
+  assert.equal(g.a.screen,'room')
   flush()
   assert.equal(h.choices(),g.choices())
   const lineup=h.choices()

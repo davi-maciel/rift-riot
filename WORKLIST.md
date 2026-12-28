@@ -2,6 +2,18 @@
 
 The current pass covers the controls, animation, combat and stage requests. Checked items have an implementation and a verification pass.
 
+## First Bell · v17
+
+- [x] Choreograph [eight warm-ups](docs/first-bell.md) around the title theme. Check all eight scenes, the first fight, immediate input, camera framing and a still option.
+- [x] Simplify [shared selection](docs/first-bell/team-select.webp) for local and online versus. Keep independent cursors and use a moving 3D globe behind the roster.
+- [x] Choose an [assist type](docs/first-bell/assist.webp) with every fighter. Check all 24 labels against attacks, undo, auto pick, simultaneous choices, custom CPU teams and online rematches.
+- [x] Use Cinema throughout the game. Remove lighting controls and ignore older lighting preferences. Keep automatic recovery and the historical lighting comparison outside the game.
+- [x] Show [PS4 prompts](docs/first-bell/ps4.webp) for recognized pads on startup and after connection. Check fresh browser profiles, sparse controller slots, switching devices and manual layouts with simulated input.
+- [x] Rebuild [Super Neon](docs/first-bell/super-neon.webp) and both alternate channels around the [same street and fight](docs/first-bell/street.webp). Check 152 move variations and compare consecutive full-size pictures with the images sent to the WebGL screen.
+- [x] Check 11,536 frames across eight arenas for sudden cuts and local flashes with [the transition test](tools/transitioncheck.cjs).
+- [x] Record [First Bell](demos/index.html#v17) at 60 fps with stereo game audio and ten chapters. Decode all 5,184 frames, check all 17 video checksums and verify the offline and hosted replay layouts, including paired playback.
+- [x] Run all 272 automated tests. Play an [online match and rematch](ONLINE.md#verification) over a relay with a Chrome host and WebKit touch guest.
+
 ## Showtime verification
 
 - [Shared selection](docs/showtime/select.webp) lets both players navigate together. [Overlapping cursors](docs/showtime/same.webp) stay visible. The [online replay](demos/v16-inputs.json) records the outcome of a Chrome and WebKit test match after the armor fix.

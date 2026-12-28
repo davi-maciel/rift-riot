@@ -6,58 +6,124 @@
   const rack=$('.monitors'),scrub=$('#seek'),speed=$('#speed')
   const p1=$('#left'),p2=$('#right'),heavy=$('#power input'),status=$('#status')
   const activeKey='rift-broadcast'
-  const styles=[],rates=[1,.5,.25]
+  const styles=[],rates=[1,.5,.25],routes=['#snes','#ink','#pocket']
+  const arena=document.createElement('canvas')
+  arena.id='arena';arena.width=1280;arena.height=720
+  let inArena=false,arenaFrame
   let images,clip,frame=0,last=0,elapsed=0,rate=0,row=1,solo=-1,style=0
   let running=!matchMedia('(prefers-reduced-motion: reduce)').matches
-  try{style=Number(localStorage.getItem(activeKey))}catch{}
-  if(!Number.isInteger(style)||!R.broadcastStyles[style])style=0
   function tune(value,save=true){
     style=value
+    $('#saved').textContent='In use · '+R.broadcastStyles[value]
     styles.forEach(({el},i)=>{
       el.classList.toggle('selected',i===style)
       el.querySelector('.tune').setAttribute('aria-pressed',i===style)
-      el.querySelector('.legend b span').textContent=i===style?'Selected':'Choose'
+      el.querySelector('.legend b span').textContent=i===style?'In use':'Use style'
     })
     if(!save)return
     status.textContent=R.broadcastStyles[value]+' selected for Neon Ward.'
     try{localStorage.setItem(activeKey,String(value))}catch{
+      $('#saved').textContent='Preview only'
+      styles[value].el.querySelector('.legend b span').textContent='Preview'
       status.textContent='Browser storage is blocked. This choice only applies to this preview.'
     }
   }
-  function expand(i){
-    solo=solo===i?-1:i
+  function camera(enabled){
+    inArena=enabled&&solo>=0&&typeof R.wardArena==='function'
+    $('#screenOnly').setAttribute('aria-pressed',!inArena)
+    $('#inArena').setAttribute('aria-pressed',inArena)
+    if(inArena)styles[solo].c.canvas.after(arena)
+    else{arena.remove();arenaFrame=null}
+    rack.classList.toggle('arena',inArena)
+  }
+  // Enlarging and switching feeds are previews only. Never overwrite a
+  // player's saved choice when opening a shared link or using Back.
+  function show(i,focus=false){
+    const prior=solo
+    solo=i
+    document.title=(solo>=0?R.broadcastStyles[solo]+' • ':'')+'Ward TV • Rift Riot'
+    $('main').classList.toggle('focused',solo>=0)
+    $('.focusBar').hidden=solo<0
+    $('.intro').hidden=solo>=0
     rack.classList.toggle('single',solo>=0)
-    for(const [id,{el}] of styles.entries()){
+    for(const [id,{el,channel}] of styles.entries()){
       el.hidden=solo>=0&&id!==solo
+      channel.setAttribute('aria-pressed',id===solo)
       const zoom=el.querySelector('.expand')
       zoom.setAttribute('aria-expanded',id===solo)
       zoom.querySelector('use').setAttribute('href',id===solo?'#exit':'#zoom')
       zoom.title=id===solo?'Compare all (Esc)':'Enlarge '+R.broadcastStyles[id]
       zoom.setAttribute('aria-label',zoom.title)
     }
+    camera(inArena)
     draw()
+    if(!focus)return
+    if(solo<0&&prior>=0)styles[prior].el.querySelector('.expand').focus()
+    else if(prior<0&&solo>=0){
+      $('#compare').focus({preventScroll:true})
+      window.scrollTo(0,0)
+    }
+  }
+  function expand(i){
+    if(solo===i)return
+    const url=new URL(location.href)
+    url.hash=routes[i]||''
+    try{history.pushState(null,'',url)}catch{location.hash=url.hash}
+    show(i,true)
   }
   function screens(){
-    const format=['16-bit arcade','Ink & sunset','4-tone handheld']
+    const format=['SNES inspired','Arcade ink','4-tone handheld']
+    try{style=Number(localStorage.getItem(activeKey))}catch{}
+    if(!Number.isInteger(style)||!R.broadcastStyles[style])style=0
     R.broadcastStyles.forEach((name,i)=>{
       const el=$('#screen').content.firstElementChild.cloneNode(true)
+      el.setAttribute('aria-label',name+' · '+format[i])
       el.querySelector('small').textContent='0'+(i+1)
       el.querySelector('strong').textContent=name
+      el.querySelector('strong').dataset.format=format[i]
       el.querySelector('.legend>span').textContent=format[i]
       el.querySelector('.tune').setAttribute('aria-label','Use '+name+' in Neon Ward')
       el.querySelector('.tune').onclick=()=>tune(i)
       el.querySelector('.expand').onclick=()=>expand(i)
       rack.append(el)
-      styles.push({el,c:el.querySelector('canvas').getContext('2d',{alpha:false})})
+      const channel=document.createElement('button')
+      channel.textContent='0'+(i+1)
+      channel.title='Preview '+name
+      channel.setAttribute('aria-label',channel.title)
+      channel.onclick=()=>expand(i)
+      $('#channels').append(channel)
+      styles.push({el,channel,c:el.querySelector('.feed').getContext('2d',{alpha:false})})
     })
+    $('#compare').onclick=()=>expand(-1)
+    $('#view').hidden=typeof R.wardArena!=='function'
+    $('#screenOnly').onclick=()=>{if(inArena){camera(false);draw()}}
+    $('#inArena').onclick=()=>{if(!inArena){camera(true);draw()}}
     tune(style,false)
-    expand(-1)
+    show(routes.indexOf(location.hash))
+    addEventListener('hashchange',()=>show(routes.indexOf(location.hash)))
+  }
+  function stage(game){
+    if(arenaFrame?.game===clip.game&&arenaFrame.frame===frame&&arenaFrame.style===solo)return
+    try{
+      if(R.wardArena(arena,images,game,solo)!==false){
+        arenaFrame={game:clip.game,frame,style:solo}
+        return
+      }
+    }catch(e){console.warn('Neon Ward preview unavailable',e)}
+    camera(false)
+    $('#view').hidden=true
+    $('#noArena').hidden=false
   }
   function draw(){
     if(!clip)return
-    for(const [i,{el,c}] of styles.entries()){
+    const game=R.wardShot?R.wardShot(clip.game):clip.game
+    if(inArena)stage(game)
+    if(!inArena)for(const [i,{el,c}] of styles.entries()){
       if(el.hidden)continue
-      c.drawImage(R.broadcastFeed(images,clip.game,i),0,0)
+      const feed=R.broadcastFeed(images,game,i)
+      if(c.canvas.width!==feed.width)c.canvas.width=feed.width
+      if(c.canvas.height!==feed.height)c.canvas.height=feed.height
+      c.drawImage(feed,0,0)
     }
     const digits=n=>String(n).padStart(3,'0')
     $('#frame').textContent=digits(frame)+' / '+digits(last)

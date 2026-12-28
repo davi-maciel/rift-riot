@@ -17,12 +17,10 @@
       this.paint=new Screens(canvas.getContext('2d',{alpha:false}),images)
       this.paint.prepareCalls()
       this.sound=new Sound()
-      this.renderer='gpu'
       try{
         const saved=Number(localStorage.getItem('rift-broadcast'))
         if(Number.isInteger(saved)&&R.broadcastStyles?.[saved])R.broadcastStyle=saved
       }catch{}
-      try{if(localStorage.getItem('riot.scenery')==='classic')this.renderer='classic'}catch{}
       this.sightings=0
       // The old slot 6 visitor retired with its arena. Carry the other
       // seven discoveries forward without changing older builds' saves.
@@ -54,7 +52,7 @@
       }else if(screen==='tour'){
         this.tourTick=0;this.cameo=-1;this.clean=false
         this.tourHold=false;this.tourRate=1;this.tourWait=0;this.tourCut=null
-      }else if(['select','stage','assists','room'].includes(screen)){
+      }else if(['select','stage','room'].includes(screen)){
         // Let the announcer finish over the last drum fill before the singer.
         this.sound.music('menu',false,R.tracks[1].duration-1.19)
       }else if(screen==='pause'&&before==='fight'){
@@ -71,6 +69,7 @@
     }
     draft(side=0){
       this.assists=defaultAssists()
+      this.pending=[null,null]
       this.watching=false;this.picks=[[],[]];this.side=side;this.round=0;this.cleared={};this.trial=0
       this.selection=this.mode===2||this.online?new R.TeamSelect(this):null
       this.sound.cut()
@@ -80,15 +79,14 @@
     autoRivals(){
       const ids=shuffle(roster.filter(n=>!this.picks[0].includes(n)))
       this.picks[1]=ids.slice(0,3)
+      this.assists[1]=R.fighters.map(f=>f.assist)
     }
-    pick(all){
+    pick(all=false){
       const list=this.picks[this.side]
-      if(all)list.push(...shuffle(roster.filter(n=>!list.includes(n))).slice(0,3-list.length))
-      else{
-        if(list.includes(this.index)){this.sound.play('deny');return}
-        list.push(this.index)
-      }
-      this.sound.play('pick',{id:all?list[0]:this.index,size:list.length,side:this.side,pan:this.side?.28:-.28})
+      const before=list.length
+      if(all)R.Draft.fill(this,this.side)
+      else list.push(this.index)
+      this.sound.play('pick',{id:list[before],size:list.length,side:this.side,pan:this.side?.28:-.28})
       if(list.length<3){
         while(list.includes(this.index))this.index=wrap(this.index+1,8)
       }else{
@@ -99,6 +97,7 @@
     }
     rival(){
       this.arena=this.index;this.side=1
+      this.assists[1]=R.fighters.map(f=>f.assist)
       this.picks[1]=[];this.go('select',4)
     }
     guide(page){
@@ -195,9 +194,10 @@
         else document.documentElement.requestFullscreen?.().catch(()=>{})
         return
       }
-      if(this.screen==='select'&&this.selection){
-        this.selection.command(key,index,seat)
-        return
+      if(this.screen==='select'){
+        if(this.selection){this.selection.command(key,index,seat);return}
+        if(R.Draft.route(this,this.side,key,index,()=>this.pick()))return
+        if(key==='pick'&&(!Number.isInteger(index)||!R.fighters[index]))return
       }
       if((key==='online'||key==='station')&&R.broadcastStyles&&
         (this.screen==='room'?this.arena===2:['tour','stage'].includes(this.screen)&&this.index===2)){
@@ -207,11 +207,11 @@
         return
       }
       if(this.online?.command(key,index))return
-      if(this.screen==='prompts'&&(key==='renderer'||key==='check'||this.input.check)){
+      if(this.screen==='prompts'&&(key==='check'||this.input.check)){
         if(key==='probe'){
           this.input.check.tap=index
           this.input.check.until=this.tick+26
-        }else if(key==='renderer'||key==='check'||key==='back'){
+        }else if(key==='check'||key==='back'){
           this.input.toggleCheck()
           this.sound.play(this.input.check?'select':'back')
         }
@@ -223,24 +223,11 @@
         this.sound.play('select')
         return
       }
-      if(key==='renderer'){
-        if(this.screen==='home'){
-          this.returnTo={screen:this.screen,index:this.index}
-          this.sound.cut();this.go('tour',7)
-          this.sound.music(7)
-          this.renderer='gpu'
-        }else if(this.screen==='tour'||this.screen==='stage'||this.screen==='pause'){
-          this.renderer=this.renderer==='classic'?'gpu':this.renderer==='gpu'?'split':'classic'
-          this.sound.play('cursor')
-        }else return
-        if(this.renderer!=='split'){
-          try{localStorage.setItem('riot.scenery',this.renderer)}catch{}
-        }
-        return
-      }
-      if(key==='tour'&&(this.screen==='home'||this.screen==='stage')){
+      if(key==='tour'&&(this.screen==='home'||this.screen==='stage')||
+        key==='orbitTour'&&this.screen==='home'){
         this.returnTo={screen:this.screen,index:this.index}
-        this.sound.cut();this.go('tour',this.screen==='stage'?this.index:0)
+        const start=key==='orbitTour'?7:this.screen==='stage'?this.index:0
+        this.sound.cut();this.go('tour',start)
         this.sound.music(this.index);return
       }
       if(this.screen==='studio'){this.deck.command(this,key,index);return}
@@ -290,13 +277,14 @@
           if(dy)this.index=wrap(this.index+4*dy,8)
           if(key==='guide')this.guide(1)
           if(back){
-            if(this.picks[this.side].length)this.index=this.picks[this.side].pop()
+            if(this.picks[this.side].length)this.index=R.Draft.undo(this,this.side)
             else if(this.side){
               this.side=0
               this.autoRivals();this.custom=false;this.go('stage',this.arena)
             }else this.menu()
           }
-          if(ok||key==='random')this.pick(!ok)
+          if(ok)R.Draft.start(this,this.side,this.index)
+          if(key==='random')this.pick(true)
           break
         case 'tour':{
           if(back||key==='tour'){
@@ -338,29 +326,14 @@
           if(dx)this.index=wrap(this.index+dx,R.stages.length)
           if(dy||key==='easier'||key==='harder')this.adjust(-dy|| (key==='easier'?-1:1))
           if((key==='guide'||key==='rival')&&this.mode!==2)this.rival()
-          if(key==='assists'){this.arena=this.index;this.go('assists')}
           if(back){
             this.arena=this.index
             if(this.selection){this.selection.edit(seat??0);return}
             this.side=this.custom?1:0
-            this.go('select',this.picks[this.side].pop())
+            this.go('select',R.Draft.undo(this,this.side))
           }
           if(ok){this.arena=this.index;this.begin()}
           break
-        case 'assists':{
-          if(ok||back||key==='assists'){this.go('stage',this.arena);return}
-          if(dy)this.index=wrap(this.index+dy,6)
-          if(key==='loadout')this.index=Math.floor(index/3)
-          if(key==='random'){this.assists=defaultAssists();this.sound.play('back')}
-          if(dx||key==='loadout'){
-            const side=Math.floor(this.index/3),id=this.picks[side][this.index%3]
-            const choices=R.fighters[id].assists
-            const prev=choices.indexOf(this.assists[side][id])
-            this.assists[side][id]=choices[dx?wrap(prev+dx,3):index%3]
-            this.sound.play('pick',{size:2})
-          }
-          break
-        }
         case 'versus':
           if(ok)this.go('fight')
           if(back){
@@ -538,6 +511,8 @@
         if(a.screen==='home')new R.Online(a,hash)
       }else if(hash==='#ward'&&a.screen==='home'){
         a.mode=0;a.draft();a.arena=2
+      }else if(hash==='#versus'&&a.screen==='home'){
+        a.mode=2;a.draft()
       }
     }
     openLink()
@@ -569,7 +544,7 @@
       if(detail){
         const arena=a.screen==='fight'?a.game?.stage:a.screen==='room'?a.arena:a.screen==='stage'||a.screen==='tour'?a.index:null
         const changing=a.paint.world?.changing||a.screen==='tour'&&!!a.tourCut
-        a.paint.stageWidth=detail.step(time-last,canvas.width,arena==null?null:arena+'/'+a.renderer,changing)
+        a.paint.stageWidth=detail.step(time-last,canvas.width,arena==null?null:arena+'/gpu',changing)
       }
       const steps=clock.step(time-last)
       last=time

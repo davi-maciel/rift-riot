@@ -116,7 +116,13 @@
     get rematch(){return this.a.screen==='result'}
     publish(){
       const data=['team',this.bout,this.rematch,this.a.arena,this.team(this.side),this.ready[this.side]]
-      if(this.a.screen==='select')data.push(this.a.selection.cursor[this.side])
+      if(this.a.screen==='select'){
+        // A tentative move belongs to the cursor, never to the committed
+        // lineup. Clients that only know the cursor still see the fighter.
+        data.push(this.a.selection.cursor[this.side])
+        const pending=this.a.pending[this.side]
+        if(pending)data.push(pending.slot)
+      }
       this.link.send(data)
       this.offer()
     }
@@ -135,13 +141,15 @@
       this.offered={n,seed,delay,at:now()}
       this.link.send(['offer',n,seed,delay,this.choices(),this.rematch])
     }
-    message([type,n,x,y,z,w,cursor]){
+    message([type,n,x,y,z,w,cursor,slot]){
       const a=this.a,r=this.other
       if(type==='cursor'&&n===this.bout&&a.screen==='select'){
-        if(uint(x,fighters.length-1)&&!a.selection.full(r))a.selection.aim(r,x,false)
+        if(uint(x,fighters.length-1)&&!a.pending[r]&&!a.selection.full(r))a.selection.aim(r,x,false)
       }else if(type==='team'&&n===this.bout&&x===this.rematch&&!this.playing){
         if(!uint(y,stages.length-1)||!validTeam(z)||typeof w!=='boolean'||w&&z.length!==3)return
         if(cursor!==undefined&&!uint(cursor,fighters.length-1))return
+        if(slot!==undefined&&(x||w||!uint(slot,2)||cursor===undefined||z.length===3||
+          z.some(([id])=>id===cursor)))return
         if(this.rematch&&(a.arena!==y||JSON.stringify(z)!==JSON.stringify(this.team(r))))return
         const before=a.picks[r].length
         if(this.side&&a.arena!==y){
@@ -149,8 +157,9 @@
           this.ready[this.side]=false
           if(a.screen==='room')a.sound.play('cursor')
         }
-        a.picks[r]=z.map(([id,slot])=>{
-          a.assists[r][id]=fighters[id].assists[slot]
+        a.assists[r]=fighters.map(f=>f.assist)
+        a.picks[r]=z.map(([id,move])=>{
+          a.assists[r][id]=fighters[id].assists[move]
           return id
         })
         this.ready[r]=w&&y===a.arena
@@ -165,7 +174,7 @@
             if(a.screen==='preview'){a.sound.cut();a.preview=null}
             a.selection.open()
           }
-          if(a.screen==='select')a.selection.remote(r,before,cursor)
+          if(a.screen==='select')a.selection.remote(r,before,cursor,slot)
           if(reopen)this.publish()
         }
         this.offer()
@@ -332,20 +341,10 @@
       }
       if(this.offered)return true
       if(a.screen==='guide'||a.screen==='preview')return false
-      if(a.screen==='assists'){
-        if(back||ok||key==='assists'){this.publish();a.go('room');return true}
-        if(dy)a.index=3*s+wrap(a.index+dy,3)
-        if(key==='loadout'&&Math.floor(index/9)===s)a.index=Math.floor(index/3)
-        if(key==='random')a.assists[s]=fighters.map(f=>f.assist)
-        if(dx||key==='loadout'){
-          const id=list[a.index%3],f=fighters[id],old=f.assists.indexOf(a.assists[s][id])
-          a.assists[s][id]=f.assists[dx?wrap(old+dx,3):index%3]
-          a.sound.play('pick',{size:2})
-        }
-        if(dy)a.sound.play('cursor')
-        return true
+      if(key==='choice'){
+        if(!uint(index,this.rematch?2:1))return true
+        a.index=index
       }
-      if(key==='choice')a.index=index
       if(this.rematch){
         if(dx||dy){a.index=wrap(a.index+dx+dy,3);a.sound.play('cursor')}
         if(ok&&a.index===0)this.toggle()
@@ -369,14 +368,10 @@
           a.sound.play('cursor')
           this.publish()
         }
-        if(dy){a.index=wrap(a.index+dy,3);a.sound.play('cursor')}
+        if(dy){a.index=wrap(a.index+dy,2);a.sound.play('cursor')}
         if(list.length<3)a.index=0
         if(ok&&a.index===0)this.toggle()
         else if(ok&&a.index===1)this.select()
-        else if((ok&&a.index===2)||key==='assists'||key==='random'){
-          if(list.length===3)a.go('assists',3*s)
-          else a.sound.play('deny')
-        }
       }
       return true
     }

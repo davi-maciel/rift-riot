@@ -156,13 +156,15 @@
       }
     }
     promptShortcut(a){
-      this.bar(442,301,178,25,ink+'ed',8)
-      this.bar(438,301,3,25,aqua,8)
-      this.glyph(binding('P',this.scheme),461,313.8,15)
-      this.label('Controls',477,313.5,9.5,cream,'left',49)
+      const start=a.screen==='home'?467:442
+      this.bar(start,301,620-start,25,ink+'ed',8)
+      this.bar(start-4,301,3,25,aqua,8)
+      this.glyph(binding('P',this.scheme),start+17,313.8,15)
+      this.label('Controls',start+33,313.5,9.3,cream,'left',45)
       const style=a.input.quick?'Quick':'Arcade'
-      this.label(style+' / '+labels[a.input.prompts],611,313.5,9.5,gold,'right',78)
-      this.zone(437,299,191,31,'prompts')
+      const device=this.scheme==='keyboard'?'Keys':labels[this.scheme]
+      this.label(style+' / '+device,615,313.5,9.3,gold,'right',532-start)
+      this.zone(start-5,299,633-start,31,'prompts')
     }
     prompts(a){
       const input=a.input,h=input.haptics,choice=R.promptModes[a.index],method=input.resolve(choice)

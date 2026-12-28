@@ -32,9 +32,9 @@ async function check(){
       }
       window.closeup=(g,style)=>{
         const source=R.broadcastFeed(p.img,g,style),canvas=document.createElement('canvas')
-        canvas.width=960;canvas.height=432
+        canvas.width=source.width*3;canvas.height=source.height*3
         const c=canvas.getContext('2d');c.imageSmoothingEnabled=false
-        c.drawImage(source,0,0,960,432)
+        c.drawImage(source,0,0,canvas.width,canvas.height)
         return canvas.toDataURL().split(',')[1]
       }
     })
@@ -84,7 +84,7 @@ async function check(){
           check(shots,g.shots.map(f=>[f.x,f.y]))
           check(effects,g.fx.map(f=>[f.x,f.y]))
           check(R.checksum(g),before)
-          if(image.width!==320||image.height!==144)throw Error('Feed size')
+          if(image.width!==(i===0?256:320)||image.height!==(i===0?128:144))throw Error('Feed size')
           count++
         }
       }
@@ -98,7 +98,8 @@ async function check(){
         const at=(tick,reduced=false)=>{
           scene.tick=tick
           const board=R.broadcastFeed(p.img,scene,i,reduced)
-          const data=board.getContext('2d').getImageData(0,0,320,144).data
+          const data=board.getContext('2d').getImageData(0,0,board.width,board.height).data
+          if(i===0&&data.some(v=>(v&7)!==(v>>5)))throw Error('Off-grid 15-bit video')
           if(i===2&&new Set(new Uint32Array(data.buffer)).size>4)throw Error('LCD dissolve left its palette')
           return data
         }
@@ -132,7 +133,7 @@ async function check(){
     await page.locator('.tune').nth(1).click()
     await page.reload()
     await ready()
-    assert.equal(await page.locator('article.selected strong').textContent(),'Crimson Gate')
+    assert.equal(await page.locator('article.selected strong').textContent(),'Crimson Ink')
     await page.locator('.expand').nth(1).click()
     assert.equal(await page.locator('article:visible').count(),1)
     await page.keyboard.press('Escape')
@@ -164,6 +165,43 @@ async function check(){
       return count
     })
     assert.equal(moves,152)
+    // A direct preview must not change a previously chosen style. While
+    // paused, the enlarged feed must be identical to the plate uploaded
+    // to the actual stage at both the opening and the next camera sample.
+    await page.goto(pathToFileURL(resolve(__dirname,'../demos/ward.html')).href+'#snes')
+    await page.reload()
+    await ready()
+    await page.waitForSelector('article:visible strong',{state:'visible'})
+    assert.equal(await page.locator('article:visible strong').textContent(),'Super Neon')
+    await page.setViewportSize({width:1440,height:810})
+    await page.evaluate(()=>{
+      const original=Riot.broadcastFeed
+      window.plates=[]
+      Riot.broadcastFeed=function(images,g,style,reduced,cues){
+        const result=original(images,g,style,reduced,cues)
+        if(cues){
+          if(style!==0||!Number.isFinite(cues.pan)||!Number.isFinite(cues.air))throw Error('No shared street camera')
+          window.plates.push({image:result.toDataURL(),tick:g.tick})
+        }
+        return result
+      }
+    })
+    const plate=()=>page.evaluate(()=>document.querySelector('article:not([hidden]) .feed').toDataURL())
+    for(const n of [0,1]){
+      const cursor=await frame(),image=await plate()
+      if(!n)await page.screenshot({path:join(out,'ward-live-feed.png')})
+      await page.locator('#inArena').click()
+      assert.equal(await frame(),cursor)
+      assert.ok(await page.evaluate(({n,image})=>window.plates[n]?.image===image,{n,image}),'TV feed differs on stage')
+      if(!n)await page.screenshot({path:join(out,'ward-live-stage.png')})
+      await page.locator('#screenOnly').click()
+      assert.ok((await plate())===image)
+      if(!n)await page.locator('#next').click()
+    }
+    assert.equal(await page.evaluate(()=>plates[1].tick-plates[0].tick),1)
+    assert.equal(await page.evaluate(()=>localStorage.getItem('rift-broadcast')),'1')
+    await page.locator('#compare').click()
+    assert.equal(await page.locator('article:visible').count(),3)
     await page.locator('.launch').click()
     await page.waitForFunction(()=>globalThis.game?.screen==='select')
     assert.deepEqual(await page.evaluate(()=>[game.arena,Riot.broadcastStyle]),[2,1])

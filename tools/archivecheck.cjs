@@ -34,6 +34,35 @@ async function check(){
     // A new film can refer to earlier builds in its caption.
     const button=id=>'#versions button:has(small:has-text("'+id+'"))'
     const cue=label=>'#chapters button:has-text("'+label+'")'
+    const bell=clips.some(r=>r.version===17&&r.name==='First Bell')
+    async function firstBell(){
+      const movie=await page.evaluate(()=>riotArchive.find(r=>r.version==='v17'))
+      assert.equal(await active(),'v17')
+      assert.equal(await page.locator('#name').textContent(),'First Bell')
+      assert.equal(await page.locator('#live').getAttribute('href'),'ward.html#snes')
+      assert.match(await page.locator('#first a[download]').getAttribute('href'),/v17/)
+      assert.equal(await page.locator('#chapters button').count(),10)
+      for(const id of ['#jumpMode','#specials','#scenes'])assert.equal(await page.locator(id).isVisible(),false)
+      assert.deepEqual(movie.cues.map(c=>c.label),['Kairo','Nyx','Akari','Zuri','Brass','Volt','Rook','Hex','Team select','Neon Ward'])
+      assert.deepEqual(movie.cues.map(c=>c.detail),['Shadowboxing','High and low kicks','Open hand kata','Rhythm kicks','Piston calibration','Tuck jumps','Tiger stance','Floating seal','Assist types','Super Neon'])
+      assert.ok(Math.abs(movie.length-86.4)<.05)
+      for(const [i,ch] of movie.cues.entries()){
+        const start=i<9?i*497:4562
+        assert.ok(Math.abs(ch.time*60-start)<.1)
+        assert.ok(Math.abs(ch.end-(movie.cues[i+1]?.time??movie.length))<.05)
+        const jump=page.locator('#chapters button').nth(i)
+        assert.equal(await jump.locator('span').textContent(),ch.detail)
+        assert.ok((await jump.getAttribute('style')).includes('posters/v17-'+(i+1)+'.webp'))
+        await jump.click()
+        await page.waitForFunction(({i,time})=>{
+          const v=document.querySelector('video')
+          return !v.paused&&!v.seeking&&v.videoWidth===1280&&v.videoHeight===720&&v.currentTime>=time-.015&&
+            v.currentTime<time+1.8&&document.querySelectorAll('#chapters button')[i].hasAttribute('aria-current')
+        },{i,time:ch.time})
+      }
+      await page.locator('#first video').evaluate(v=>v.pause())
+      console.log('Verified First Bell playback, eight warm-ups, team select and Super Neon')
+    }
     async function showtime(){
       const movie=await page.evaluate(()=>riotArchive.find(r=>r.version==='v16'))
       assert.equal(movie.cues.length,8)
@@ -84,15 +113,32 @@ async function check(){
       await page.goto(root+'demos/')
       await meta()
       await page.evaluate(()=>document.fonts.ready)
-      assert.deepEqual(await page.evaluate(()=>window.riotArchive.map(r=>r.version)),show?['v16','v15']:['v15'])
-      assert.equal(await active(),show?'v16':'v15')
+      const featured=[bell&&'v17',show&&'v16','v15'].filter(Boolean)
+      assert.deepEqual(await page.evaluate(()=>window.riotArchive.map(r=>r.version)),featured)
+      assert.equal(await active(),featured[0])
       assert.ok(await page.locator(button('v15')).isVisible())
       assert.equal(await page.locator('.more a[href="ward.html"]').count(),1)
       assert.equal(await page.locator('.more a[href*="github.com/davi-maciel/rift-riot/tree/main/demos"]').count(),1)
+      if(bell){
+        await layouts('first-bell')
+        await firstBell()
+        await page.click('#live')
+        await page.waitForSelector('#loader[hidden]',{state:'attached'})
+        assert.equal(new URL(page.url()).hash,'#snes')
+        assert.equal(await page.locator('article:visible strong').textContent(),'Super Neon')
+        assert.deepEqual(await page.locator('.feed:visible').evaluate(c=>[c.width,c.height]),[256,128])
+        await page.goto(root+'demos/#v17')
+        await meta()
+        assert.equal(await active(),'v17')
+        await page.locator(button('v17')).focus()
+        await page.keyboard.press('ArrowRight')
+        assert.equal(await active(),featured[1])
+        await meta()
+      }
       if(show){
         assert.equal(await page.locator('#name').textContent(),'Showtime')
         assert.equal(await page.locator('#jumpMode').isVisible(),false)
-        const chapters=await page.evaluate(()=>window.riotArchive[0].cues)
+        const chapters=await page.evaluate(()=>window.riotArchive.find(r=>r.version==='v16').cues)
         assert.ok(chapters.length>0)
         assert.equal(await page.locator('#chapters button').count(),chapters.length)
         await layouts('showtime')
@@ -135,13 +181,36 @@ async function check(){
       await page.waitForFunction(()=>globalThis.game?.screen==='select')
       assert.deepEqual(await page.evaluate(()=>[game.arena,Riot.broadcastStyle]),[2,2])
       assert.deepEqual(problems,[])
-      console.log('Verified hosted playback, mobile layouts, chapter cues and Ward TV.',show?'v16 and v15':'v15')
+      console.log('Verified hosted playback, mobile layouts, chapter cues and Ward TV.',featured.join(', '))
       return
     }
     await meta()
     await page.evaluate(()=>document.fonts.ready)
     assert.equal(await page.locator('#versions button').count(),clips.length)
     await shot('library')
+    if(bell){
+      if(clips.at(-1).version===17)assert.equal(await active(),'v17')
+      await page.click(button('v17'));await meta()
+      await firstBell()
+      await page.click('#compare');await meta(true)
+      assert.equal(await active(),'v17 / v16')
+      assert.equal(await page.locator('#arenaTitle').textContent(),'Shared fighters')
+      assert.equal(await page.locator('#chapters button').count(),8)
+      const target=await page.evaluate(()=>['v17','v16'].map(version=>
+        riotArchive.find(r=>r.version===version).cues.find(c=>c.fighter==='Nyx').fight))
+      const paired=async times=>{
+        await page.click(cue('Nyx'))
+        await page.waitForFunction(times=>[...document.querySelectorAll('video')].every((v,i)=>
+          !v.paused&&!v.seeking&&Math.abs(v.currentTime-times[i])<1.5),times)
+        await page.click('#both')
+      }
+      await paired(target)
+      await shot('first-bell-compare')
+      await page.selectOption('#second select','v17');await meta(true)
+      assert.equal(await active(),'v16 / v17')
+      await paired(target.reverse())
+      await page.click('#compare')
+    }
     if(clips.some(r=>r.version===16&&r.name==='Showtime')){
       await page.click(button('v16'));await meta()
       await showtime()

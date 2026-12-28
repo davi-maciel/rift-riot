@@ -25,6 +25,21 @@ async function tap(p,action,index){
 function screen(p,s){
   return p.waitForFunction(s=>window.game?.screen===s,s)
 }
+async function pick(p,id,slot){
+  await tap(p,'pick',id)
+  await p.waitForFunction(id=>game.pending[game.side]?.id===id,id)
+  const index=await p.evaluate(slot=>3*game.side+(slot??game.pending[game.side].slot),slot)
+  await tap(p,'assist',index)
+  await p.waitForFunction(id=>game.picks[game.side].includes(id)&&!game.pending[game.side],id)
+}
+function previews(p,left,right){
+  return p.waitForFunction(expected=>game.screen==='select'&&game.pending.every((choice,i)=>{
+    const target=expected[i]
+    if(!target)return choice===null
+    return choice?.id===target[0]&&choice.slot===target[1]&&game.selection.cursor[i]===choice.id&&
+      !game.picks[i].includes(choice.id)
+  }),[left,right])
+}
 async function pad(p,...keys){
   for(const i of keys){
     await p.evaluate(i=>{window.controller.buttons[i].pressed=true},i)
@@ -189,7 +204,7 @@ async function series(pair){
     await key(b,'Escape')
     await both(async(p,i)=>{
       await key(p,'Escape','Escape')
-      for(const id of i?right:left)await tap(p,'pick',id)
+      for(const id of i?right:left)await pick(p,id)
     })
     await see('room')
     const old=await a.evaluate(()=>game.arena)
@@ -280,17 +295,35 @@ async function run(){
     await both(p=>p.waitForFunction(()=>game.selection.cursor.join()==='1,1'))
     await both((p,i)=>snap(p,'same-card-'+i))
     await Promise.all([key(a,'j'),key(b,'1')])
+    await both(p=>previews(p,[1,1],[1,1]))
+    await Promise.all([key(a,'a'),key(b,'ArrowRight')])
+    await both(p=>previews(p,[1,0],[1,2]))
+    for(const p of pair){
+      assert.deepEqual(await p.evaluate(()=>game.assists.map(side=>side[1])),['glide','glide'])
+      assert.deepEqual(await p.evaluate(()=>game.picks),[[],[]])
+    }
+    await both((p,i)=>snap(p,'assists-'+i))
+    // Cancel only P2. P1's choice must remain on screen while P2 browses,
+    // returns to Nyx and locks a different assist on the same fighter.
+    await key(b,'2','d')
+    await both(p=>previews(p,[1,0],null))
+    await a.waitForFunction(()=>game.selection.cursor[1]===2)
+    await key(b,'a','1','d','1')
+    await a.waitForFunction(()=>game.picks[1][0]===1&&game.assists[1][1]==='geyser')
+    await both(p=>previews(p,[1,0],null))
+    await key(a,'Enter')
     await both(p=>p.waitForFunction(()=>game.picks.every(t=>t.length===1&&t[0]===1)))
+    for(const p of pair)assert.deepEqual(await p.evaluate(()=>game.assists.map(side=>side[1])),['ice','geyser'])
     await Promise.all([key(a,'k','a'),key(b,'2','a','s')])
     await both(p=>p.waitForFunction(()=>game.selection.cursor.join()==='0,4'&&game.picks.every(t=>!t.length)))
-    await key(a,'Enter','Enter','Enter')
+    await key(a,'Enter','Enter','Enter','d','Enter','Enter','Enter')
     await b.waitForFunction(()=>game.picks[0].length===3)
     await see('select')
     await both((p,i)=>snap(p,'draft-'+i))
     if(!opt('touch')){
-      await pad(b,0,0,1,0,0)
+      await pad(b,0,14,0,0,1,0,0,0,0)
       assert.equal(await b.evaluate(()=>game.input.method),'ps4')
-    }else for(const id of [4,5,6])await tap(b,'pick',id)
+    }else for(const id of [4,5,6])await pick(b,id,id===4?0:undefined)
     await see('room')
     await both(p=>p.waitForFunction(()=>game.picks.every(t=>t.length===3)))
     await tap(b,'choice',0)
@@ -301,9 +334,11 @@ async function run(){
       assert.deepEqual(await p.evaluate(()=>game.picks),[[0,1],[4,5,6]])
       assert.deepEqual(await p.evaluate(()=>game.online.ready),[false,false])
     }
-    await key(a,'Enter')
+    await key(a,'Enter','a')
+    await both(p=>previews(p,[2,1],null))
+    await tap(a,'assist',2)
     await see('room')
-    console.log('Shared hover, concurrent picks, lock, edit and ready cancellation passed.')
+    console.log('Shared cursors, independent assist previews, cancel, lock, team edit and ready cancellation passed.')
     await tap(b,'guide')
     await screen(b,'guide')
     assert.equal(await b.evaluate(()=>game.guideId),4)
@@ -311,20 +346,19 @@ async function run(){
     await screen(b,'preview')
     await key(b,'Escape','Escape')
     await screen(b,'room')
-    await key(a,'a','a','z','s','d')
-    await screen(a,'assists')
-    await snap(a,'assists')
-    await key(a,'Enter')
-    await b.waitForFunction(()=>game.arena===6&&game.assists[0][1]==='geyser')
+    await key(a,'a','a','z')
+    await b.waitForFunction(()=>game.arena===6)
+    if(!opt('touch'))await pad(b,3)
+    for(const p of pair){
+      assert.equal(await p.evaluate(()=>game.screen),'room')
+      assert.ok(await p.evaluate(()=>!game.paint.zones.some(z=>z.action==='assists'||z.action==='loadout'||
+        z.action==='choice'&&z.index===2)))
+      assert.deepEqual(await p.evaluate(()=>[game.assists[0][1],game.assists[1][4]]),['geyser','claw'])
+    }
     await tap(b,'choice',0)
     await a.waitForFunction(()=>game.online.ready[1])
     await key(a,'a')
     await b.waitForFunction(()=>!game.online.ready[1]&&game.arena===5)
-    await tap(b,'choice',2)
-    await screen(b,'assists')
-    await tap(b,'loadout',9)
-    await tap(b,'ok')
-    await a.waitForFunction(()=>game.assists[1][4]==='claw')
     await tap(b,'choice',0)
     await a.waitForFunction(()=>game.online.ready[1])
     await snap(a,'room')
@@ -333,6 +367,13 @@ async function run(){
     await key(a,'Enter')
     await see('versus')
     await see('fight')
+    const checkMoves=async()=>{
+      for(const p of pair){
+        const moves=await p.evaluate(()=>game.online.net.confirmed.teams.map(t=>t.units.map(u=>u.assist)))
+        assert.deepEqual(moves,[['rise','geyser','quake'],['claw','petal','rift']])
+      }
+    }
+    await checkMoves()
     // A predicted host can already be fighting while the guest is
     // still in the intro, where one-tick taps are intentionally ignored.
     await both(p=>p.waitForFunction(()=>game.online.net.confirmed.tick>106))
@@ -366,6 +407,7 @@ async function run(){
     await tap(b,'choice',0)
     await see('fight')
     assert.deepEqual(await both(p=>p.evaluate(()=>game.online.bout)),opt('series')?[9,9]:[2,2])
+    if(!opt('series'))await checkMoves()
     await a.waitForFunction(()=>game.game.tick>=135)
     await key(a,'Escape')
     assert.ok(await a.evaluate(()=>game.online.leaving&&game.screen==='fight'))

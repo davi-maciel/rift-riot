@@ -33,13 +33,15 @@ function site(out=path.join(root,'build/site'),demo=false){
     put('assets/'+file)
   }
   if(demo){
-    // Keep the original #v15 deep link and movie path. Explicit ordering
-    // makes Showtime the landing film only once its release is indexed.
+    // Feature complete, indexed edits only. Older direct MP4 links and
+    // watch-page hashes stay valid when the landing film changes.
     const data=JSON.parse(read('demos/versions.js').split('window.riotArchive=')[1])
     const link=data.find(r=>r.version==='v15'&&r.title==='Link Up')
     if(!link)throw Error('Run npm run library with the v15 recording first')
     const show=data.find(r=>r.version==='v16'&&r.title==='Showtime')
-    const reels=show?[show,link]:[link]
+    const bell=data.find(r=>r.version==='v17'&&r.title==='First Bell')
+    const reels=[bell,show,link].filter(Boolean)
+    const revision=reels[0].version.slice(1)
     const page=read('demos/index.html')
       .replace('Rift Riot • Replay archive','Rift Riot • Fight replays')
       .replace('Replay <em>archive</em>','Fight <em>replays</em>')
@@ -47,6 +49,8 @@ function site(out=path.join(root,'build/site'),demo=false){
       .replace('<body>','<body class="featured">')
       .replace('</head>','<link rel="stylesheet" href="watch.css">\n</head>')
       .replace('</body>','<script src="watch.js"></script>\n</body>')
+      // Keep the player, navigation and cue data on the same release.
+      .replace(/((?:archive|watch|versions)\.(?:js|css))"/g,'$1?v='+revision+'"')
       .replace('<div class="controls">',`<div class="controls">
     <nav class="more" aria-label="More from Rift Riot">
       <a href="ward.html">Ward TV <span aria-hidden="true">↗</span></a>

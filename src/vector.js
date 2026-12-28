@@ -326,7 +326,7 @@
       c.save()
       c.transform(X,Y,A,B,x,y)
       c.imageSmoothingEnabled=false
-      c.drawImage(R.broadcastFeed(p.img,w.g,R.broadcastStyle,w.low),-.5,-.5,1,1)
+      c.drawImage(R.broadcastFeed(p.img,w.g,R.broadcastStyle,w.low,w.ward),-.5,-.5,1,1)
       c.restore()
       return
     }

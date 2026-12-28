@@ -29,7 +29,20 @@ function details(release,meta){
   const initial=version===1&&name.startsWith('Original')
   const classic=name.startsWith('Arcade Mix')
   let cues=[]
-  if(online){
+  if(version===17&&name==='First Bell'){
+    // Read timing and drill names from the finished edit. Subsequent title
+    // animation changes must never move the chapters of an older recording.
+    const order=['Kairo','Nyx','Akari','Zuri','Brass','Volt','Rook','Hex','Team select','Neon Ward']
+    if(meta.chapters.length!==order.length)throw Error('Incomplete First Bell chapters')
+    cues=meta.chapters.map((ch,i)=>{
+      const [label,detail]=(ch.tags?.title||'').split(' • ')
+      const time=+ch.start_time,end=+ch.end_time
+      if(label!==order[i]||!detail||!(end>time))throw Error('Invalid First Bell chapter '+(i+1))
+      return {label,detail,...(i<8?{fighter:label}:{}),time,fight:time,end}
+    })
+    return {title:name,caption:'Eight warm-ups, assist selection and the live Super Neon broadcast',
+      still:cues[0].time+48/60,cues}
+  }else if(online){
     const arenas=meta.chapters.filter(ch=>ch.tags.title.includes(' • '))
     const highlights=[18.38,29.29,37.28,46.32,52.26,62.16,69.19,82.04]
     if(arenas.length!==8)throw Error('Incomplete Link Up chapters')
@@ -148,9 +161,10 @@ function details(release,meta){
 async function stillFrame(file,out,seconds,scene=false){
   const target=path.join(dir,out)
   if(fs.existsSync(target))return
-  // Each scene thumbnail shows the middle of the two views without the
-  // header, progress bar or player UI.
+  // The warm-up crop puts the fighter beside the chapter label and keeps
+  // menu shortcuts out of the image. Preserve earlier comparison crops.
   const crop=scene==='pair'?['-vf','crop=960:540:960:0,scale=464:-1']:
+    scene==='drill'?['-vf','crop=992:496:0:42,scale=464:-1']:
     scene==='arena'?['-vf','scale=464:-1']:scene?['-vf','crop=2560:720:0:96,scale=760:-1']:[]
   const bytes=execFileSync('ffmpeg',['-v','error','-ss',String(seconds),'-i',file,
     ...crop,'-frames:v','1','-f','image2pipe','-c:v','png','-'],{maxBuffer:8*1024*1024})
@@ -186,6 +200,14 @@ async function index(){
     const poster='posters/'+version+'.webp'
     await stillFrame(item.path,poster,Math.min(still,+meta.format.duration*.95))
     for(const [i,cue] of cues.entries()){
+      if(version==='v17'&&title==='First Bell'){
+        // Full extension on each title drill, then the shared team board
+        // and a matching move on the overhead TV. Offsets are in frames.
+        const offset=[331,316,135,324,194,281,382,274,289,176][i]
+        cue.poster='posters/'+version+'-'+(i+1)+'.webp'
+        await stillFrame(item.path,cue.poster,cue.time+offset/60,i<8?'drill':'arena')
+        continue
+      }
       if(scenes){
         cue.poster='posters/'+version+'-'+(i+1)+'.webp'
         const move=cue.moves[[1,0,2,2,0,0,2,1][i]]

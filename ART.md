@@ -1,5 +1,11 @@
 # Rift Riot art
 
+## First Bell · v17
+
+The [menu study and contact sheet](docs/first-bell.md) show how the team’s existing drawings become eight martial arts routines. The [timing sheets](src/forms.js) combine holds, individual foot placements, travel arcs and hand-drawn pixel accents. The live stage follows each landing.
+
+The [shared roster](src/roster.js) frames two fighters against a [rotating glass globe](src/versus.js). The [Super Neon screen](art/evolution/broadcast/super-neon.png) uses [city art](src/telecast.js), [traffic](src/wardtraffic.js) and [eight tiny portraits](src/superhud.js) created for the 256 × 128 picture. The [camera comparison](docs/first-bell.md#super-neon) pairs the same frame in both views.
+
 ## Showtime · v16
 
 [Nyx’s portrait and title art](art/evolution/nyx.md) now show two distinct antenna roots. Both portraits use the same source in [team select](docs/showtime/same.webp), the fight HUD and the hyper cut-in. The [new cover](art/evolution/cover.png) also appears in the title rotation.

@@ -16,6 +16,18 @@ globalThis.Riot = {}
     ['Volt','Thunder frog','#baff22','#16fcd2',141,965,4.2,1.06,'bolt',['bolt','spark','storm','zip'],'live']
   ].map(([name,style,color,accent,height,hp,speed,power,assist,skills,hyper],id)=>
     ({name,style,color,accent,height,hp,speed,power,assist,assists:skills.slice(0,3),skills,hyper,id,scale:height/144}))
+  // Name the job a call actually does. The move id stays the source of
+  // truth for combat, replays and the network, regardless of display order.
+  const assistTypes={
+    flare:'Projectile',burn:'Dash',rise:'Anti-air',
+    ice:'Projectile',glide:'Low',geyser:'Freeze',
+    rocket:'Projectile',armor:'Armored dash',quake:'Low',
+    ring:'Projectile',spin:'Dash',wheel:'Anti-air',
+    claw:'Projectile',fang:'Overhead',roar:'Anti-air',
+    petal:'Projectile',fan:'Dash',bloom:'Anti-air',
+    orb:'Projectile',rift:'Tracking',abyss:'Anti-air',
+    bolt:'Projectile',spark:'Dash',storm:'Anti-air'
+  }
   // Travel distances describe one complete stride at native resolution.
   // Air routes are per fighter. Super jumps always use one grounded launch.
   const motion=[
@@ -308,6 +320,6 @@ globalThis.Riot = {}
   }
   // A team request only. It never becomes a hitbox.
   move('trinity','Rift riot',6,0,0,0,0,0,0,0,[],{cost:3,hits:0})
-  Object.assign(R,{keys,B,fighters,stages,shifts,phaseAt,encoreAt,encoreSound,crossing,encounter,moves,
+  Object.assign(R,{keys,B,fighters,assistTypes,stages,shifts,phaseAt,encoreAt,encoreSound,crossing,encounter,moves,
     heavies,motionById,chargeFrames})
 })(globalThis.Riot)

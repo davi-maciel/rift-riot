@@ -29,7 +29,7 @@ The following camera views open the animated models in the [inspection room](../
 | [Air taxi](../demos/models.html#cab) | A low approach, climbing departure and short hover each have different braking points. Both lift fans tilt as the cab changes altitude. |
 | [Pursuit](../demos/models.html#traffic) and [interceptor](../demos/models.html#chase) | The lead driver brakes and cuts across a lane. The interceptor responds later, closing the gap. Both suspensions react to the same pavement joints. The searchlights sweep, stop and reverse independently. |
 | [Delivery scooter](../demos/models.html#delivery) | Tag a teammate to call the courier. The rider checks the street, steers around traffic and accelerates out of the turn. Watch the helmet, scarf and cat in the basket. |
-| [Live screen](../demos/ward.html) | Choose Harbor Heat, Crimson Gate or Pocket Circuit. The screen uses the current fighters, pose frames, assists, shadows, projectiles and hits. The comparison player runs the same move on all three displays at once. |
+| [Live screen](../demos/ward.html#snes) | Super Neon, Crimson Ink and Pocket Circuit use the same street, camera and traffic cues as the fight. Compare each pose, assist, projectile or hit between the TV feed and the full arena. |
 
 ## Titan Falls
 

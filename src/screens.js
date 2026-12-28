@@ -70,21 +70,11 @@
       c.restore()
       this.zone(x,y-1,w+12,h+1,'choice',index)
     }
-    scenerySwitch(a,x,y,home=false){
-      const fallback=!home&&this.world?.fallback
-      const label=home?this.world?.fallback?'Stage tour':'3D tour':fallback?'WebGL unavailable':'Lighting'
-      const status=this.world?.fallback?'2D':home?'WebGL 2':a.renderer==='classic'||this.world?.basic?'Base':a.renderer==='gpu'?'Cinema':'Split'
-      this.bar(x,y,178,24,ink+'ed',8)
-      this.bar(x-4,y,3,24,gold,8)
-      this.glyph(R.binding('G',this.scheme),x+19,y+12,15)
-      this.label(label,x+35,y+12,9.5,cream,'left',fallback?109:76)
-      this.label(status,x+169,y+12,9.5,gold,'right',66)
-      this.zone(x-4,y-1,191,26,'renderer')
-    }
     select(a){
       if(a.selection)return this.teamSelect(a)
-      const c=this.c,side=a.side,u=fighters[a.index],team=a.picks[side],color=teams[side],t=this.now
-      this.menuBG()
+      const c=this.c,side=a.side,u=fighters[a.index],team=a.picks[side],color=teams[side],t=this.lowFX?0:this.now
+      const pending=a.pending[side]
+      R.versusBackdrop(this,a)
       c.save()
       // Keep a square above the nameplate. Start the deep diagonal below
       // eye level, well clear of the face even on the wide silhouettes.
@@ -96,11 +86,11 @@
       c.restore()
       this.big(u.name,16,244,41,cream,'left',5,151)
       this.label(u.style,15,270,12,color)
-      this.label('ASSIST',15,291,9.5,gold)
-      this.big(moves[a.assists[side][u.id]].name,14,306,14,cream,'left',2,117)
+      this.label('HP   '+u.hp,15,289,10,cream)
       const role=side?'Opponent':'Player 1'
       this.header('Select your team',role+'   /   '+['Lead','Assist 1','Assist 2'][team.length])
-      for(let i=0;i<8;i++){
+      if(pending)this.assistPicker(a,side,247,78,228)
+      else for(let i=0;i<8;i++){
         const x=233+(i%4)*73-15*Math.floor(i/4),y=66+82*Math.floor(i/4)
         const on=a.index===i,slot=team.indexOf(i)
         if(on)this.bar(x-4,y-4,75,83,gold,7)
@@ -118,23 +108,26 @@
       this.emblem(u.id,t,579,227,-1,previewScale)
       this.sprite(u.id,R.idlePose(u.id,t,side),579,227,-1,previewScale)
       this.gesture(u.id,t,side,579,227,-1,previewScale)
-      this.label('HP   '+u.hp,576,246,11,cream,'center')
       for(let i=0;i<3;i++){
         const x=179+i*105
         this.bar(x,265,102,44,ink,10)
         this.label(['Lead','Assist 1','Assist 2'][i],x+9,256,9.5,i===team.length?gold:cream)
         if(i<team.length){
           this.face(team[i],x+9,269,36,36,!!side)
-          this.big(fighters[team[i]].name,x+52,287,13.5,cream,'left',0,48)
+          this.big(fighters[team[i]].name,x+50,281,13.5,cream,'left',0,48)
+          this.label(R.assistTypes[a.assists[side][team[i]]],x+50,296,8.8,color,'left',49)
         }else{
           this.big(i===team.length?'+':'–',x+55,286,20,i===team.length?gold:'#554f7c','center')
           if(i===team.length)this.bar(x,307,102,2,gold,1)
         }
       }
-      this.bar(515,271,91,31,color,8)
-      this.big('Auto pick',564,286,14,ink,'center')
-      this.zone(516,270,99,34,'random')
-      this.footer([['WASD','Move'],['Enter','Choose','ok'],['R','Auto pick','random'],['C','Move list','guide'],['Esc','Undo','back']])
+      if(pending)this.footer([['WASD','Type'],['Enter','Confirm','ok'],['Esc','Back','back']])
+      else{
+        this.bar(515,271,91,31,color,8)
+        this.big('Auto pick',564,286,14,ink,'center')
+        this.zone(516,270,99,34,'random')
+        this.footer([['WASD','Move'],['Enter','Choose','ok'],['R','Auto pick','random'],['C','Move list','guide'],['Esc','Undo','back']])
+      }
     }
     wardStation(x,y){
       if(!R.broadcastStyles)return
@@ -159,7 +152,6 @@
       this.rect(0,184,640,150,this.grad(0,184,0,332,'#070620df','#131455','#0f093d'))
       this.header('Select arena',modes[a.mode])
       if(a.index===2)this.wardStation(23,53)
-      this.scenerySwitch(a,432,55)
       this.big(s.name,27,145,35,cream,'left',5,361)
       this.label(s.tag,30,171,11,s.tint)
       this.bar(489,121,123,18,ink+'d8',7)
@@ -187,7 +179,7 @@
         this.label('<    '+item+'    >',320,314,12,gold,'center')
         this.zone(230,300,90,27,'easier');this.zone(320,300,90,27,'harder')
       }
-      this.footer([['A D','Arena'],['Enter','Fight','ok'],...(a.mode===2?[]:[['W S',a.mode===3?'Dummy':'CPU'],['C','Rival','rival']]),['Z','Assists','assists'],['B','Tour','tour'],['Esc','Back','back']])
+      this.footer([['A D','Arena'],['Enter','Fight','ok'],...(a.mode===2?[]:[['W S',a.mode===3?'Dummy':'CPU'],['C','Rival','rival']]),['B','Tour','tour'],['Esc','Back','back']])
     }
     tour(a){
       const t=a.tourTick/60,s=stages[a.index],seen=a.sightings&(1<<a.index)
@@ -199,7 +191,7 @@
       const cut=a.tourCut
       if(cut){
         // Keep both sides in motion when jumping the playhead. Clip the
-        // actual scenes, including weather and the split-lighting view.
+        // actual scenes, including their weather.
         const n=a.elapsed-cut.at
         const c=this.c,dir=cut.reverse?-1:1,edge=320-dir*324
         const x=320+dir*(768*R.Sets.glide(0,18,n)-384)
@@ -214,7 +206,6 @@
       if(a.clean){this.zone(0,0,640,360,'ok');return}
       this.rect(0,0,640,74,this.grad(0,0,0,74,'#060723d9','#07092700'))
       this.bar(-10,11,175,22,ink,8)
-      this.scenerySwitch(a,215,12)
       this.big('Stage tour',14,22.5,16,cream)
       if(a.index===2)this.wardStation(11,42)
       this.label('0'+(a.index+1)+'  /  08',153,22,10,gold,'right')
@@ -246,54 +237,33 @@
       this.footer([['A D','Arena'],['W S','Chapter'],['C',a.tourHold?'Play':'Speed '+a.tourRate+'x','guide'],['V','Step','watch'],
         ['Enter','Hide UI','ok'],...(seen?[['R','Replay secret','random']]:[]),['Esc','Back','back'],['F','Full','fullscreen']])
     }
-    assists(a){
-      this.menuBG()
-      this.header('Assist moves',a.online?'Online   /   You   P'+(a.side+1):'Choose a move for each teammate')
-      if(a.online){
-        this.big('Your team',27,82,23,cream)
-        this.label('Pick one assist for each fighter',610,84,11,aqua,'right')
-        this.label('Your rival sets their own assists',320,285,10.4,cream,'center')
-      }
-      for(let i=0;i<6;i++){
-        const side=Math.floor(i/3),slot=i%3,id=a.picks[side][slot]
-        if(a.online&&side!==a.side)continue
-        const f=fighters[id],selected=a.assists[side][id],y=a.online?113+slot*52:53+i*44+side*8
-        const focus=i===a.index
-        this.bar(21,y,131,39,focus?gold:ink,9)
-        this.face(id,33,y+2,35,35,!!side)
-        const who=a.online?'P'+(side+1):side?a.mode===2?'2P':a.mode===3?'Lab':'CPU':'1P'
-        this.label(who+'   /   '+['Lead','A1','A2'][slot],75,y+10,8.5,focus?ink:teams[side])
-        this.big(f.name,74,y+25,14,focus?ink:cream)
-        for(const [j,skill] of f.assists.entries()){
-          const x=159+151*j,on=selected===skill
-          this.bar(x,y,144,39,on?focus?gold:teams[side]:ink+'cd',9)
-          this.big(moves[skill].name,x+78,y+13,12.7,on?ink:cream,'center',0,129)
-          this.text(effects[skill],x+76,y+28,10.3,on?ink:'#bbcef6','center','Condensed',0,0,131)
-          if(focus&&on)this.poly([x+10,y+13,x+16,y+19,x+10,y+25],ink)
-          this.zone(x+4,y,145,40,'loadout',i*3+j)
-        }
-      }
-      this.footer([['W S','Fighter'],['A D','Move'],['R','Defaults','random'],['Enter','Done','ok']])
-    }
     versus(a){
       const g=a.game,c=this.c
-      this.menuBG()
+      R.versusBackdrop(this,a)
+      const enter=this.lowFX?1:fade(a.elapsed/16)
       for(let side=0;side<2;side++){
         const t=g.teams[side]
         c.save();if(side){c.translate(640,0);c.scale(-1,1)}
-        c.translate(-340*(1-fade(a.elapsed/15))**3,0)
-        this.poly([0,0,364,0,284,360,0,360],teams[side])
-        c.save();this.poly([0,0,357,0,277,360,0,360],ink);c.clip()
-        this.face(t.units[0].id,0,-10,364,364)
-        this.rect(0,184,360,176,this.grad(0,184,0,360,'#03052a00','#050321'))
+        const dx=327*(1-enter)**3
+        c.translate(-dx,0)
+        this.poly([0,36,298,36,246,298,0,298],teams[side])
+        c.save();this.poly([0,39,293,39,242,295,0,295],ink);c.clip()
+        this.face(t.units[0].id,0,30,288,288)
+        this.rect(0,175,298,125,this.grad(0,175,0,300,'#03052a00','#08051fbb',ink))
         c.restore()
-        for(let j=1;j<3;j++)this.face(t.units[j].id,23+(j-1)*104,277,99,46)
+        for(let j=1;j<3;j++){
+          const x=19+(j-1)*76
+          this.bar(x-2,286,70,55,teams[side],7)
+          c.save();this.bar(x,288,66,51,ink,7);c.clip()
+          this.face(t.units[j].id,x,285,73,60);c.restore()
+        }
         c.restore()
-        this.big(t.units[0].def.name,side?618:22,241,39,cream,side?'right':'left',5)
+        this.big(t.units[0].def.name,side?618+dx:22-dx,254,39,cream,side?'right':'left',5,215)
       }
-      this.bar(188,6,264,23,ink,6)
-      this.label(a.mode===1?'Circuit    '+(a.round+1)+' / '+stages.length+'    •    '+stages[g.stage].name:stages[g.stage].name,321,18,12,cream,'center')
-      this.big('VS',318,180,77,gold,'center',9)
+      this.big(a.mode===1?'Circuit    '+(a.round+1)+'  /  '+stages.length+'     '+stages[g.stage].name:stages[g.stage].name,320,19,16.2,cream,'center',3)
+      const size=this.lowFX?72:72+21*(1-fade((a.elapsed-13)/7))
+      this.big('VS',316,184,size,pink,'center',8)
+      this.big('VS',317,180,size,gold,'center',3)
       this.zone(0,0,640,360,'ok')
     }
     guide(a){
@@ -541,7 +511,6 @@
       const y=182-list.length*gap/2
       this.big('Pause',320,y-28,30,cream,'center',4)
       list.forEach((name,i)=>this.option(name,217,y+i*gap,191,i===a.index,i,gap-4))
-      this.scenerySwitch(a,442,273)
       this.promptShortcut(a)
       this.footer([['W S','Move'],['Enter','Select','ok'],['Esc','Resume','back'],['N','Sound lab','studio'],['M',a.sound.mute?'Sound off':'Sound on','mute'],['F','Full screen','fullscreen']])
     }
@@ -586,7 +555,8 @@
     }
     draw(a){
       this.begin(a.tick)
-      this.renderer=a.renderer
+      // Every playable screen requests Cinema. The stage handles GPU loss.
+      this.renderer='gpu'
       this.scheme=a.input.method
       this.onPad=R.isPad(this.scheme)
       this.assistLabels=[null,null]

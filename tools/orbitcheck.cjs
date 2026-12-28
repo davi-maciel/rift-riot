@@ -1,5 +1,5 @@
 // Exercise the shared stage device in an isolated browser, including real GL loss,
-// user selection, a blocked WebGL context and a paired full-frame timing run.
+// fixed Cinema lighting, a blocked WebGL context and an isolated timing run.
 const assert=require('node:assert/strict')
 const {once}=require('node:events')
 const {resolve}=require('node:path')
@@ -21,10 +21,19 @@ async function check(){
     const ready=()=>page.waitForFunction(()=>!!window.game)
     const draw=()=>page.evaluate(()=>{
       const a=game,p=a.paint
-      p.draw(a)
-      return [a.screen,a.index,a.renderer,!!p.world?.fallback]
+      const text=p.text,words=[]
+      p.text=function(word,...args){words.push(String(word));text.call(this,word,...args)}
+      try{p.draw(a)}finally{p.text=text}
+      if(p.zones.some(z=>z.action==='renderer')||words.some(w=>/^(lighting|base|cinema|split)$/i.test(w))){
+        throw Error('Lighting control still visible in '+a.screen)
+      }
+      if(!p.world.fallback&&(!p.world.gpu?.stats.cinema||p.world.basic))throw Error('Cinema missing on '+a.screen)
+      return [a.screen,a.index,p.renderer,!!p.world.fallback]
     })
     await ready()
+    // A profile saved before the switch to a single lighting pipeline.
+    await page.evaluate(()=>localStorage.setItem('riot.scenery','classic'))
+    await page.reload();await ready()
     assert.equal((await draw())[2],'gpu')
     await page.keyboard.press('g')
     assert.deepEqual(await draw(),['tour',7,'gpu',false])
@@ -62,10 +71,15 @@ async function check(){
     assert.equal(new Set(info.phases).size,5)
     console.log(await browser.version(),info.renderer,'Five distinct views, both walls, full and reduced motion')
     await page.keyboard.press('g')
-    assert.deepEqual(await draw(),['tour',7,'split',false])
-    await page.reload()
-    await ready()
-    assert.equal((await draw())[2],'gpu','Split is a preview. Keep the last full view on reload.')
+    assert.deepEqual(await draw(),['tour',7,'gpu',false])
+    await page.keyboard.press('Escape')
+    await page.evaluate(()=>game.go('stage',0))
+    for(let i=0;i<8;i++){
+      await page.keyboard.press('g')
+      assert.deepEqual(await draw(),['stage',i,'gpu',false])
+      await page.keyboard.press('ArrowRight')
+    }
+    await page.evaluate(()=>localStorage.removeItem('riot.scenery'))
     await page.evaluate(()=>{
       game.game=new Riot.Match({stage:7,skip:true})
       game.mode=2;game.go('fight')
@@ -75,12 +89,13 @@ async function check(){
     const snapshot=()=>page.evaluate(()=>JSON.stringify(game.game))
     const frozen=await snapshot()
     await page.keyboard.press('Escape')
-    for(const mode of ['split','classic','gpu']){
+    for(let i=0;i<3;i++){
       await page.keyboard.press('g')
       const [screen,,renderer,fallback]=await draw()
-      assert.deepEqual([screen,renderer,fallback],['pause',mode,false])
+      assert.deepEqual([screen,renderer,fallback],['pause','gpu',false])
       assert.equal(await snapshot(),frozen)
     }
+    assert.equal(await page.evaluate(()=>localStorage.getItem('riot.scenery')),null)
     await page.keyboard.press('Escape')
     assert.equal((await draw())[0],'fight')
     if(info.canRestore){
@@ -111,7 +126,8 @@ async function check(){
         // Repeat an identical 60-tick input sequence in each mode. The clock
         // includes simulation, draw calls, HUD and one final readback per batch.
         const batch=(mode,t,count)=>{
-          a.renderer=mode
+          // Compare the two render passes directly, outside the game UI.
+          p.renderer=mode
           const g=a.game=new Riot.Match({stage:7,seed:993,skip:true})
           g.tick=Math.floor(t*60)
           if(t>=Riot.crossing[7])g.scene.entered=Math.round(Riot.crossing[7]*60)
@@ -121,7 +137,7 @@ async function check(){
           const start=performance.now()
           for(let i=0;i<count;i++){
             g.step(i<20?B.right:i===25?B.skill:0,i<15?B.left:i===20?B.a1:0)
-            p.draw(a)
+            p.begin(g.tick);p.fight(g,['1P','2P'])
           }
           sync()
           const result=(performance.now()-start)/count
@@ -208,14 +224,12 @@ async function check(){
     await page.reload();await ready()
     await page.keyboard.press('g')
     assert.deepEqual(await draw(),['tour',7,'gpu',true])
-    for(const mode of ['split','classic']){
-      await page.keyboard.press('g')
-      assert.deepEqual(await draw(),['tour',7,mode,true])
-    }
+    await page.keyboard.press('g')
+    assert.deepEqual(await draw(),['tour',7,'gpu',true])
     await page.reload();await ready()
-    assert.equal((await draw())[2],'classic')
+    assert.deepEqual(await draw(),['home',0,'gpu',true])
     assert.deepEqual(errors,[])
-    console.log('Verified renderer switch, storage and fallback with WebGL blocked')
+    console.log('Verified Cinema across all eight stages, ignored old settings and fallback with WebGL blocked')
   }finally{if(browser)await browser.close();server?.close()}
 }
 check().catch(e=>{console.error(e);process.exitCode=1})

@@ -1,19 +1,22 @@
-// The arena display has its own lens, pixel grids, inks, sets and HUDs.
+// The arena display has its own lens, pixel grids, inks and HUDs.
 // It samples the same simulation snapshot as the main fight, never a second
 // live match or a copy of the final screen. This also avoids optical feedback.
 'use strict'
 ;((R)=>{
   const {min,max,round,floor}=Math
-  const {Bitmap,backgrounds,lcd}=R.telecast
-  const navy='#101538',red='#ee3028',gold='#ffb812',lemon='#fff471',ice='#fffdeb',blue='#38dfff'
+  const {Bitmap,streetFrame,lcd}=R.telecast
+  const navy='#101538',gold='#ffb812',lemon='#fff471',ice='#fffdeb',blue='#38dfff'
   const ink='#170e24',blood='#c51438',ivory='#ffe7a3',indigo='#1e4662'
   const palettes=[
-    // Saturated arcade ramps. Each common aura has a hot core and two shadows.
-    [navy,'#292451','#45426f','#736586','#b9aec6','#e1ebfc',ice,
-      '#661542','#bd2050',red,'#ff7136','#fda064','#ffd28b','#96351c',
-      '#b76b11',gold,lemon,'#b5ee23','#4db746','#0a7355','#2cffba',
-      '#005280','#153dbd','#186df3','#45a2ff',blue,'#b5fffe',
-      '#6727bc','#9a31f3','#ca91ff','#c11895','#ff4fad','#ffa4c3'],
+    // Deep plum contour, cool metal, warm faces, then the roster's
+    // contrasting costume and aura ramps. Quantize after resolving coverage.
+    ['#100920','#21133c','#342759','#504272','#7677a4','#a999b8','#bfc6e9','#edf3ff',ice,
+      '#611d43','#9e1633','#d92639','#ff4438','#ff7531','#ffad55','#ffe89c',
+      '#5d2537','#8c372a','#ba552d','#eb824a','#ffaf78','#ffdbac','#ffebd4',
+      '#b96514',gold,lemon,'#9dca25','#ccff37','#41ac40','#0a7753','#2cffba',
+      '#064564','#096e91','#00a5a6','#00d5c9','#32f7da','#b5fffe',
+      '#163888','#235de4','#408cff','#58bfff',blue,
+      '#562093','#732bc4','#a039f3','#ca77ff','#efaaff','#a9187d','#ff3995','#ffa4c3'],
     // High-contrast print inks. Deliberately remove the green and violet
     // midtones, giving highlights warm paper and shadows blue-black ink.
     [ink,'#3c1837','#712032',blood,'#fa451a','#ff9332',ivory,'#fffce6',
@@ -24,15 +27,23 @@
   // Six seconds of play let the last hit of Nova land and the opponent
   // recover. Leave a short handle at either end for the station ID.
   const program=396,lead=18
+  const dac=Uint8Array.from({length:256},(_,i)=>(i&248)|(i>>5))
+  function rgb555(b){
+    const pixels=b.c.getImageData(0,0,b.canvas.width,b.canvas.height),p=pixels.data
+    for(let i=0;i<p.length;i+=4){
+      p[i]=dac[p[i]];p[i+1]=dac[p[i+1]];p[i+2]=dac[p[i+2]]
+    }
+    b.c.putImageData(pixels,0,0)
+  }
   class Cabinet{
     constructor(style){
       this.style=style
       this.scale=style===2?2:1
-      const w=this.w=320/this.scale,h=this.h=144/this.scale
-      this.stage=backgrounds[style]()
-      this.image=new Bitmap(w,h)
+      const w=this.w=style===0?256:320/this.scale,h=this.h=style===0?128:144/this.scale
+      this.image=new Bitmap(w,h,true)
       this.display=style===2?new Bitmap(320,144):this.image
       this.action=new Bitmap(w,h,true)
+      this.work=style===0?new Bitmap(w*2,h*2,true):this.action
       this.frame=this.action.c.createImageData(w,h)
       this.colors=palettes[style].map(rgb)
       this.lookup=new Uint32Array(32768)
@@ -40,7 +51,7 @@
     nearest(key){
       // Cache encountered 15-bit colors only. No per-frame palette search.
       const r=(key>>10)*8+4,g=(key>>5&31)*8+4,b=(key&31)*8+4
-      const contrast=this.style?1.18:1.09
+      const contrast=this.style?1.18:1.12
       let least=Infinity,result
       for(const col of this.colors){
         const dr=(r-91)*contrast+91-(col>>16),dg=(g-91)*contrast+91-(col>>8&255),db=(b-91)*contrast+91-(col&255)
@@ -55,12 +66,12 @@
       for(let y=0,j=0;y<h;y++)for(let x=0;x<w;x++,j+=4){
         const a=p[j+3]
         let color
-        if(a<30){
+        if(a<(style?30:84)){
           const above=y<h-1&&p[j+step+3]>=215
           if(!above&&(x===0||p[j-1]<215)&&(x===w-1||p[j+7]<215)&&(y===0||p[j-step+3]<215)){
             out[j+3]=0;continue
           }
-          // A single exterior key line, lit along the top in the sunset
+          // A single exterior key line, lit along the top in the two-ink
           // print, separates the players from the scenery on a busy LCD.
           color=style===2?colors[3]:style===1&&above?colors[5]:colors[0]
         }else if(style===2){
@@ -70,25 +81,43 @@
           const edge=x>0&&p[j-1]<30||x<w-1&&p[j+7]<30||y>0&&p[j-step+3]<30||y<h-1&&p[j+step+3]<30
           color=colors[edge?0:a<98?1:l<365?0:l<890?1:l<1480?2:3]
         }else{
-          const key=(p[j]>>3)<<10|(p[j+1]>>3)<<5|p[j+2]>>3
+          let r=p[j],g=p[j+1],b=p[j+2]
+          if(style===0){
+            // The 2x resolve gives good coverage but averages away ink.
+            // Restore local contrast at a one-dot radius *before* choosing
+            // a palette entry. Transparent neighbors must not add a halo.
+            if(x&&y&&x<w-1&&y<h-1&&a>192){
+              const n=j-step,s=j+step,l=j-4,h=j+4
+              const boost=(4*r-p[n]-p[s]-p[l]-p[h]
+                +2*(4*g-p[n+1]-p[s+1]-p[l+1]-p[h+1])
+                +4*b-p[n+2]-p[s+2]-p[l+2]-p[h+2])*.046
+              const k=min(26,max(-29,boost)),gray=(r+2*g+b)*.25
+              r=min(255,max(0,r+(r-gray)*.16+k))
+              g=min(255,max(0,g+(g-gray)*.16+k))
+              b=min(255,max(0,b+(b-gray)*.16+k))
+            }
+          }
+          const key=(r>>3)<<10|(g>>3)<<5|b>>3
           color=lookup[key]||this.nearest(key)
           if(style===1&&a<92)color=colors[3]
+          if(!style&&a<176)color=colors[0]
         }
         out[j]=color>>16;out[j+1]=color>>8&255;out[j+2]=color&255
-        out[j+3]=style===2||a>=152||a<30?255:min(255,a*1.75)
+        out[j+3]=style!==1||a>=152||a<30?255:min(255,a*1.75)
       }
       c.putImageData(frame,0,0)
     }
-    actionFrame(images,g,low,cast,scale,floor,left){
+    actionFrame(images,g,low,cast,sx,sy,floor,left){
       // Paint.actor supplies the exact stance/walk/attack cel, direction,
       // alternate colors, hit flashes and history. No World render is called.
-      const {action:{c},w,h}=this
+      const {work:{c},w,h,action}=this
+      const k=c.canvas.width/w
       if(this.paint?.img!==images)this.paint=new R.Paint(c,images)
       const p=this.paint
       p.lowFX=low;p.now=g.tick
-      c.clearRect(0,0,w,h)
+      c.clearRect(0,0,w*k,h*k)
       c.save()
-      c.setTransform(scale,0,0,scale,left,floor)
+      c.setTransform(sx*k,0,0,sy*k,left*k,floor*k)
       for(const f of cast)p.hyperArt?.(f,g)
       for(const f of cast)p.aura(f,g,R.pose(f,g))
       for(const f of cast)if(p.behind(f))p.moveFX(f,g)
@@ -96,35 +125,51 @@
       for(const s of g.shots)p.shot(s)
       for(const e of g.fx)p.effect(e)
       c.restore()
+      if(k>1){
+        // Resolve four coverage samples before applying the sprite palette.
+        // Thin arms, eyes and ribbons survive subpixel motion on a 256-wide TV.
+        action.c.clearRect(0,0,w,h)
+        action.c.imageSmoothingEnabled=true
+        action.c.drawImage(c.canvas,0,0,w,h)
+      }
       this.ink()
+      if(this.style===0){
+        const dst=this.image.c
+        dst.save();dst.translate(0,floor);dst.scale(1,-.44);dst.globalAlpha=.32
+        dst.drawImage(action.canvas,0,-floor)
+        dst.restore()
+      }
       this.image.layer(this.action)
     }
-    draw(images,source,reduced){
+    draw(images,source,reduced,street){
       const b=this.image,t=source.tick,style=this.style,s=this.scale
       const sample=!!(!source.teams&&images?.sprite0)
       const slot=reduced?106:t%program
       const live=source.teams?source:sample?preview(max(0,slot-lead)):null
       const g=live||source,cam=g.camera
-      const lift=min(round(cam.y*.3/s),10/s)
-      b.box(0,0,this.w,this.h,[navy,ink,lcd[3]][style])
-      this.stage(b,reduced?0:t,480-(cam.track??cam.x),lift)
+      const lift=min(round(cam.y*.3),10)
+      // Only the sightseeing loop freezes. In real matches this follows
+      // the actual arena's motion setting and the current rollback snapshot.
+      const still=!source.teams&&reduced
+      streetFrame(b,style,still?R.viewStage(2,55,55,-1,true):source,reduced,lift,still?null:street)
       if(live&&images?.sprite0&&R.Paint?.prototype.aura){
         const cast=R.renderCast(g).sort((a,b)=>(a.role==='point')-(b.role==='point')||!!a.action-!!b.action)
-        const floor=125/s+lift
+        const floor=round((125+lift)*this.h/144)
         // One transform for the whole action. Fit high launches without
         // flattening jump arcs or cropping the upper fighter behind the HUD.
         const top=max(...cast.filter(f=>f.role==='point').map(f=>f.y+f.def.height),155)
-        const scale=min(.5*cam.zoom/s,(floor-19/s)/top)
-        const left=round(this.w*.5-cam.x*scale)
+        const sy=min(.5*cam.zoom*this.h/144,(floor-(style?19/s:23))/top)
+        const sx=sy*this.w/this.h*144/320
+        const left=round(this.w*.5-cam.x*sx)
         for(const f of cast){
-          const rx=round(max(13,52*f.def.scale-f.y*.09)*scale)
-          b.oval(left+f.x*scale,floor,rx,s===1?3:1,[navy,'#0e0819',lcd[0]][style])
+          const rx=round(max(13,52*f.def.scale-f.y*.09)*sx)
+          b.oval(left+f.x*sx,floor,rx,s===1?3:1,[navy,'#0e0819',lcd[0]][style])
         }
         // A missing local atlas in old preview pages must never taint the
         // GPU texture. Present a cabinet title card if the pixels are opaque
         // to the browser's origin policy. The game supplies same-origin art.
         try{
-          this.actionFrame(images,g,reduced,cast,scale,floor,left)
+          this.actionFrame(images,g,reduced,cast,sx,sy,floor,left)
           this.hud(g,sample&&reduced?0:t)
           if(sample)this.station(slot)
         }catch(e){
@@ -132,6 +177,7 @@
           this.marquee(t)
         }
       }else this.marquee(t)
+      if(style===0)rgb555(this.image)
       if(s===2)this.display.c.drawImage(b.canvas,0,0,320,144)
       return this.display.canvas
     }
@@ -144,16 +190,16 @@
         const dark=[navy,ink,lcd[0]][i],mid=[blue,blood,lcd[2]][i],light=[lemon,ivory,lcd[3]][i]
         id.box(0,0,w,h,dark)
         for(const d of [-1,1]){
-          const y=(72+38*d)/s
+          const y=h/2+38*d/s
           id.box(0,y,w,2/s,mid)
           for(let k=0;k<8;k++)id.box((8+40*k)/s,y+8*d/s,24/s,2/s,light)
           for(let k=0;k<3;k++){
-            const x=(160+d*(101+13*k))/s
+            const x=w/2+d*((i?101:91)+13*k)/s
             id.poly(mid,x-5/s,54/s,x+1/s,54/s,x+9/s,76/s,x+3/s,76/s)
           }
         }
-        id.text('WARD TV',160/s,48/s,light,6/s,.5)
-        id.text(R.broadcastStyles[i],160/s,86/s,mid,2/s,.5)
+        id.text('WARD TV',w/2,h/2-24/s,light,6/s,.5)
+        id.text(R.broadcastStyles[i],w/2,h/2+14/s,mid,2/s,.5)
         this.masks=[]
         this.fade=new Bitmap(w,h)
       }
@@ -182,7 +228,7 @@
       c.drawImage(this.fade.canvas,0,0)
     }
     marquee(t){
-      const b=this.image,s=this.scale,i=this.style,x=160/s
+      const b=this.image,s=this.scale,i=this.style,x=this.w/2
       const dark=palettes[i][0],col=[lemon,ivory,lcd[3]][i]
       b.box(x-101/s,47/s,202/s,47/s,dark)
       b.box(x-101/s,48/s,202/s,2/s,col);b.box(x-101/s,90/s,202/s,2/s,col)
@@ -193,54 +239,10 @@
     hud(g,t){
       const timer=String(Math.ceil(g.clock/60)).padStart(2,'0')
       const b=this.image
-      if(this.style===0)arcade(b,g,t,timer)
+      if(this.style===0)R.superHUD(b,g,t,this.paint.img)
       else if(this.style===1)print(b,g,timer)
       else handheld(b,g,timer)
     }
-  }
-  function arcade(b,g,t,timer){
-    for(const team of g.teams){
-      const side=team.side,f=team.units[0],accent=side?'#ff476c':blue
-      const x=(u,w=0)=>side?320-u-w:u
-      // Clipped steel bezels and recoverable health behind a gold life bar.
-      for(let y=0;y<12;y++){
-        const start=6+max(0,3-y),w=143-start-floor(y*.42)
-        b.box(x(start,w),y+4,w,1,navy)
-      }
-      for(let y=0;y<8;y++){
-        const w=130-floor(y*.4)
-        b.box(x(10,w),y+6,w,1,y===0||y===7?ice:'#83204d')
-        if(y===0||y===7)continue
-        const ratio=u=>round(u/f.def.hp*(w-2))
-        const a=ratio(f.red),h=ratio(f.hp)
-        b.box(x(11,a),y+6,a,1,red)
-        b.box(x(11,h),y+6,h,1,y<3?lemon:y===6?'#f16c22':gold)
-      }
-      b.box(x(9,53),16,53,13,navy);b.box(x(11,4),16,4,11,accent)
-      b.box(x(10,49),28,49,1,accent)
-      b.text(f.def.name,x(18),17,ice,2,side)
-      for(let j=1;j<3;j++){
-        const u=team.units[j],r=round(27*u.hp/u.def.hp),left=68+31*(j-1)
-        b.box(x(left,30),16,30,5,navy);b.box(x(left+1,r),17,r,2,accent)
-      }
-      const level=min(5,floor(team.meter)),fraction=level>=5?1:team.meter-level
-      b.box(x(7,84),131,84,11,navy)
-      b.text(level,x(11),134,lemon,1,side)
-      for(let i=0;i<17;i++){
-        const u=20+i*4,fill=i<fraction*17
-        b.box(x(u,3),134,3,5,fill?accent:'#3f3966')
-        if(fill)b.box(x(u,3),134,3,1,ice)
-      }
-      if(team.combo>=2){
-        b.text(team.combo+' HITS',x(14),34,navy,2,side)
-        b.text(team.combo+' HITS',x(13),33,lemon,2,side)
-      }
-    }
-    b.poly(navy,140,3,181,3,175,22,146,22)
-    b.box(149,3,22,1,ice);b.box(152,21,16,1,red)
-    b.text(timer,160,6,g.clock<600?red:ice,3,.5)
-    b.box(142,132,36,9,navy)
-    b.oval(148,136,2,2,t%60<40?red:'#8f1744');b.text('LIVE',155,134,ice)
   }
   function print(b,g,timer){
     for(const team of g.teams){
@@ -314,11 +316,11 @@
     return demo
   }
   const cabinets=[]
-  R.broadcastStyles=['Harbor Heat','Crimson Gate','Pocket Circuit']
+  R.broadcastStyles=['Super Neon','Crimson Ink','Pocket Circuit']
   R.broadcastStyle=0
-  R.broadcastFeed=(images,g,style=R.broadcastStyle,reduced=false)=>{
-    if(!Number.isInteger(style)||!backgrounds[style])style=0
+  R.broadcastFeed=(images,g,style=R.broadcastStyle,reduced=false,street)=>{
+    if(!Number.isInteger(style)||!R.broadcastStyles[style])style=0
     if(!cabinets[style])cabinets[style]=new Cabinet(style)
-    return cabinets[style].draw(images,g,reduced)
+    return cabinets[style].draw(images,g,reduced,street)
   }
 })(globalThis.Riot)

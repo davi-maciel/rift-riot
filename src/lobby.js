@@ -1,6 +1,6 @@
 'use strict'
 ;((R)=>{
-  const {ink,cream,gold,aqua,pink,teams,fighters,moves,stages,Screens}=R
+  const {ink,cream,gold,aqua,pink,teams,fighters,assistTypes,stages,Screens}=R
   const messages={
     waiting:['Room open','Invite a friend','Send the link and keep this tab open.','Team select starts when your friend joins.'],
     invited:['Player 2','Fight invite','Your friend has opened a private room.','Join to select your three fighters.'],
@@ -23,15 +23,15 @@
       for(let i=0;i<4;i++)this.bar(x+4.3*i,y-3*(i+1),3,3*(i+1),i<lit?color:'#63638d',.9)
     },
     onlineShortcut(a){
-      const on=a.index===5,x=on?436:442
-      this.bar(x-4,221,183,45,ink,12)
-      this.bar(x,219,178,43,on?gold:aqua,12)
+      const on=a.index===5,x=on?461:467
+      this.bar(x-4,221,158,45,ink,12)
+      this.bar(x,219,153,43,on?gold:aqua,12)
       this.bar(x-4,219,3,43,on?pink:gold,12)
-      this.glyph(R.binding('O',this.scheme),x+22,240,17)
-      this.big('Online versus',x+39,234,17,ink)
-      this.label('Invite a friend',x+38,250,8.4,ink)
-      this.signal(x+154,247,ink)
-      this.zone(x,218,190,48,'choice',5)
+      this.glyph(R.binding('O',this.scheme),x+20,240,17)
+      this.big('Online versus',x+37,234,16.2,ink,'left',0,90)
+      this.label('Invite a friend',x+36,250,8.4,ink)
+      this.signal(x+130,247,ink)
+      this.zone(x,218,165,48,'choice',5)
     },
     lobby(a){
       const n=a.online,c=this.c,state=n.error||n.status,failed=!!n.error
@@ -127,7 +127,7 @@
             this.face(f.id,x+4,y+1,62,45,!!side)
             c.restore()
             this.big(f.name,x+74,y+16,15.6,cream)
-            this.label(moves[a.assists[side][f.id]].name,x+74,y+33,9.3,col,'left',119)
+            this.label(assistTypes[a.assists[side][f.id]],x+74,y+33,9.7,col,'left',119)
           }else{
             this.bar(x+5,y+4,54,39,'#222447',6)
             this.big('?',x+34,y+23,20,col,'center')
@@ -138,12 +138,12 @@
       this.big(n.wins.join('   –   '),320,159,23,cream,'center',3)
       this.label(n.offered?'Syncing':ready?'Waiting for rival':'Wins',320,182,9.5,ready?aqua:gold,'center')
       const full=a.picks[a.side].length===3
-      const options=[n.offered?'Starting':ready?'Cancel ready':full?'Ready up':'Pick team','Edit team','Assist moves']
+      const options=[n.offered?'Starting':ready?'Cancel ready':full?'Ready up':'Pick team','Edit team']
       options.forEach((label,i)=>{
         if(i&&(ready||!full))return
-        this.option(label,237-i*2,203+i*35,151,a.index===i,i,28)
+        this.option(label,237-i*2,213+i*38,151,a.index===i,i,30)
       })
-      this.footer([...(a.side||ready?[]:[['A D','Arena']]),...(!ready&&full?[['W S','Move'],['Z','Assists','assists']]:[]),
+      this.footer([...(a.side||ready?[]:[['A D','Arena']]),...(!ready&&full?[['W S','Move']]:[]),
         ...(ready?[]:[['C','Controls','guide']]),
         ['Enter',ready?'Cancel ready':'Select','ok'],...(ready?[['M',a.sound.mute?'Sound off':'Sound on','mute'],['F','Full screen','fullscreen']]:[['Esc','Leave','back']])])
     },

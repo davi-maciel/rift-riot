@@ -3,12 +3,101 @@ const open=require('./browser.cjs')
 const {pathToFileURL}=require('node:url')
 const {resolve,join}=require('node:path')
 const {mkdirSync}=require('node:fs')
+const {once}=require('node:events')
+const serve=require('./serve.cjs')
 const assert=require('node:assert/strict')
 const out=process.env.SHOTS||resolve('build','screens')
 mkdirSync(out,{recursive:true})
-const url=pathToFileURL(resolve(__dirname,'..',process.argv.includes('--portable')?'Rift Riot.html':'index.html')).href+'#capture'
+const entry=process.argv.includes('--portable')?'Rift Riot.html':'index.html'
+const url=pathToFileURL(resolve(__dirname,'..',entry)).href+'#capture'
+const titleIcons={
+  keyboard:['O','G','P','W S','Enter','V','B','N','M','F'],
+  ps4:['R2','L2','R3','vertical','cross','L1','R1','Share','L3','expand'],
+  xbox:['RT','LT','RS','vertical','xbA','LB','RB','View','LS','expand']
+}
+const icons=page=>page.evaluate(()=>{
+  const p=game.paint,keys=[],glyph=p.glyph
+  p.glyph=function(key,...rest){keys.push(key);glyph.call(this,key,...rest)}
+  try{p.draw(game)}finally{p.glyph=glyph}
+  return keys
+})
+
+// A separate desktop profile, origin and game boot. Some browsers expose an
+// already-connected pad on load, others wait for the first physical input.
+async function freshPrompts(browser){
+  const page=await browser.newPage({viewport:{width:1280,height:720}})
+  const server=serve(0),errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  try{
+    await once(server,'listening')
+    await page.addInitScript(()=>{
+      const pad=(id,index)=>({id,index,connected:true,mapping:'standard',axes:[0,0,0,0],
+        buttons:Array.from({length:17},()=>({pressed:false}))})
+      window.sony=pad('Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)',1)
+      window.xbox=pad('Xbox Wireless Controller',0)
+      window.pads=location.search==='?attached'?[null,sony]:[]
+      Object.defineProperty(navigator,'getGamepads',{value:()=>pads})
+    })
+    const boot=async(connected,choice=null)=>{
+      if(choice)await page.reload()
+      else await page.goto('http://127.0.0.1:'+server.address().port+'/'+entry+(connected?'?attached':'')+'#capture')
+      await page.waitForFunction(()=>!!window.game)
+      // #capture freezes the first paint. Check it before any update or redraw.
+      assert.deepEqual(await page.evaluate(()=>[localStorage.getItem('riot.prompts'),game.tick,game.paint.scheme]),
+        [choice,0,choice||(connected?'ps4':'keyboard')])
+    }
+    const title=async(method,index=0)=>{
+      assert.deepEqual(await page.evaluate(()=>[game.screen,game.index,game.input.method]),['home',index,method])
+      assert.deepEqual(await icons(page),titleIcons[method])
+    }
+    await boot(false)
+    await title('keyboard')
+    await page.evaluate(()=>{pads=[null,sony];sony.buttons[13].pressed=true;game.update()})
+    await title('ps4',1)
+    await page.screenshot({path:join(out,'ps4-first-input.png')})
+    await page.evaluate(()=>{sony.buttons[13].pressed=false;game.update()})
+    for(const key of ['m','f']){
+      await page.keyboard.press(key)
+      await title('ps4',1)
+    }
+    await page.keyboard.press('ArrowUp')
+    await page.evaluate(()=>{sony.axes[1]=.08;for(let i=0;i<12;i++)game.update()})
+    await title('keyboard')
+    await page.evaluate(()=>{sony.axes[1]=.8;game.update()})
+    await title('ps4',1)
+    await page.evaluate(()=>{
+      pads=[xbox];game.update()
+      xbox.buttons[12].pressed=true;game.update()
+      xbox.buttons[12].pressed=false;game.update()
+    })
+    await title('xbox')
+    await page.evaluate(()=>{
+      sony.axes[1]=0
+      sony.id='Wireless Controller (STANDARD GAMEPAD Vendor: 0x054C Product: 0x09CC)'
+      pads.push(sony);game.update()
+    })
+    await title('xbox')
+    await page.evaluate(()=>{sony.buttons[13].pressed=true;game.update()})
+    await title('ps4',1)
+    await boot(true)
+    await page.screenshot({path:join(out,'ps4-first-paint.png')})
+    await title('ps4')
+    for(const choice of ['keyboard','xbox']){
+      await page.evaluate(mode=>game.input.choosePrompts(mode),choice)
+      await boot(true,choice)
+      await page.evaluate(()=>{sony.buttons[13].pressed=true;game.update()})
+      await title(choice,1)
+    }
+    await page.evaluate(()=>game.input.choosePrompts('auto'))
+    await title('ps4',1)
+    assert.deepEqual(errors,[])
+  }finally{
+    await page.close()
+    server.close()
+  }
+}
 const exercise=async()=>{
-  const {page,browser}=await open(url,{viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+  const {page,browser}=await open('about:blank',{viewport:{width:390,height:844},isMobile:true,hasTouch:true})
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
   const step=(ticks=1)=>page.evaluate(n=>{
@@ -39,6 +128,8 @@ const exercise=async()=>{
     await step()
   }
   try{
+    await freshPrompts(browser)
+    await page.goto(url)
     await page.waitForFunction(()=>!!globalThis.game)
     const cdp=await page.context().newCDPSession(page)
     const touches=(type,points=[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map((p,i)=>({...p,id:i}))})
@@ -62,7 +153,11 @@ const exercise=async()=>{
     await zone('ok')
     await zone('back')
     await zone('choice',3)
-    for(const n of [0,1,2])await zone('pick',n)
+    for(const n of [0,1,2]){
+      await zone('pick',n)
+      await zone('assist',n)
+    }
+    assert.deepEqual(await page.evaluate(()=>game.assists[0].slice(0,3)),['flare','glide','quake'])
     await zone('stage',3)
     for(const [width,height] of [[390,844],[844,390],[667,375]]){
       await page.setViewportSize({width,height})
@@ -104,7 +199,12 @@ const exercise=async()=>{
     await step()
     assert.deepEqual(await page.evaluate(()=>game.selection.cursor),[1,7])
     await touches('touchEnd');await step()
+    assert.deepEqual(await page.evaluate(()=>game.pending.map(f=>f.id)),[1,7])
+    await save('two-assists')
+    await touches('touchStart',[await card('assist',2),await card('assist',4)])
+    await touches('touchEnd');await step()
     assert.deepEqual(await page.evaluate(()=>game.picks),[[1],[7]])
+    assert.deepEqual(await page.evaluate(()=>[game.assists[0][1],game.assists[1][7]]),['geyser','spark'])
     await save('two-fingers')
     await zone('leave');await zone('leave')
     await zone('choice',3)
@@ -129,10 +229,10 @@ const exercise=async()=>{
       const tour=game.screen==='tour'&&game.index===1&&game.clean&&Riot.phaseAt(game.index,game.tourTick/60)===3
       press(1)
       // Training -> local versus, fill teams and start the fight.
-      press(12);press(0);press(0)
+      press(12);press(0);press(0);press(0)
       const only=JSON.stringify(game.picks)
       connected=2
-      pad([[15],[15]]);pad();pad([[0],[0]]);pad()
+      pad([[15],[15]]);pad();pad([[0],[0]]);pad();pad([[0],[0]]);pad()
       const dual=JSON.stringify(game.picks)
       pad([[3],[3]]);pad([],undefined,39)
       connected=1
@@ -172,12 +272,6 @@ const exercise=async()=>{
       }
     }
     const menu=()=>page.evaluate(()=>[game.screen,game.index,game.input.prompts,game.input.method])
-    const icons=()=>page.evaluate(()=>{
-      const p=game.paint,keys=[],glyph=p.glyph
-      p.glyph=function(key,...rest){keys.push(key);glyph.call(this,key,...rest)}
-      try{p.draw(game)}finally{p.glyph=glyph}
-      return keys
-    })
     await connect()
     assert.deepEqual(await menu(),['home',0,'auto','ps4'])
     await press(11,13) // right stick, down
@@ -192,7 +286,7 @@ const exercise=async()=>{
     await page.evaluate(()=>{pad.connected=false})
     await step()
     assert.deepEqual(await menu(),['home',0,'ps4','ps4'])
-    assert.deepEqual(await icons(),['R2','L2','R3','vertical','cross','L1','R1','Share','L3','expand'])
+    assert.deepEqual(await icons(page),titleIcons.ps4)
     await save('ps4-title')
     await page.keyboard.press('p')
     await page.keyboard.press('ArrowDown')
@@ -209,15 +303,16 @@ const exercise=async()=>{
     assert.deepEqual(await menu(),['home',0,'ps4','ps4'])
     await page.context().setOffline(false)
     await press(6) // L2 opens Orbit Break. In the arena this is assist 2.
-    assert.deepEqual(await page.evaluate(()=>[game.screen,game.index,game.renderer]),['tour',7,'gpu'])
-    await press(6)
-    assert.equal(await page.evaluate(()=>game.renderer),'split')
-    await press(6,1)
-    assert.equal(await page.evaluate(()=>game.renderer),'classic')
+    for(let i=0;i<3;i++){
+      assert.deepEqual(await page.evaluate(()=>[game.screen,game.index,game.paint.renderer,
+        game.paint.zones.some(z=>z.action==='renderer')]),['tour',7,'gpu',false])
+      await press(6)
+    }
+    await press(1)
     await press(2,15) // Square, then right to Moves
     await press(3) // Triangle watches the highlighted attack
     assert.equal(await page.evaluate(()=>game.screen),'preview')
-    const previewKeys=await icons()
+    const previewKeys=await icons(page)
     assert.ok(['down','downRight','right','L1','cross','square','triangle','circle'].every(k=>previewKeys.includes(k)))
     await press(4)
     assert.ok(await page.evaluate(()=>game.preview.heavy))
@@ -242,14 +337,17 @@ const exercise=async()=>{
     await zone('face',6)
     assert.deepEqual(await page.evaluate(()=>[game.preview.id,game.preview.row]),[6,9])
     await press(1,15)
-    const comboKeys=await icons()
+    const comboKeys=await icons(page)
     assert.ok(['square','cross','triangle','circle','R1','L1','L2','R3'].every(k=>comboKeys.includes(k)))
     await save('ps4-combos')
     await press(15,15)
-    const styles=await icons()
+    const styles=await icons(page)
     assert.ok(['square','cross','triangle','circle','L1','L2','down'].every(k=>styles.includes(k)))
     await save('ps4-style')
-    await press(1,13,13,13,0,0,0,0,0) // Circle, Training, three fighters, arena
+    await press(1,13,13,13,0,0) // Circle, Training, Kairo
+    await save('ps4-assist')
+    assert.deepEqual(await page.evaluate(()=>game.pending[0]),{id:0,slot:2})
+    await press(0,0,0,0,0,0) // Helix Upper, two more fighters with default assists, arena
     assert.equal(await page.evaluate(()=>game.screen),'fight')
     await press(11)
     assert.ok(await page.evaluate(()=>game.screen==='fight'&&game.game.point(0).dash>0))

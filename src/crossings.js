@@ -261,4 +261,21 @@
   }
   S.crossings={spring,railway,bridgeCar,comet,gull,boat,blimps,taxi,drive,chase,delivery,spots,
     satellite,launch,carrier,escort,rock,squadron,rescue}
+  // One sample of the street per frame, shared between the physical models
+  // and the broadcast. The TV gets even the easing, blackout and wheel dips.
+  S.wardCues=w=>{
+    const {t,age,low,travel,egg,pan,air}=w
+    const alarm=smooth(14,18.5,age)
+    const level=low?.61:.924+.036*cos(6*t)+.014*cos(12*t)
+    const outage=smooth(13,14.45,age)*smooth(17.61,15.93,age)*level
+    const flicker=alarm*(.5+.5*cos(t*3.6))*(low?.42:1)
+    // Let each civilian clear the intersection before switching to the chase.
+    const cars=[{pose:drive(218+316*t),index:0}]
+    if(!low)cars.push({pose:drive(1040+(age-R.crossing[2])*264),index:0})
+    if(travel>=0)chase(travel,low).forEach((pose,index)=>cars.push({pose,index}))
+    const bike=egg>=0&&egg<9.4?delivery(egg):null
+    const road=z=>S.axis+(304-S.axis+w.g.camera.y-.83*air)/(1+z/S.focal)
+    return {t,age,low,travel,egg,pan,air,alarm,level,outage,flicker,road,
+      cars,bike,metro:railway(t,true),taxi:taxi(t),spots:spots(t)}
+  }
 })(globalThis.Riot)

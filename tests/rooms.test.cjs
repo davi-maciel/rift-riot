@@ -89,15 +89,24 @@ test('a cancelled ready during the start handshake can be readied again',()=>{
   flush()
   assert.ok(host.playing&&guest.playing)
 })
-test('the guest can only change their own team and the host is the only arena selector',()=>{
+test('room controls cannot edit assists and only the host can choose the arena',()=>{
   const {pair:[h,g],flush}=lobby()
   g.command('right')
   assert.equal(g.a.arena,0)
-  g.command('assists')
-  g.command('loadout',9)
-  g.command('ok')
+  for(const p of [g,h]){
+    p.command('assists')
+    p.command('loadout',p.side*9)
+    p.command('random')
+    p.command('choice',2)
+    assert.equal(p.a.screen,'room')
+    assert.equal(p.a.index,0)
+    p.command('up')
+    assert.equal(p.a.index,1)
+    p.command('down')
+    assert.equal(p.a.index,0)
+  }
   flush()
-  assert.equal(h.a.assists[1][4],'claw')
+  assert.equal(h.a.assists[1][4],'fang')
   assert.equal(h.a.assists[0][4],'fang')
   const selected=h.choices()
   for(const m of [['team',0,false,2,[[3,1],[3,0],[1,1]],true],['team',1,false,2,[],true],

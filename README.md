@@ -2,18 +2,25 @@
 
 A three-on-three arcade fighter with eight voiced fighters, eight evolving arenas and twelve original pieces of jazz, funk, Latin dance music and breakbeat.
 
-**[Invite a friend](https://davi-maciel.github.io/rift-riot/#online)** · **[Play in your browser](https://davi-maciel.github.io/rift-riot/)** · **[Watch Showtime · v16](https://davi-maciel.github.io/rift-riot/demos/#v16)** · **[Compare Ward TV styles](https://davi-maciel.github.io/rift-riot/demos/ward.html)**
+**[Play in your browser](https://davi-maciel.github.io/rift-riot/)** · **[Invite a friend](https://davi-maciel.github.io/rift-riot/#online)** · **[Local versus](https://davi-maciel.github.io/rift-riot/#versus)** · **[Watch First Bell · v17](https://davi-maciel.github.io/rift-riot/demos/#v17)** · **[Super Neon TV](https://davi-maciel.github.io/rift-riot/demos/ward.html#snes)**
 
 1. Open **Invite a friend**, click **Copy invite link** and send that private link to one friend. Keep the game open. Your friend clicks **Join fight**.
-2. Both players share one roster. Watch each other browse and pick three fighters in any order. The host chooses the arena. Each player can adjust their own assists.
+2. Both players pick on the same roster, lead first. Choose an assist type with each fighter. When both teams have three members, the host chooses the arena.
 3. Both select **Ready up**. After a fight, select **Rematch** together or **Back to room** to change teams and keep the score.
 
-[![Two simultaneous selections in an online draft](docs/showtime/select.webp)](https://davi-maciel.github.io/rift-riot/#online)
+[![Nyx practicing a high kick on the title screen](docs/first-bell/nyx.webp)](https://davi-maciel.github.io/rift-riot/)
+
+## First Bell
+
+- [Eight warm-ups](docs/first-bell.md) play across eight live stages. The menu stays active during every drill. For a still title, choose **Motion → Reduced** in the pause menu.
+- [Team Select](docs/first-bell/assist.webp) puts the two players on either side of a single grid. Pick a fighter and choose the job you want them to do when called. The same selection works in solo modes, local versus and online.
+- [Super Neon](https://davi-maciel.github.io/rift-riot/demos/ward.html#snes) broadcasts the fight from the street in Neon Ward. Pause and switch between **TV feed** and **In arena** to compare the same moment.
+- Connect a DualShock 4 and tap the D-pad while the game has focus. **Auto** shows PlayStation symbols for recognized Sony pads. **R3** or **P** opens Controls if you want to pin a layout.
 
 ## Showtime
 
 - [Learn the 56 specials and 24 hypers](docs/moves.md). Try **↓↘→ + □** for a light projectile or **↓↘→ + R1** for a one-bar hyper on a DualShock 4. The [interactive replay](https://davi-maciel.github.io/rift-riot/demos/#v16) lets you loop any of the 24 hypers.
-- [See the new title screen](docs/showtime/title.webp). Set **Controls → Style** to Arcade for motions or Quick for the earlier shoulder shortcuts. Choose Full, Light or Off for controller feedback.
+- [See the v16 title screen](docs/showtime/title.webp). Set **Controls → Style** to Arcade for motions or Quick for the earlier shoulder shortcuts. Choose Full, Light or Off for controller feedback.
 - [Midnight Masque](STAGES.md#midnight-masque) takes the fight from a moonlit canal into an opera house. At midnight, a clockwork peacock rises from the water. The original Furnace Rush footage is still in the archive.
 - [Check the moving scenery](docs/crossings.md), the [Hadal Lift depth gauge](STAGES.md#hadal-lift), [Titan Falls guardian](STAGES.md#titan-falls) and [Moonfall koi](STAGES.md#moonfall). Highlight Neon Ward at stage select and press **R2 / RT / O** to change the live TV style.
 - [Read the defense report](docs/defense.md). Repeating light kick against Master won 859 of 1,152 matches in v15 and zero in the same set with the new combat and CPU rules.
@@ -74,7 +81,7 @@ Press **B** at the title screen or arena select to open **Stage Tour**. Use **A/
 
 In the tour, **C** or **□ / X** cycles through normal, half and quarter speed. **V** or **L1 / LB** advances one frame and holds. Press the speed button to resume. [See what changed in each arena](STAGES.md#stage-transitions).
 
-All eight arenas use **WebGL 2** with **Cinema** lighting by default. The fighters and their moves keep their original pixel grid. Press **G** or **L2 / LT** on the title screen to start at **Orbit Break**. During the tour, at arena select or in a paused fight, the same button cycles through **Cinema**, **Split** and **Base**. The game remembers your last full view. [See the stage guide](STAGES.md#eight-arenas-in-webgl-2).
+All eight arenas use **WebGL 2** with **Cinema** lighting. The game handles fallback automatically when WebGL is unavailable. The fighters and their moves keep their original pixel grid. Press **G** or **L2 / LT** on the title screen to start the tour at **Orbit Break**. [See the stage guide](STAGES.md#eight-arenas-in-webgl-2).
 
 In [Light Lab](demos/lighting.html), press **T** or **L2** to add a light. Drag it or move it with WASD or the left stick. On a PS4 controller, use the right stick for brightness, L1 and R1 for colour and R2 to flip between front and back lighting. **Blind test** restores the original lighting. The lab is separate from your game settings.
 
@@ -84,9 +91,9 @@ Every arena has a hidden visitor. Look for the hint at arena select. A gold diam
 
 ## Start playing
 
-Press **Enter**, **R**, **Enter** for a quick fight with a randomly filled team. To draft your own team, use WASD or the arrows to move and Enter to choose three different fighters. The first one starts on the field. Press Esc to undo a pick. At arena select, use A and D to choose the stage and W and S to adjust CPU difficulty or training dummy behavior. Press C there to choose the opposing team.
+Press **Enter**, **R**, **Enter** for a quick fight with a randomly filled team. To draft your own team, use WASD or the arrows to move and Enter to pick a fighter. Move to an assist type and press Enter again to lock the pick. Repeat for three different fighters. The first one starts on the field. Esc cancels an open choice or undoes the previous pick. At arena select, use A and D to choose the stage and W and S to adjust CPU difficulty or training dummy behavior. Press C there to choose the opposing team.
 
-At arena select, press **Z** to customize assists. Use W and S to select a fighter, then A and D to choose one of their three support moves. Enter returns to arena select. Try Nyx's Ice Slide to attack low while you approach, or Kairo's Helix Upper to cover a jump. The lead's assist becomes available when they tag out.
+Try **Low** for Nyx’s Ice Slide while you approach, or **Anti-air** for Kairo’s Helix Upper to cover a jump. Your lead’s assist becomes available when they tag out. **Auto pick** uses the default assists for the remaining slots. [All 24 types and moves](docs/first-bell.md#assist-types).
 
 - **Quick fight** plays a single match against the CPU.
 - **Arcade** takes the same team through all eight arenas, starting at your chosen stage.
@@ -138,7 +145,7 @@ Press **N** at the main menu or while paused. On a gamepad, press **Select**. Yo
 | Both assists | Left Shift | Right Shift | LB + LT |
 | Pause | Esc or P | Esc or P | Start |
 
-Player 2 can use the number row or a numpad. In local versus a single connected gamepad controls Player 2. Two pads map to Players 1 and 2. In menus use A to confirm, B to go back, X for the guide or rival team, and Y for auto-pick or assist setup. Start opens training options. Select resets positions.
+Player 2 can use the number row or a numpad. In local versus a single connected gamepad controls Player 2. Two pads map to Players 1 and 2. In menus use A to confirm, B to go back, X for the guide or rival team, and Y for auto-pick. Start opens training options. Select resets positions.
 
 **Controls** are on the title and pause screens. Press **P** or click **R3**. The [PlayStation](docs/showtime/ps4.webp), [Xbox](docs/showtime/xbox.webp), [keyboard](docs/showtime/keys.webp) and automatic layouts change the prompts. Press **G** or **L2** to [check live buttons](docs/showtime/live.webp). The game saves the layout, control style and haptic level in this browser.
 
@@ -220,10 +227,13 @@ Lessons 7 and 8 feature a command move and a special-to-hyper combo for the curr
 | [v14 · Double Take](demos/Rift%20Riot%20v14%20-%20Double%20Take.mp4) | 28 matched shots of the v12 and v13 models, including the finishing pass on the cruiser, the phoenix and the submarine | 84.2 seconds with *Down in Blue* and nine stage cues |
 | [v15 · Link Up](demos/Rift%20Riot%20v15%20-%20Link%20Up.mp4) | Invite walkthrough and highlights from eight online test fights on the rebuilt stages | 96.75 seconds with all eight themes, voices and fight sounds |
 | [v16 · Showtime](demos/Rift%20Riot%20v16%20-%20Showtime.mp4) | Shared draft, an online knockout, Midnight Masque and 24 solo hypers with PS4 notation | 98.15 seconds with the stage band, voices and per-move effects |
+| [v17 · First Bell](demos/Rift%20Riot%20v17%20-%20First%20Bell.mp4) | Eight title drills, a two-player draft with six assist choices and a live Super Neon broadcast | 86.4 seconds with the title, team and Neon Ward music, voices and effects |
 
 The original [root video](Rift%20Riot%20-%20Gameplay.mp4) remains a byte-for-byte match for v02. Each new recording or remix receives a fresh number in `demos/`. Open [the archive](demos/index.html) to switch between recordings, jump to a scene or loop the same location in two versions. The second video starts muted. For v04, select **Finales** and then an arena to see the closing view.
 
 **[Compare v09 and v08](demos/index.html#v09+v08)** to see the visual changes on the same six shots. Use **Loop scene** to repeat a shot in both recordings. For frame-level comparisons of those two renderers, use the [v09 live viewer](demos/orbit.html#blind).
+
+In [First Bell](demos/index.html#v17), jump to any of the eight warm-ups, **Team select** or **Neon Ward**. The last two chapters follow a pair of scripted controllers running through the game’s own menus and a local fight. [Compare v17 and v16](demos/index.html#v17+v16) to see the same fighters in the two releases.
 
 In [Showtime](demos/index.html#v16), select a fighter, then choose one of their three hypers under the movie. **Loop move** repeats a single attack. Separate buttons take you to the shared character select, online fight or peacock reveal. The opening shows a staged walkthrough with the same lineups as the recorded Chrome and WebKit match. The fight replays the two browsers’ [confirmed inputs](demos/v16-inputs.json). Each hyper uses the playable move viewer with a continuous arena clock behind the three examples.
 
@@ -251,9 +261,9 @@ Local play works offline. [Online rooms](ONLINE.md) use WebRTC and Poki Netlib. 
 
 - `npm start` serves the [game](http://127.0.0.1:4173), [In Focus](http://127.0.0.1:4173/demos/models.html), [In Transit](http://127.0.0.1:4173/demos/transit.html#orbit-break/jump-gate), [Light Lab](http://127.0.0.1:4173/demos/lighting.html), [v09 comparison](http://127.0.0.1:4173/demos/orbit.html#blind) and [replay archive](http://127.0.0.1:4173/demos/) on loopback.
 - `npm test` checks combat, replays, rollback, room handshakes, audio timing, 3D attachments, moving joints, stage transitions and the model catalog without using the network.
-- `npm run site` prepares the playable web build in `build/site`. Include `-- --demo` for the v16 and v15 player, then run `npm run archivecheck -- --site` to check it. `npm run netlib` rebuilds the pinned browser library after `npm install`.
+- `npm run site` prepares the playable web build in `build/site`. Include `-- --demo` for the v17, v16 and v15 player, then run `npm run archivecheck -- --site` to check it. `npm run netlib` rebuilds the pinned browser library after `npm install`.
 - `npm run onlinecheck -- --public --full` plays through the deployed game with two isolated browser sessions and checks that a third player cannot enter. [More network checks](ONLINE.md#verification).
-- `npm run demo -- --showtime --review` renders a private 1080p60 preview. Omit `--review` to publish the next free number in the local archive.
+- `npm run demo -- --firstbell --review` renders a private 720p60 preview with chapter markers. Omit `--review` to publish the next free number in the local archive.
 - `npm run demo -- --online` records a fresh numbered *Link Up* from the v15 matches. Add `--review` to render without publishing.
 - `npm run balance` runs 3,000 CPU matches with the teams switching sides. Use `npm run balance -- 100` for a shorter 100-pair run. The output compares team and lead win rates under CPU play.
 - `npm run art` rebuilds the fighter atlases, portraits, cover, pixel effects and archive textures from the archived sources.

@@ -1,6 +1,6 @@
 # Stage Tour
 
-[Play offline](Rift%20Riot.html) · [Watch Showtime and earlier demos](demos/index.html) · [Open the model viewer](demos/models.html#pavone) · [See eight fights](docs/models-v16/fights.webp) · [Find the visitors](#find-the-visitors)
+[Play offline](Rift%20Riot.html) · [Watch First Bell and earlier demos](demos/index.html) · [Open the model viewer](demos/models.html#pavone) · [See eight fights](docs/models-v16/fights.webp) · [Find the visitors](#find-the-visitors)
 
 For the shortest trip through v16, open Stage Tour and go left twice from Sunset Line. In **Midnight Masque**, choose **The crossing**. Watch the lamps overhead as the marble floor glides from the canal into the opera house. Jump to **The unveiling** to see the clockwork peacock open its tail. Then try [Hadal Lift](#hadal-lift) for the dive into the trench or [Neon Ward](#ward-tv) for a second view of the fight.
 
@@ -11,7 +11,7 @@ Press **B** on the title screen or at arena select. Every chapter is available i
 | Action | Keyboard | DualShock 4 / Xbox | Touch or mouse |
 |---|---|---|---|
 | Open Stage Tour | B | R1 / RB | Tour |
-| Switch lighting modes | G | L2 / LT | Scenery badge |
+| Start at Orbit Break from the title | G | L2 / LT | Orbit Break |
 | Change arena | A / D or left / right | Left / right | Arrows beside the scene |
 | Change chapter | W / S or up / down | Up / down | Chapter name |
 | Cycle full, half and quarter speed or resume | C | □ / X | Speed or Play |
@@ -80,11 +80,13 @@ At arena select, in Stage Tour or in the online room, highlight Neon Ward and pr
 
 | Station | Picture |
 |---|---|
-| [Harbor Heat](art/evolution/broadcast/ward-tv-0.png) | A colorful 320 × 144 coastal arcade scene with a ship, cranes and a pier |
-| [Crimson Gate](art/evolution/broadcast/ward-tv-1.png) | A 320 × 144 sunset shrine in red, blue-black ink and warm paper tones |
-| [Pocket Circuit](art/evolution/broadcast/ward-tv-2.png) | A four-tone handheld display with its own 160 × 72 grid and segmented health bars |
+| [Super Neon](art/evolution/broadcast/super-neon.png) | The default station. A 256 × 128 city picture with 15-bit color, wet pavement, tiny portraits and a two-tier life display |
+| [Crimson Ink](art/evolution/broadcast/crimson-ink.png) | The same street rendered in a 320 × 144 red and indigo print with halftone shading |
+| [Pocket Circuit](art/evolution/broadcast/pocket-circuit.png) | A four-tone handheld interpretation with a 160 × 72 grid and segmented health bars |
 
-During **On the air**, the [broadcast](src/broadcast.js) draws the actual poses, tags, assists, shadows, projectiles and hits through its own lens. [Each station](src/telecast.js) has its own backdrop and scoreboard. The comparison player runs the same move on all three sets. Choose the fighters and move, then pause and step through the hit.
+During **On the air**, the [broadcast](src/broadcast.js) draws the actual poses, tags, assists, shadows, projectiles and hits. Every station sees [the same city](src/telecast.js). The [traffic](src/wardtraffic.js), power cut, searchlights and camera all use the [same timing](src/crossings.js) as the surrounding stage.
+
+Open [Super Neon](https://davi-maciel.github.io/rift-riot/demos/ward.html#snes), choose a move and pause it. Switch between **TV feed** and **In arena** to inspect the same frame, then use the step buttons to follow a hit. **Compare all** shows all three pictures. Only **Use style** saves a new preference.
 
 In previews and Stage Tour, the TV plays a short exhibition. Kairo finishes Supernova and Rook recovers before the station name dissolves in. The screen keeps each station’s palette through the cut, including Pocket Circuit’s four colors. Reduced motion holds the exhibition still. The [broadcast test](tools/broadcastcheck.cjs) checks each station before and after the repeat point, then compares the live characters, shots and effects against their positions in the game.
 
@@ -260,7 +262,7 @@ To run this test on your build, use `npm run stagepace -- --portable --transit -
 
 ## Eight arenas in WebGL 2
 
-Press **G** or **L2 / LT** on the title screen to start in orbit. The same button at arena select, in the tour or in a paused fight cycles through **Cinema**, **Split** and **Base**. The game remembers the last full view. It can use Base on devices that cannot run the additional lighting passes. If WebGL becomes unavailable, the vector renderer continues the scene with simpler shapes.
+Press **G** or **L2 / LT** on the title screen to start in orbit. Cinema lighting runs throughout the game. A fallback keeps play going automatically when the device cannot render the full effects. The archived Light Lab comparison below runs separately.
 
 The [v10 World Tour](demos/Rift%20Riot%20v10%20-%20World%20Tour.mp4) preserves the first complete WebGL lineup. The [v16 model sheet](docs/models-v16/overview.webp) shows the current arenas beside v12. The [device](src/device.js) draws procedural skies, solid meshes, water, platforms and light. Waves and polished surfaces pick up moving objects from the current frame. The geometry and its moving parts come from code. Ward TV uses [a separate display](#ward-tv) for its live picture. Even the small stage covers in the menus come from the active renderer.
 
@@ -268,7 +270,7 @@ The [v10 World Tour](demos/Rift%20Riot%20v10%20-%20World%20Tour.mp4) preserves t
 
 [Watch v11 · Afterglow](demos/Rift%20Riot%20v11%20-%20Afterglow.mp4) · [Try Light Lab](demos/lighting.html) · [Inspect eight matched pairs](docs/afterglow.webp)
 
-[![Sunset Line in the in-game Split view](docs/split.webp)](docs/afterglow.webp)
+[![Sunset Line in the archived v11 lighting comparison](docs/split.webp)](docs/afterglow.webp)
 
 The following controls and scene times describe the v11 lighting study. Open `demos/lighting.html` in the extracted repository. Each side redraws the same simulated frame using the [replay inputs](demos/light-replay.js). The MP4 supplies optional sound. The desk opens paused at 720p per side. Try 1440p for a close look at a still. Use **Solo** to draw one full view while playing. **Both** and **Wipe** draw both views.
 

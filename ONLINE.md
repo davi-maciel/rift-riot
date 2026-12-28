@@ -7,11 +7,11 @@
 1. **Host** — Open the room link above or select **Online versus** on the title screen. Wait for **Room open**.
 2. Click **Copy invite link** and send the copied URL privately. Use **Share link** on devices with a share sheet. If the browser blocks copying, the game selects the URL so you can copy it by hand. Leave this tab open.
 3. **Guest** — Open the link in a browser and press **Join fight**. This action takes the second seat. You can look at the invite before joining.
-4. Both players can browse and pick at the same time. Each team needs three different fighters, lead first. Both teams can use the same fighter. **Auto pick** fills the remaining slots on your side. Under **Assist moves**, choose a support attack for each member of your team.
+4. Both players can browse and pick at the same time. Choose a fighter, then move to the [assist type](docs/first-bell.md#assist-types) you want and confirm. Your opponent can see your preview and keep picking. Each team needs three different fighters, lead first. Both teams can use the same fighter. **Auto pick** fills your remaining slots with default assists.
 5. The host chooses the arena. Each player presses **Ready up**. Changing the arena clears the guest’s confirmation.
 6. Select **Rematch** on both screens to run it back. Either player can choose **Back to room** to edit their lineup or change the stage while keeping the score.
 
-[![The two players hovering over Nyx on the shared grid](docs/showtime/same.webp)](https://davi-maciel.github.io/rift-riot/#online)
+[![The two players choosing different assist types for Nyx on the shared roster](docs/first-bell/online.webp)](https://davi-maciel.github.io/rift-riot/#online)
 
 Both devices keep blue P1 on the left and red P2 on the right. A shared card shows both cursors. You can inspect moves or undo without interrupting the other player. Once both teams fill, **Edit team** returns both players to the grid, keeping the other lineup intact. Both players confirm again after changes.
 
@@ -26,7 +26,7 @@ The host is P1 and the guest is P2. Look for **YOU** over your health bar. Both 
 | Inspect a fighter’s moves while picking | C | □ |
 | Fill team | R | △ |
 | Change arena as host | A / D | D-pad left / right |
-| Edit assists in the room | Z | △ |
+| Choose assist type during each pick | Arrows then Enter | D-pad then ✕ |
 | View controls in the room | C | □ |
 | Undo a pick or go back | Esc | ○ |
 | Leave during a fight | Esc twice | Options twice |
@@ -58,6 +58,8 @@ The room score lasts until the session ends. The game keeps the current bout’s
 
 ## Verification
 
+In First Bell, the Chrome host and WebKit touch guest used a live relay from two isolated sessions on the same Mac. Both players selected Nyx together and previewed different assist types. Canceling one choice kept the other player’s preview open. Changing teams cleared readiness as expected. The match ended at tick 4,306, confirmed on both peers with the same score and checksum. Both kept their chosen moves in a rematch. The [online test](tools/onlinecheck.cjs) also checks that a deliberate exit returns the other player to the lobby.
+
 `npm test` uses no network. It covers stale invites, shared cursors, lineup validation, ready and cancel races, incompatible versions, bad packets, lost and reordered input, outages, correction limits and recorded results. Room protocol 2 requires the updated game on both ends. The historical v15 replays use their own rules.
 
 `npm run onlinecheck` uses the real online service with separate browser contexts. After `npm install`, use Playwright Chromium or set `CHROME_BIN` to an installed Chrome. The test captures the copy payload in memory to leave your clipboard untouched. It uses keyboard and simulated gamepad or touch actions, then drives each player with an independent CPU input stream to finish the round. There is no CPU substitute in a live online room.
@@ -82,5 +84,5 @@ The v16 site build then played an eight-match set in one room with `npm run onli
 ## Build and publish
 
 - `npm run netlib` reproduces the checked-in browser library from `@poki/netlib@0.0.21`. The [build script](tools/netlib.cjs) preserves the licenses, uses `pagehide` for cleanup and normalizes explicit UDP relay URLs for WebKit.
-- `npm run build` regenerates the portable game. `npm run site` writes the browser build to `build/site`. Add `-- --demo` to include the separate watch page and the v16 and v15 movies. Loading the game never downloads the films.
+- `npm run build` regenerates the portable game. `npm run site` writes the browser build to `build/site`. Add `-- --demo` to include the separate watch page and the v17, v16 and v15 movies. Loading the game never downloads the films.
 - To update the public deployment, copy the contents of that output directory, including `.nojekyll`, into a separate checkout of the `gh-pages` branch. Review and push the generated changes there. Keep source, tools and recording history on `main`. The URL in [rooms.js](src/rooms.js) must match the public deployment. Bump the room protocol version when releases can no longer simulate the same match.

@@ -8,14 +8,14 @@
   // Fighter, arena, start time, foot mark and scale. Fit the whole stance
   // series including the low lunges and widest wings between the two cuts.
   const reel=[
-    [0,2,30,314,1.74], // Kairo, Neon Ward
-    [1,6,28,312,1.46], // Nyx, Midnight Masque
-    [5,1,2,314,1.78],  // Akari, Moonfall
-    [3,0,1,315,1.72],  // Zuri, Sunset Line
-    [2,5,2,306,1.55],  // Brass, Hadal Lift
-    [7,4,24,310,1.78], // Volt, Cloud Express
-    [4,3,29,314,1.31], // Rook, Titan Falls
-    [6,7,52,351,1.79]  // Hex, Orbit Break
+    [0,2,30,310,1.64], // Kairo, Neon Ward
+    [1,6,28,319,1.38], // Nyx, Midnight Masque
+    [5,1,2,320,1.63],  // Akari, Moonfall
+    [3,0,1,328,1.6],   // Zuri, Sunset Line
+    [2,5,2,316,1.44],  // Brass, Hadal Lift
+    [7,4,24,322,1.57], // Volt, Cloud Express
+    [4,3,29,319,1.34], // Rook, Titan Falls
+    [6,7,52,321,1.49]  // Hex, Orbit Break
   ]
   // Four bars at the title tempo. The last beat wipes to a full-width
   // portrait so the background can switch without drawing two worlds.
@@ -27,9 +27,10 @@
     const incoming=n>=length-31
     const portrait=incoming?reel[(i+1)%reel.length][0]:id
     const sweep=incoming?smooth((n-length+31)/28):1-smooth(n/32)
-    const slide=smooth((n-204)/29)
+    // Pull the comic panel clear for the first extended strike.
+    const slide=smooth((n-68)/39)
     const edge=incoming?701-463*sweep:475-237*sweep+226*slide
-    return {id,stage,x,size,seconds:start+n/60,portrait,sweep,edge}
+    return {id,stage,x,size,seconds:start+n/60,portrait,sweep,edge,phase:n/length}
   }
 
   function fire(p,x,y,t){
@@ -55,23 +56,25 @@
   function arena(p,state,t){
     const {id,stage,seconds,x,size}=state,c=p.c
     const g=viewStage(stage,seconds,seconds,-1,true)
+    const form=R.forms.form(id,state.phase,t,p.lowFX)
     // Move the actor in deck space, letting the scenery travel farther in
     // the slow orbit behind them. A stationary actor would slide on the floor.
     if(!p.lowFX){
-      g.camera.x+=5*sin(t*.011)
-      g.camera.track=480+110*sin(t*.006+stage*1.7)
+      g.camera.x+=form.follow
+      g.camera.track=480+form.follow+100*sin(t*.006+stage*1.7)
     }
     if(!p.world)p.world=new R.World(p)
     const lit=p.world.plan?.(g)
     const f=lit||p.backdrop(g)
-    const px=round(x+f.left-320),py=round(f.y)
-    const pose=R.idlePose(id,t)
+    const px=round(x+f.left-320+form.x),feet=round(f.y),py=feet-form.y
+    const {pose}=form
     const action=p.c=p.raster('actionLayer')
     if(!lit){
-      p.circle(px,py,51*size,ink+'79',0,.14)
-      p.circle(px,py,36*size,ink+'b3',0,.13)
+      p.circle(px,feet,51*size-form.y*.26,ink+'79',0,.14)
+      p.circle(px,feet,36*size-form.y*.21,ink+'b3',0,.13)
     }
-    p.emblem(id,t,px,py,1,size)
+    if(form.idle||id===5)p.emblem(id,t,px,py,1,size)
+    R.forms.accent(p,form,px,feet,size,t,true)
     let body
     if(lit){
       body=p.c=p.raster('bodyLayer')
@@ -79,10 +82,12 @@
       p.c=action
       action.drawImage(body.canvas,0,0)
     }else p.sprite(id,pose,px,py,1,size)
-    if(id===0)fire(p,px+round(43*size),py-round(104*size),t)
-    if(id===6)p.cel(6,t/7,px+30*size,py-(123+3*cos(t*.059))*size,60,60)
-    if(id===7)p.cel(11,t/5,px+39*size,py-79*size,51,39)
-    p.gesture(id,t,0,px,py,1,size)
+    if(form.idle){
+      if(id===0)fire(p,px+round(43*size),py-round(104*size),t)
+      if(id===6)p.cel(6,t/7,px+30*size,py-(123+3*cos(t*.059))*size,60,60)
+      if(id===7)p.cel(11,t/5,px+39*size,py-79*size,51,39)
+      p.gesture(id,t,0,px,py,1,size)
+    }else R.forms.accent(p,form,px,feet,size,t,false)
     p.c=c
     if(lit)p.world.draw(g,{action:action.canvas,body:body.canvas})
     else{
@@ -143,19 +148,17 @@
 
   function backdrop(p){
     const t=p.lowFX?60:p.now+58
-    const {canvas}=p.c,key=[canvas.width,canvas.height,p.renderer].join('/')
+    const {canvas}=p.c,key=canvas.width+'/'+canvas.height
     // Reduced motion holds a single frame, including the deck, weather,
     // character and portrait. Navigation still responds on every tick.
     if(p.lowFX&&p.still?.key===key){
       p.c.drawImage(p.still,0,0,640,360)
       return
     }
-    const state=shot(t),{stageWidth,renderer}=p
+    const state=shot(t),{stageWidth}=p
     p.stageWidth=Math.min(stageWidth||canvas.width,1440)
-    // The lighting comparison belongs to the tour and fights only.
-    if(renderer==='split')p.renderer='gpu'
     arena(p,state,t)
-    p.renderer=renderer;p.stageWidth=stageWidth
+    p.stageWidth=stageWidth
     cut(p,state,t)
     mast(p,state.id,t)
     if(p.lowFX){
@@ -171,7 +174,12 @@
       for(let i=0;i<5;i++)this.option(modes[i],29-i*4,165+i*28,146,a.index===i,i,24)
       this.onlineShortcut(a)
       this.text(modeDescriptions[a.index],16,315,11.7,cream,'left','Condensed',0,2,137)
-      this.scenerySwitch(a,442,273,true)
+      this.bar(467,273,153,24,ink+'ed',8)
+      this.bar(463,273,3,24,R.gold,8)
+      this.glyph(R.binding('G',this.scheme),484,285,15)
+      this.label('Stage tour',500,285,9.3,cream,'left',52)
+      this.label(R.stages[7].name,615,285,9.3,R.gold,'right',56)
+      this.zone(463,272,166,26,'orbitTour')
       this.promptShortcut(a)
       this.footer([['W S','Move'],['Enter','Select','ok'],['V','Watch CPU','watch'],['B','Tour','tour'],['N','Sound lab','studio'],['M',a.sound.mute?'Sound off':'Sound on','mute'],['F','Full screen','fullscreen']])
     }
