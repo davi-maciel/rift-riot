@@ -33,12 +33,13 @@ em{font-style:normal;color:var(--gold)}
 .launch:before{content:"";position:absolute;inset:0;background:var(--gold);z-index:-1;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)}
 .launch:hover:before,.launch:focus-visible:before{background:var(--paper)}
 .launch svg{width:1.23em;height:1.23em}
+#saved{display:none}
 .intro{gap:1.6em;margin:clamp(16px,1.5vw,25px) 0 1em}
 h2{position:relative;font:normal var(--title)/1.24 ImpactFace;text-transform:uppercase;margin:0 0 0 1.56em;transform:skewX(-11deg)}
 h2:before{position:absolute;content:"";height:.95em;width:.28em;left:-1.43em;top:.12em;background:var(--red);box-shadow:.39em 0 var(--gold),.78em 0 var(--blue)}
 .intro p{color:#c8c9ec;margin:.3em 0 0}
 .monitors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--g)}
-.monitors.single{grid-template-columns:minmax(0,min(100%,990px));justify-content:center}
+.monitors.single{grid-template-columns:minmax(0,1fr)}
 article{position:relative;background:var(--navy);--tint:#646392}
 article.selected{--tint:var(--blue);box-shadow:0 0 24px #19f8ff25}
 .tune{display:block;width:100%;border:2px solid var(--tint);text-align:left}
@@ -158,4 +159,93 @@ canvas{width:100%;height:auto;aspect-ratio:20/9;display:block;image-rendering:pi
   .channel strong{font-size:16px}
   .launch{font-size:10px}
   .legend{font-size:.76em;right:32px}
+}
+
+/* The focused player keeps the camera, transport and matchup within reach.
+   The two feeds share the same fight clock and differ in aspect ratio. */
+.focused{padding-bottom:8px}
+.focused header{height:clamp(68px,5.25vw,98px)}
+.focused header img{width:clamp(88px,6.75vw,120px)}
+.focused h1{font-size:clamp(36px,3.28vw,58px)}
+.focused .launch{line-height:1.12;padding:.55em 1em .55em 1.5em;gap:1.08em}
+.focused #saved{display:block;font-size:.72em;letter-spacing:.045em;margin-top:.32em}
+.focused .workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(294px,26vw,440px);gap:clamp(20px,2vw,34px);margin-top:.68em}
+.focusBar,.focusBar div{display:flex;align-items:center}
+.focusBar{gap:1.25em;margin-bottom:.5em;min-height:43px}
+.focusBar div{gap:2px;background:var(--navy);border:1px solid #56547b;padding:2px}
+.focusBar button{font-size:.94em;height:clamp(36px,2.65vw,48px)}
+.focusBar div button{padding:0 1em;color:#cac9ef}
+.focusBar div button:hover{background:#27284c;color:#fff}
+.focusBar div button[aria-pressed=true]{background:var(--blue);color:var(--navy)}
+.focusBar svg{width:1.2em;height:1.2em}
+#compare{height:44px;color:var(--paper)}
+#compare svg{color:var(--gold);width:1.44em;height:1.44em}
+#compare:hover{color:var(--gold)}
+#channels button{padding:0 .85em}
+#channels [aria-pressed=true]{background:var(--gold)}
+#view{margin-left:auto}
+#noArena{color:var(--gold);margin:.5em 0}
+main:not(.focused) #noArena,.single .expand,.arena .feed{display:none}
+#arena{aspect-ratio:16/9;image-rendering:auto}
+.single .tune{display:grid;grid-template-columns:auto 1fr;align-items:center;background:linear-gradient(114deg,#292956,#12112f)}
+.single canvas{grid-column:1/-1;grid-row:1}
+.single .channel,.single .legend{height:clamp(42px,3.05vw,56px);background:transparent}
+.single .channel{gap:.85em}
+.single .channel strong{font-size:clamp(19px,1.7vw,28px)}
+.single .legend{position:static;letter-spacing:.035em;font-size:.9em;padding-left:1.5em;gap:1em}
+.single .legend b{background:var(--gold);color:var(--navy);padding:0 1.4em 0 2em}
+.single .selected .legend b{background:var(--blue)}
+.single .tune:hover .legend b{background:var(--paper)}
+.focused .transport{height:clamp(46px,3.6vw,64px);margin-top:.5em}
+.focused .setup{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;gap:1.18em;margin:0}
+.focused .heading{height:clamp(44px,3.06vw,54px);margin-bottom:.5em}
+.focused .moves{display:flex;flex-direction:column}
+.focused #moves{grid-template-columns:1fr 1fr;grid-auto-rows:1fr;flex:1}
+.focused #moves button{min-height:clamp(36px,3vw,53px)}
+.focused .versus img{height:clamp(93px,9vw,156px)}
+@media(min-width:1025px){
+  main,main.focused{padding-bottom:4px}
+}
+@media(min-width:1025px) and (max-width:1250px){
+  .focused #moves button{font-size:15px;min-height:32px}
+  .focused .setup{gap:.65em}
+  .focused .versus img{height:91px}
+}
+@media(max-width:1024px){
+  .focused .workspace{display:block}
+  .focused .setup{margin-top:12px;grid-template-columns:1fr 1.6fr;grid-template-rows:auto}
+  .focused #moves{grid-template-columns:repeat(4,1fr)}
+}
+@media(max-width:860px){
+  .focused .setup{grid-template-columns:1fr;gap:8px}
+  .focused .versus img{height:76px}
+  .focused .heading{height:32px;margin-bottom:7px}
+}
+@media(max-width:740px){
+  .focused{width:95%}
+  .focused header{height:63px;gap:2.3vw}
+  .focused header img{width:clamp(58px,18vw,87px)}
+  .focused h1{font-size:clamp(22px,6.9vw,35px)}
+  .focused .launch{gap:.65em;font-size:clamp(10px,2.7vw,12px);padding:.68em 1em .68em 1.45em}
+  .focused #saved{font-size:.81em;letter-spacing:0}
+  .focusBar{gap:.58em;margin-bottom:8px}
+  .focusBar div button,#channels button{padding:0 .75em}
+  .single .channel{gap:.7em}
+  .single .channel strong:after{display:block;content:attr(data-format);font:normal 10px/1 Tech;color:#c8c9ec;margin:4px 0 0 1px;transform:skewX(9deg)}
+  .single .legend{padding:0;margin-left:auto}
+  .single .legend b{padding:0 1em 0 1.3em}
+  .focused .versus img{height:clamp(78px,20vw,118px)}
+  .focused #moves{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .focused #moves button{min-height:42px}
+}
+@media(max-width:520px){
+  #channels{display:none}
+  .focusBar button{font-size:clamp(11px,3.04vw,13px);gap:.33em}
+  .focusBar div button{padding:0 .65em}
+}
+@media(max-width:370px){
+  .single .channel strong{font-size:16px}
+  .single .legend{font-size:10px}
+  .focused .launch svg{display:none}
+  .focusBar div button{padding:0 .56em}
 }

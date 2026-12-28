@@ -94,6 +94,24 @@ h3:before{content:"";display:inline-block;width:5px;height:14px;transform:skewX(
 #chapters small{font:13px Tech,sans-serif;color:var(--aqua);margin-left:auto;background:#06041dd6;padding:2px 5px}
 #chapters b{font-weight:400;line-height:1.1;text-align:left}
 #chapters span{display:block;font:12px Tech,sans-serif;color:#c3cbec;margin-top:4px}
+.first-bell #chapters button{gap:6px;text-align:left}
+.first-bell #chapters button:before{
+  background:linear-gradient(105deg,#0b0929f7,#121039c4 37%,#15143636 77%),var(--scene) center 42%/cover
+}
+.first-bell #chapters button:is(:hover,[aria-current=true]):before{
+  background:linear-gradient(105deg,#141134ec,#181130a1 37%,#17112a13 77%),var(--scene) center 42%/cover
+}
+.first-bell #chapters span{color:#e1e6ff;letter-spacing:.015em;line-height:1.12}
+.first-bell #chapters small{flex:none;white-space:nowrap}
+.first-bell #chapters button:focus-visible{z-index:1}
+@media(min-width:991px){
+  .first-bell:not(.featured) #chapters{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .first-bell:not(.featured) #chapters button{min-height:72px;padding:6px 9px}
+}
+@media(max-width:990px){
+  .first-bell:not(.featured) .chapter-panel{order:1}
+  .first-bell:not(.featured) aside{order:2}
+}
 #status{font:17px Narrow,sans-serif;color:#a1accf;margin:9px 0 0}
 @media(min-width:991px){
   .wide .layout{grid-template-rows:max-content auto}
@@ -158,6 +176,8 @@ h3:before{content:"";display:inline-block;width:5px;height:14px;transform:skewX(
   .chapter-head h3{letter-spacing:.085em}
 }
 @media(max-width:400px){
+  .first-bell header a{white-space:nowrap}
+  .first-bell .meta{font-size:10px;letter-spacing:0;gap:5px}
   #loop,#jumpMode button{padding:5px 7px}
   #loop{margin-right:4px}
   .chapter-head h3{font-size:11px}
