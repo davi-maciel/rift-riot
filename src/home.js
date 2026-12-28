@@ -5,17 +5,17 @@
   const {Screens,ink,cream,aqua,modes,modeDescriptions,fighters,hash,viewStage}=R
   const {sin,cos,round}=Math
   const smooth=(t)=>{const v=R.fade(t);return v*v*(3-2*v)}
-  // Fighter, arena, start time, foot mark and scale. Fit the whole stance
-  // series including the low lunges and widest wings between the two cuts.
+  // Fighter, arena, start time and foot mark. The drill supplies the
+  // registered body drawing at a fixed camera distance for each fighter.
   const reel=[
-    [0,2,30,310,1.64], // Kairo, Neon Ward
-    [1,6,28,319,1.38], // Nyx, Midnight Masque
-    [5,1,2,320,1.63],  // Akari, Moonfall
-    [3,0,1,328,1.6],   // Zuri, Sunset Line
-    [2,5,2,316,1.44],  // Brass, Hadal Lift
-    [7,4,24,322,1.57], // Volt, Cloud Express
-    [4,3,29,319,1.34], // Rook, Titan Falls
-    [6,7,52,321,1.49]  // Hex, Orbit Break
+    [0,2,30,310], // Kairo, Neon Ward
+    [1,6,28,319], // Nyx, Midnight Masque
+    [5,1,2,320],  // Akari, Moonfall
+    [3,0,1,328],  // Zuri, Sunset Line
+    [2,5,2,316],  // Brass, Hadal Lift
+    [7,4,24,328], // Volt, Cloud Express
+    [4,3,29,319], // Rook, Titan Falls
+    [6,7,52,321]  // Hex, Orbit Break
   ]
   // Four bars at the title tempo. The last beat wipes to a full-width
   // portrait so the background can switch without drawing two worlds.
@@ -23,14 +23,14 @@
   function shot(t){
     const i=Math.floor(t/length)%reel.length
     const n=t%length
-    const [id,stage,start,x,size]=reel[i]
+    const [id,stage,start,x]=reel[i]
     const incoming=n>=length-31
     const portrait=incoming?reel[(i+1)%reel.length][0]:id
     const sweep=incoming?smooth((n-length+31)/28):1-smooth(n/32)
     // Pull the comic panel clear for the first extended strike.
     const slide=smooth((n-68)/39)
     const edge=incoming?701-463*sweep:475-237*sweep+226*slide
-    return {id,stage,x,size,seconds:start+n/60,portrait,sweep,edge,phase:n/length}
+    return {id,stage,x,seconds:start+n/60,portrait,sweep,edge,phase:n/length}
   }
 
   function fire(p,x,y,t){
@@ -54,7 +54,7 @@
   }
 
   function arena(p,state,t){
-    const {id,stage,seconds,x,size}=state,c=p.c
+    const {id,stage,seconds,x}=state,c=p.c
     const g=viewStage(stage,seconds,seconds,-1,true)
     const form=R.forms.form(id,state.phase,t,p.lowFX)
     // Move the actor in deck space, letting the scenery travel farther in
@@ -66,28 +66,28 @@
     if(!p.world)p.world=new R.World(p)
     const lit=p.world.plan?.(g)
     const f=lit||p.backdrop(g)
-    const px=round(x+f.left-320+form.x),feet=round(f.y),py=feet-form.y
-    const {pose}=form
+    const px=round(x+f.left-320+form.x),feet=round(f.y),py=feet-form.height
+    const {pose,base:size,scale}=form
     const action=p.c=p.raster('actionLayer')
     if(!lit){
       p.circle(px,feet,51*size-form.y*.26,ink+'79',0,.14)
       p.circle(px,feet,36*size-form.y*.21,ink+'b3',0,.13)
     }
     if(form.idle||id===5)p.emblem(id,t,px,py,1,size)
-    R.forms.accent(p,form,px,feet,size,t,true)
+    R.forms.accent(p,form,px,feet,t,true)
     let body
     if(lit){
       body=p.c=p.raster('bodyLayer')
-      p.sprite(id,pose,px,py,1,size)
+      p.sprite(id,pose,px,py,1,scale)
       p.c=action
       action.drawImage(body.canvas,0,0)
-    }else p.sprite(id,pose,px,py,1,size)
+    }else p.sprite(id,pose,px,py,1,scale)
     if(form.idle){
       if(id===0)fire(p,px+round(43*size),py-round(104*size),t)
       if(id===6)p.cel(6,t/7,px+30*size,py-(123+3*cos(t*.059))*size,60,60)
       if(id===7)p.cel(11,t/5,px+39*size,py-79*size,51,39)
       p.gesture(id,t,0,px,py,1,size)
-    }else R.forms.accent(p,form,px,feet,size,t,false)
+    }else R.forms.accent(p,form,px,feet,t,false)
     p.c=c
     if(lit)p.world.draw(g,{action:action.canvas,body:body.canvas})
     else{

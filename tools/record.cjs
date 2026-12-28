@@ -13,6 +13,7 @@ const listen=process.argv.includes('--listen')
 const remix=process.argv.includes('--remix')
 const classic=process.argv.includes('--classic')||remix
 const edits=[
+  ['onmodel','onmodel','On Model',9650],
   ['firstbell','firstbell','First Bell',7870],
   ['showtime','showtime','Showtime',7890],
   ['online','linkup','Link Up',7750],
@@ -51,7 +52,7 @@ function chapters(){
   const file=path.join(stage,'chapters.txt')
   const blocks=[';FFMETADATA1']
   const add=(start,end,title)=>blocks.push('[CHAPTER]','TIMEBASE=1/60','START='+start,'END='+end,'title='+title)
-  if(layout==='firstbell'||layout==='showtime'){
+  if(layout==='firstbell'||layout==='showtime'||layout==='onmodel'){
     for(const row of tour.chapters())add(...row)
     fs.writeFileSync(file,blocks.join('\n')+'\n')
     return ['-f','ffmetadata','-i',file,'-map_chapters','2']
@@ -112,7 +113,8 @@ async function mix(page){
   result=spawnSync('ffmpeg',['-loglevel','error','-n','-i',movie,'-i',review,...(classic?[]:chapters()),
     '-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','256k','-ar',String(rate),'-t',String(seconds),
     '-movflags','+faststart','-metadata','title=Rift Riot | '+release,'-metadata','artist=Rift Riot',
-    '-metadata',layout==='firstbell'?'comment=Eight title warm-ups, two-player assist selection and a live Super Neon broadcast in Neon Ward. Original game audio.':
+    '-metadata',layout==='onmodel'?'comment=All eight warm-ups side by side with First Bell. Original title theme by Rift Riot.':
+      layout==='firstbell'?'comment=Eight title warm-ups, two-player assist selection and a live Super Neon broadcast in Neon Ward. Original game audio.':
       layout==='showtime'?'comment=Shared team select, a confirmed Chrome and WebKit match, Midnight Masque and all 24 hypers. Original game audio.':
       layout==='online'?'comment=Eight private WebRTC fights replayed from the inputs of two browser test players. Original stage music, voices and effects.':
       layout==='pair'?'comment=Original score: Down in Blue. Matched v12 and v13 cameras.':
@@ -137,6 +139,7 @@ async function record(){
     browser=run.browser
     const page=run.page
     await page.waitForFunction(()=>!!window.game)
+    if(layout==='onmodel')await tour.prepare(page)
     if(layout==='firstbell')await page.addScriptTag({path:path.join(root,'src/wardpreview.js')})
     if(classic||['living','second','spectrum','online','transit'].includes(layout))await page.addScriptTag({path:path.join(root,'demos/v15-rules.js')})
     if(compare)await page.addScriptTag({path:path.join(root,'demos/orbit-replay.js')})
@@ -237,7 +240,7 @@ async function record(){
       return
     }
     if(proof){
-      const list=layout==='firstbell'?tour.proof():layout==='showtime'?
+      const list=layout==='firstbell'||layout==='onmodel'?tour.proof():layout==='showtime'?
         [37,94,159,187,230,293,341,386,431,503,...fights.flatMap(ch=>[
           ...(ch.start<ch.shots[0].start?Array.from({length:8},(_,i)=>ch.start+14+Math.floor(i*(ch.shots[0].start-ch.start)/8)):[]),
           ...ch.shots.flatMap(s=>[s.start+32,s.start+s.first+5,s.start+Math.floor((s.first+s.last)/2)+3,s.start+s.last+7])
@@ -260,7 +263,7 @@ async function record(){
     const finish=once(encoder,'close')
     let start=Date.now()
     for(let i=0;i<frames;i+=3){
-      const data=await page.evaluate(n=>[window.capture(n),window.capture(n+1),window.capture(n+2)],i)
+      const data=await page.evaluate(([n,count])=>Array.from({length:count},(_,k)=>window.capture(n+k)),[i,Math.min(3,frames-i)])
       for(const frame of data)if(!encoder.stdin.write(Buffer.from(frame,'base64')))await once(encoder.stdin,'drain')
       if(i%300===0)console.log(i+'/'+frames,((Date.now()-start)/1000).toFixed(1)+'s elapsed')
     }

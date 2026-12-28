@@ -7,6 +7,43 @@ const {pathToFileURL}=require('node:url')
 const open=require('./browser.cjs')
 const opt=name=>process.argv.includes('--'+name)
 const out=resolve(process.env.SHOTS||'build/home')
+
+// A constant scale argument alone misses cels packed at different sizes.
+// Read the isolated sprites once each, without trails, lighting or scenery.
+// Check the whole routine, leaving room for moving hair, wings and robes.
+function checkProportions(length){
+  const canvas=document.createElement('canvas')
+  canvas.width=440;canvas.height=380
+  const c=canvas.getContext('2d',{willReadFrequently:true})
+  const p=new Riot.Paint(c,game.paint.img)
+  for(const {id,name} of Riot.fighters){
+    const drawings=new Map()
+    let last
+    for(let n=0;n<length;n++){
+      const f=Riot.forms.form(id,n/length,n)
+      if(!drawings.has(f.pose)){
+        c.clearRect(0,0,440,380)
+        p.sprite(id,f.pose,200,360,1,f.scale)
+        const pixels=c.getImageData(0,0,440,380).data
+        let area=0,sum=0
+        for(let i=3;i<pixels.length;i+=4)if(pixels[i]>=128){
+          area++;sum+=Math.floor(i/(440*4))
+        }
+        if(!area)throw Error(name+' empty drawing '+f.pose)
+        drawings.set(f.pose,{area,center:sum/area})
+      }
+      const {area,center}=drawings.get(f.pose),y=center-f.height
+      if(last){
+        const label=name+' '+last.pose+' → '+f.pose
+        const ratio=Math.max(area,last.area)/Math.min(area,last.area)
+        if(ratio>1.2)throw Error(label+' abrupt change in visible area ×'+ratio.toFixed(2))
+        if(last.air&&f.y>0&&Math.abs(y-last.y)>16)throw Error(label+' discontinuous jump')
+      }
+      last={pose:f.pose,area,y,air:f.y>0}
+    }
+  }
+}
+
 async function run(){
   const url=pathToFileURL(resolve(__dirname,'..',opt('portable')?'Rift Riot.html':'index.html')).href
   const {browser,page}=await open(url+'#capture')
@@ -25,11 +62,19 @@ async function run(){
     }
     await page.waitForFunction(()=>window.game)
     const length=await page.evaluate(()=>Math.round(16*60*60/Riot.tracks[0].bpm))
+    await page.evaluate(checkProportions,length)
     const snap=name=>page.screenshot({path:resolve(out,name+'.png')})
     const sample=(tick,reduced=false)=>page.evaluate(({tick,reduced})=>{
       const p=game.paint,words=[],ids=[],poses=[],text=p.text,sprite=p.sprite
       p.text=function(word,...rest){words.push(String(word));text.call(this,word,...rest)}
-      p.sprite=function(id,...rest){ids.push(id);poses.push(rest[0]);sprite.call(this,id,...rest)}
+      p.sprite=function(id,...rest){
+        ids.push(id);poses.push(rest[0])
+        const t=reduced?60:tick+58,length=Math.round(16*3600/Riot.tracks[0].bpm)
+        const f=Riot.forms.form(id,t%length/length,t,reduced)
+        if(rest[4]!==f.scale||rest[2]!==Math.round(p.world.floor.y)-f.height)
+          throw Error('Unregistered body for '+Riot.fighters[id].name+' pose '+f.pose)
+        sprite.call(this,id,...rest)
+      }
       game.tick=game.elapsed=tick;game.lowFX=reduced
       const before=[p.stageWidth,game.game,game.sightings]
       try{p.draw(game)}finally{p.text=text;p.sprite=sprite}
@@ -98,7 +143,7 @@ async function run(){
     await page.waitForFunction(()=>globalThis.game?.screen==='select')
     assert.deepEqual(await page.evaluate(()=>[game.mode,!!game.selection]),[2,true])
     assert.deepEqual(errors,[])
-    console.log('Checked all eight title drills, controls, reduced motion, first fight and versus link.')
+    console.log('Checked all eight title drills, proportions, flight, controls, reduced motion, first fight and versus link.')
   }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

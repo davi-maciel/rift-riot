@@ -3,10 +3,10 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 for(const file of ['data','engine','paint','pixels','forms'])require('../src/'+file+'.js')
 const {form}=Riot.forms
+const length=Math.round(16*3600/116)
 
 test('eight distinct title drills plant their landings and return to guard before the portrait wipe',()=>{
   const scenes=new Set()
-  const length=Math.round(16*3600/116)
   for(const {id,name} of Riot.fighters){
     const frames=Array.from({length},(_,n)=>form(id,n/length,n))
     const active=frames.filter(f=>!f.idle)
@@ -22,6 +22,43 @@ test('eight distinct title drills plant their landings and return to guard befor
     scenes.add(active.map(f=>f.pose).join(','))
   }
   assert.equal(scenes.size,8)
+})
+
+test('each warm-up uses one framing and registers every drawing consistently',()=>{
+  for(const {id,name} of Riot.fighters){
+    const {base}=form(id,0,0)
+    const seen=new Map()
+    for(let n=0;n<length;n++){
+      const {pose,idle,scale,base:zoom,y,height}=form(id,n/length,n)
+      const label=name+' pose '+pose
+      assert.equal(zoom,base,label)
+      assert.ok(Number.isFinite(scale)&&scale>0,label+' missing registration')
+      if(idle)assert.equal(scale,base,label+' changed breathing size')
+      if(seen.has(pose))assert.equal(scale,seen.get(pose),label+' changed size')
+      seen.set(pose,scale)
+      assert.ok(Number.isInteger(height)&&height>=0,label+' invalid height')
+      if(id!==6&&y===0)assert.equal(height,0,label+' lost ground contact')
+    }
+  }
+})
+
+test('the support foot stays planted from chamber to extension and back',()=>{
+  // Sole centers in source pixels, measured independently of the stage.
+  const kicks=[
+    [1,78,164,{23:11,24:1,11:12,40:-3}],
+    [3,228,280,{23:-4,24:-12,11:-8,40:-10}],
+    [5,196,275,{23:-1,24:-8,11:-1,40:-21}],
+    [7,283,307,{23:-12,24:-13}]
+  ]
+  for(const [id,from,to,sole] of kicks){
+    const marks=[]
+    for(let u=from;u<to;u++){
+      const f=form(id,u/384,Math.round(u*length/384))
+      assert.equal(f.height,0)
+      marks.push(f.x+sole[f.pose]*f.scale)
+    }
+    assert.ok(Math.max(...marks)-Math.min(...marks)<=1,Riot.fighters[id].name+' sliding heel')
+  }
 })
 
 test('scrubbing title routines is deterministic and reduced motion holds the rest pose',()=>{

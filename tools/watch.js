@@ -19,7 +19,10 @@
     const title=$('name').textContent
     document.title='Rift Riot • '+title
     if(menu.contains(document.activeElement))menu.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
-    if(version.textContent==='v17'){
+    if(version.textContent==='v18'){
+      $('arenaTitle').textContent='Warm-ups'
+      $('chapters').setAttribute('aria-label','Compare the two versions of a warm-up')
+    }else if(version.textContent==='v17'){
       $('arenaTitle').textContent='Chapters'
       $('chapters').setAttribute('aria-label','Jump to a warm-up, team select or Neon Ward')
     }else if(version.textContent==='v16'){

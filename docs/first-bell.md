@@ -1,4 +1,4 @@
-# First Bell · v17
+# First Bell and On Model · v17–v18
 
 [Play](https://davi-maciel.github.io/rift-riot/) · [Watch the ten chapters](https://davi-maciel.github.io/rift-riot/demos/#v17) · [Try local versus](https://davi-maciel.github.io/rift-riot/#versus) · [Invite a friend](https://davi-maciel.github.io/rift-riot/#online)
 
@@ -20,6 +20,14 @@ Leave the menu open to watch all eight fighters warm up. Each takes four bars of
 | 0:58 | Hex | A floating seal separates, spirals around the hands and comes back together |
 | 1:06 | Team select | Two independent cursors and six assist picks |
 | 1:16 | Neon Ward | A projectile clash, assists, Wild Hunt and Supernova on the street and on TV |
+
+### Comparing the warm-ups
+
+[On Model · v18](https://davi-maciel.github.io/rift-riot/demos/#v18) plays all eight routines at 60 fps. Each side shows the same instant with the same crop. Watch Kairo switch from a crouch to a floor strike at **0:03**, Nyx balance on one leg at **0:10** and Volt tuck into a flip at **0:46**. The left half uses [the original title animation](https://github.com/davi-maciel/rift-riot/tree/56ea2d744c0eb4f094489f8fae034c6aa8d07525). The right half uses the updated drawings and timing. The [recorder](../tools/onmodel.cjs) hides the menu and keeps the original title track.
+
+The sprite sheets fit different poses into boxes of different heights. The title now sizes each drawing against the fighter’s head, shoulders and limbs. A high kick can reach higher, and a crouch can get lower, without resizing the torso. The standing heel stays planted during kicks. During a jump the body follows the arc and the feet can tuck up beneath it. Combat sprites and hitboxes are unchanged.
+
+The [browser check](../tools/homecheck.cjs) counts opaque pixels in each pose before the stage and effects are added. A sudden change flags a drawing for review. For example, Kairo’s floor strike used to cover **109%** more pixels than the preceding crouch. The difference is now **7%**. The check leaves room for a cape opening or a limb swinging toward the camera.
 
 ### Menu references
 

@@ -12,7 +12,7 @@ A three-on-three arcade fighter with eight voiced fighters, eight evolving arena
 
 ## First Bell
 
-- [Eight warm-ups](docs/first-bell.md) play across eight live stages. The menu stays active during every drill. For a still title, choose **Motion → Reduced** in the pause menu.
+- [Eight warm-ups](docs/first-bell.md) play across eight live stages. [Watch the original and revised drills side by side](https://davi-maciel.github.io/rift-riot/demos/#v18). The menu stays active during every drill. For a still title, choose **Motion → Reduced** in the pause menu.
 - [Team Select](docs/first-bell/assist.webp) puts the two players on either side of a single grid. Pick a fighter and choose the job you want them to do when called. The same selection works in solo modes, local versus and online.
 - [Super Neon](https://davi-maciel.github.io/rift-riot/demos/ward.html#snes) broadcasts the fight from the street in Neon Ward. Pause and switch between **TV feed** and **In arena** to compare the same moment.
 - Connect a DualShock 4 and tap the D-pad while the game has focus. **Auto** shows PlayStation symbols for recognized Sony pads. **R3** or **P** opens Controls if you want to pin a layout.
@@ -228,6 +228,7 @@ Lessons 7 and 8 feature a command move and a special-to-hyper combo for the curr
 | [v15 · Link Up](demos/Rift%20Riot%20v15%20-%20Link%20Up.mp4) | Invite walkthrough and highlights from eight online test fights on the rebuilt stages | 96.75 seconds with all eight themes, voices and fight sounds |
 | [v16 · Showtime](demos/Rift%20Riot%20v16%20-%20Showtime.mp4) | Shared draft, an online knockout, Midnight Masque and 24 solo hypers with PS4 notation | 98.15 seconds with the stage band, voices and per-move effects |
 | [v17 · First Bell](demos/Rift%20Riot%20v17%20-%20First%20Bell.mp4) | Eight title drills, a two-player draft with six assist choices and a live Super Neon broadcast | 86.4 seconds with the title, team and Neon Ward music, voices and effects |
+| [v18 · On Model](demos/Rift%20Riot%20v18%20-%20On%20Model.mp4) | Eight synchronized pairs of warm-ups showing the changes in proportions, footwork and jump arcs | 66.27 seconds with the original title theme |
 
 The original [root video](Rift%20Riot%20-%20Gameplay.mp4) remains a byte-for-byte match for v02. Each new recording or remix receives a fresh number in `demos/`. Open [the archive](demos/index.html) to switch between recordings, jump to a scene or loop the same location in two versions. The second video starts muted. For v04, select **Finales** and then an arena to see the closing view.
 
@@ -261,9 +262,10 @@ Local play works offline. [Online rooms](ONLINE.md) use WebRTC and Poki Netlib. 
 
 - `npm start` serves the [game](http://127.0.0.1:4173), [In Focus](http://127.0.0.1:4173/demos/models.html), [In Transit](http://127.0.0.1:4173/demos/transit.html#orbit-break/jump-gate), [Light Lab](http://127.0.0.1:4173/demos/lighting.html), [v09 comparison](http://127.0.0.1:4173/demos/orbit.html#blind) and [replay archive](http://127.0.0.1:4173/demos/) on loopback.
 - `npm test` checks combat, replays, rollback, room handshakes, audio timing, 3D attachments, moving joints, stage transitions and the model catalog without using the network.
-- `npm run site` prepares the playable web build in `build/site`. Include `-- --demo` for the v17, v16 and v15 player, then run `npm run archivecheck -- --site` to check it. `npm run netlib` rebuilds the pinned browser library after `npm install`.
+- `npm run site` prepares the playable web build in `build/site`. Include `-- --demo` for the v15–v18 player, then run `npm run archivecheck -- --site` to check it. `npm run netlib` rebuilds the pinned browser library after `npm install`.
 - `npm run onlinecheck -- --public --full` plays through the deployed game with two isolated browser sessions and checks that a third player cannot enter. [More network checks](ONLINE.md#verification).
 - `npm run demo -- --firstbell --review` renders a private 720p60 preview with chapter markers. Omit `--review` to publish the next free number in the local archive.
+- `npm run demo -- --onmodel --review` compares the warm-ups against the original First Bell animation. The recorder reads commit `56ea2d7` from local Git history. `node tools/homecheck.cjs` checks the drawings, foot placement and jump arcs in Chrome.
 - `npm run demo -- --online` records a fresh numbered *Link Up* from the v15 matches. Add `--review` to render without publishing.
 - `npm run balance` runs 3,000 CPU matches with the teams switching sides. Use `npm run balance -- 100` for a shorter 100-pair run. The output compares team and lead win rates under CPU play.
 - `npm run art` rebuilds the fighter atlases, portraits, cover, pixel effects and archive textures from the archived sources.

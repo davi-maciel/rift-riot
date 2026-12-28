@@ -35,33 +35,36 @@ async function check(){
     const button=id=>'#versions button:has(small:has-text("'+id+'"))'
     const cue=label=>'#chapters button:has-text("'+label+'")'
     const bell=clips.some(r=>r.version===17&&r.name==='First Bell')
-    async function firstBell(){
-      const movie=await page.evaluate(()=>riotArchive.find(r=>r.version==='v17'))
-      assert.equal(await active(),'v17')
-      assert.equal(await page.locator('#name').textContent(),'First Bell')
-      assert.equal(await page.locator('#live').getAttribute('href'),'ward.html#snes')
-      assert.match(await page.locator('#first a[download]').getAttribute('href'),/v17/)
-      assert.equal(await page.locator('#chapters button').count(),10)
+    const model=clips.some(r=>r.version===18&&r.name==='On Model')
+    async function warmups(version){
+      const paired=version==='v18',count=paired?8:10
+      const movie=await page.evaluate(v=>riotArchive.find(r=>r.version===v),version)
+      assert.equal(await active(),version)
+      assert.equal(await page.locator('#name').textContent(),paired?'On Model':'First Bell')
+      if(paired)assert.equal(await page.locator('#live').isVisible(),false)
+      else assert.equal(await page.locator('#live').getAttribute('href'),'ward.html#snes')
+      assert.equal(await page.locator('#first a[download]').getAttribute('href'),movie.url)
+      assert.equal(await page.locator('#chapters button').count(),count)
       for(const id of ['#jumpMode','#specials','#scenes'])assert.equal(await page.locator(id).isVisible(),false)
-      assert.deepEqual(movie.cues.map(c=>c.label),['Kairo','Nyx','Akari','Zuri','Brass','Volt','Rook','Hex','Team select','Neon Ward'])
-      assert.deepEqual(movie.cues.map(c=>c.detail),['Shadowboxing','High and low kicks','Open hand kata','Rhythm kicks','Piston calibration','Tuck jumps','Tiger stance','Floating seal','Assist types','Super Neon'])
-      assert.ok(Math.abs(movie.length-86.4)<.05)
+      assert.deepEqual(movie.cues.map(c=>c.label),['Kairo','Nyx','Akari','Zuri','Brass','Volt','Rook','Hex','Team select','Neon Ward'].slice(0,count))
+      assert.deepEqual(movie.cues.map(c=>c.detail),['Shadowboxing','High and low kicks','Open hand kata','Rhythm kicks','Piston calibration','Tuck jumps','Tiger stance','Floating seal','Assist types','Super Neon'].slice(0,count))
+      assert.ok(Math.abs(movie.length-(paired?3976/60:86.4))<.05)
       for(const [i,ch] of movie.cues.entries()){
         const start=i<9?i*497:4562
         assert.ok(Math.abs(ch.time*60-start)<.1)
         assert.ok(Math.abs(ch.end-(movie.cues[i+1]?.time??movie.length))<.05)
         const jump=page.locator('#chapters button').nth(i)
         assert.equal(await jump.locator('span').textContent(),ch.detail)
-        assert.ok((await jump.getAttribute('style')).includes('posters/v17-'+(i+1)+'.webp'))
+        assert.ok((await jump.getAttribute('style')).includes('posters/'+version+'-'+(i+1)+'.webp'))
         await jump.click()
-        await page.waitForFunction(({i,time})=>{
+        await page.waitForFunction(({i,time,paired})=>{
           const v=document.querySelector('video')
-          return !v.paused&&!v.seeking&&v.videoWidth===1280&&v.videoHeight===720&&v.currentTime>=time-.015&&
+          return !v.paused&&!v.seeking&&v.videoWidth===(paired?1536:1280)&&v.videoHeight===(paired?864:720)&&v.currentTime>=time-.015&&
             v.currentTime<time+1.8&&document.querySelectorAll('#chapters button')[i].hasAttribute('aria-current')
-        },{i,time:ch.time})
+        },{i,time:ch.time,paired})
       }
       await page.locator('#first video').evaluate(v=>v.pause())
-      console.log('Verified First Bell playback, eight warm-ups, team select and Super Neon')
+      console.log('Verified '+version+' playback and '+count+' chapter jumps')
     }
     async function showtime(){
       const movie=await page.evaluate(()=>riotArchive.find(r=>r.version==='v16'))
@@ -105,6 +108,11 @@ async function check(){
         for(const width of [320,390,768,991,1100,1440]){
           await page.setViewportSize({width,height:840})
           await page.waitForFunction(()=>document.body.scrollWidth<=innerWidth+1)
+          assert.ok(await page.evaluate(()=>{
+            const menu=document.querySelector('#versions button:last-child').getBoundingClientRect()
+            const links=document.querySelector('.more').getBoundingClientRect()
+            return menu.right<=links.left||menu.bottom<=links.top
+          }),'Replay links overlap the last recording at '+width)
           assert.ok(await page.locator('#chapters small').evaluateAll(items=>items.every(e=>e.offsetHeight<24)))
           assert.ok(await page.locator('#chapters button').evaluateAll(items=>items.every(e=>e.scrollWidth<=e.clientWidth+1)))
           if([320,390,991,1440].includes(width))await shot(name+'-'+width)
@@ -113,15 +121,20 @@ async function check(){
       await page.goto(root+'demos/')
       await meta()
       await page.evaluate(()=>document.fonts.ready)
-      const featured=[bell&&'v17',show&&'v16','v15'].filter(Boolean)
+      const featured=[model&&'v18',bell&&'v17',show&&'v16','v15'].filter(Boolean)
       assert.deepEqual(await page.evaluate(()=>window.riotArchive.map(r=>r.version)),featured)
       assert.equal(await active(),featured[0])
       assert.ok(await page.locator(button('v15')).isVisible())
       assert.equal(await page.locator('.more a[href="ward.html"]').count(),1)
       assert.equal(await page.locator('.more a[href*="github.com/davi-maciel/rift-riot/tree/main/demos"]').count(),1)
+      if(model){
+        await layouts('on-model')
+        await warmups('v18')
+        await page.click(button('v17'));await meta()
+      }
       if(bell){
         await layouts('first-bell')
-        await firstBell()
+        await warmups('v17')
         await page.click('#live')
         await page.waitForSelector('#loader[hidden]',{state:'attached'})
         assert.equal(new URL(page.url()).hash,'#snes')
@@ -132,7 +145,7 @@ async function check(){
         assert.equal(await active(),'v17')
         await page.locator(button('v17')).focus()
         await page.keyboard.press('ArrowRight')
-        assert.equal(await active(),featured[1])
+        assert.equal(await active(),featured[featured.indexOf('v17')+1])
         await meta()
       }
       if(show){
@@ -188,10 +201,23 @@ async function check(){
     await page.evaluate(()=>document.fonts.ready)
     assert.equal(await page.locator('#versions button').count(),clips.length)
     await shot('library')
+    if(model){
+      if(clips.at(-1).version===18)assert.equal(await active(),'v18')
+      await page.click(button('v18'));await meta()
+      await warmups('v18')
+      await page.click('#compare');await meta(true)
+      assert.equal(await active(),'v18 / v17')
+      assert.equal(await page.locator('#arenaTitle').textContent(),'Shared fighters')
+      assert.equal(await page.locator('#chapters button').count(),8)
+      await page.click(cue('Volt'))
+      await page.waitForFunction(()=>[...document.querySelectorAll('video')].every(v=>
+        !v.paused&&!v.seeking&&Math.abs(v.currentTime-5*497/60)<1.5))
+      await page.click('#compare')
+    }
     if(bell){
       if(clips.at(-1).version===17)assert.equal(await active(),'v17')
       await page.click(button('v17'));await meta()
-      await firstBell()
+      await warmups('v17')
       await page.click('#compare');await meta(true)
       assert.equal(await active(),'v17 / v16')
       assert.equal(await page.locator('#arenaTitle').textContent(),'Shared fighters')

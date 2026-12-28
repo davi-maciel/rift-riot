@@ -2,6 +2,12 @@
 
 The current pass covers the controls, animation, combat and stage requests. Checked items have an implementation and a verification pass.
 
+## On Model · v18
+
+- [x] Keep the scale consistent across all eight [title warm-ups](docs/first-bell.md#comparing-the-warm-ups). Recheck planted kicks, airborne tucks, landings, glove and boot effects and clearance from the menu.
+- [x] Add [tests for repeated drawings and heel placement](tests/forms.test.cjs) and [browser checks for sudden changes in size and flight](tools/homecheck.cjs).
+- [x] Record [On Model](demos/index.html#v18) with the original and updated routines on one clock. Decode all 3,976 frames, verify all 18 video checksums and check playback, chapter jumps and desktop and mobile layouts.
+
 ## First Bell · v17
 
 - [x] Choreograph [eight warm-ups](docs/first-bell.md) around the title theme. Check all eight scenes, the first fight, immediate input, camera framing and a still option.

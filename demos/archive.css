@@ -105,7 +105,7 @@ h3:before{content:"";display:inline-block;width:5px;height:14px;transform:skewX(
 .first-bell #chapters small{flex:none;white-space:nowrap}
 .first-bell #chapters button:focus-visible{z-index:1}
 @media(min-width:991px){
-  .first-bell:not(.featured) #chapters{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .first-bell:not(.featured) #chapters:has(button:nth-child(10)){grid-template-columns:repeat(5,minmax(0,1fr))}
   .first-bell:not(.featured) #chapters button{min-height:72px;padding:6px 9px}
 }
 @media(max-width:990px){
