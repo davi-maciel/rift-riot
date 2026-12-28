@@ -26,7 +26,7 @@ canvas{display:block;width:100%;height:100%;outline:none}
 #loader i{height:100%;display:block;background:#ffcf21;width:0}
 #touch{display:none}
 @media (pointer:coarse){
-  body.fighting #touch{
+  body.fighting:not(.leaving) #touch{
     --size:min(6.9vw,13dvh,76px);--gap:min(.78vw,1.25dvh,9px);
     --deck:calc(3 * var(--size) + 2 * var(--gap));--base:max(10.4dvh,env(safe-area-inset-bottom));
     --left:max(1.8vw,env(safe-area-inset-left));--right:max(1.8vw,env(safe-area-inset-right));
@@ -65,6 +65,32 @@ canvas{display:block;width:100%;height:100%;outline:none}
 #invite h2{margin:0;font:italic 29px ImpactFace,sans-serif;text-transform:uppercase}
 #invite input{font:16px Tech,sans-serif;background:#080821;color:#49edff;padding:12px;width:100%;border:1px solid #a7bdff;user-select:all;-webkit-user-select:all;touch-action:auto}
 #invite button{margin-top:20px;padding:7px 30px;background:#ffce29;border:0;color:#080821;font:italic 19px ImpactFace,sans-serif;text-transform:uppercase;cursor:pointer}
+#nickname{width:min(91vw,464px);border:2px solid #49edff;background:linear-gradient(125deg,#11103a,#19174d);color:#fffaec;padding:clamp(14px,3.5dvh,26px);box-shadow:-6px 6px #ff4862;overflow:auto;touch-action:pan-y}
+#nickname::backdrop{background:#040420db}
+#nickname h2{margin:0;font:italic 29px ImpactFace,sans-serif;text-transform:uppercase}
+#nickname p{margin:6px 0 12px;font:17px Condensed,sans-serif}
+#nickname label{position:relative;display:block}
+#nickname input{font:20px Tech,sans-serif;background:#07061c;color:#49edff;padding:10px 76px 10px 12px;width:100%;border:1px solid #505790;user-select:text;-webkit-user-select:text;touch-action:auto}
+#nickname input:focus{outline:2px solid #49edff}
+#nickname output{position:absolute;top:50%;transform:translateY(-50%);right:12px;color:#a4aedc;font:14px Tech,sans-serif}
+.name-actions{margin-top:18px;display:flex;gap:10px}
+#nickname button{border:0;color:#fff7dd;background:#29285a;font:italic 17px ImpactFace,sans-serif;text-transform:uppercase;min-height:36px;padding:5px 16px;cursor:pointer}
+.name-actions button:first-child{flex:1}
+#nickname button[value=save]:enabled{background:#ffce29;color:#080821}
+#nickname button:disabled{opacity:.5}
+#nickname button:focus-visible{outline:2px solid #49edff;outline-offset:2px}
+#letters:not([hidden]){margin-top:13px;display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+#letters:not([hidden])+.name-actions{margin-top:10px}
+#letters button{padding:2px 0;font:15px Tech,sans-serif;min-height:28px}
+#letters button.on{background:#ffce29;color:#080821}
+#letters small{grid-column:1/-1;margin-top:2px;font:14px Condensed,sans-serif}
+@media(max-height:410px){
+  #nickname h2{font-size:20px}
+  #nickname p{display:none}
+  #nickname label{margin-top:8px}
+  #nickname input{padding:6px 76px 6px 12px}
+  #letters button{min-height:21px}
+}
 </style>
 </head>
 <body>
@@ -79,6 +105,21 @@ canvas{display:block;width:100%;height:100%;outline:none}
     <p>Send this link to one friend. Keep the game open while they join.</p>
     <input type="text" aria-label="Private invite link" readonly spellcheck="false">
     <button>Done</button>
+  </form>
+</dialog>
+<dialog id="nickname" aria-labelledby="nickname-title">
+  <form method="dialog">
+    <h2 id="nickname-title">Your name</h2>
+    <p>Choose the name your rivals will see.</p>
+    <label>
+      <input type="text" maxlength="28" aria-label="Player name" aria-describedby="name-length" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done">
+      <output id="name-length"></output>
+    </label>
+    <div id="letters" hidden aria-label="Controller keyboard"></div>
+    <div class="name-actions">
+      <button value="save">Save name</button>
+      <button type="button" value="cancel">Cancel</button>
+    </div>
   </form>
 </dialog>
 <script>
@@ -504,10 +545,10 @@ globalThis.Riot = {}
       flash:0,inv:0,walk:0,stride:0,planted:true,stepAt:-60,crouch:false,jumps:0,superJump:false,wallSpring:false,rose:false,ice:0,airdash:0,dash:0,enter:0,flight:null,invThrow:0,
       shadow:[],hurt:0,lock:0,bounce:false,exit:0,home:0}
   }
-  function team(ids,side,assists){
+  function team(ids,side,assists,meter){
     const units=ids.map(id=>member(id,side,side?606:354,assists?.[side]?.[id]))
     units[0].role='point'
-    return {units,side,meter:1,buttons:0,old:0,queue:[],history:[],combo:0,airHits:0,damage:0,best:0,
+    return {units,side,meter,buttons:0,old:0,queue:[],history:[],combo:0,airHits:0,damage:0,best:0,
       recent:0,readout:0,comboTime:0,call:'',callTime:0,tagLock:0,assistLock:0,
       lastMove:null,route:[],lead:ids[0],up:0,downAt:-100,high:false,inputLog:[],throwAt:-100,resetUsed:false,launched:false,
       backSince:null,lowSince:null,backCharge:-1,lowCharge:-1,pair:null}
@@ -641,13 +682,15 @@ globalThis.Riot = {}
     }
   }
   class Match{
-    constructor({p1=[0,1,2],p2=[4,3,5],stage=0,training=false,skip=false,seed=1234,assists}={}){
+    constructor({p1=[0,1,2],p2=[4,3,5],stage=0,training=false,skip=false,seed=1234,assists,seconds=99,startingMeter=1}={}){
       this.stage=stage;this.scene=new Scene(stage)
       this.seed=seed>>>0
       this.training=training
-      this.teams=[team(p1,0,assists),team(p2,1,assists)]
-      if(training)this.teams.forEach(t=>t.meter=5)
-      this.clock=99*60
+      const meter=training?5:startingMeter
+      this.teams=[team(p1,0,assists,meter),team(p2,1,assists,meter)]
+      // A stopped clock remains distinct from time up (0). Untimed
+      // matches still have normal damage, meter, knockouts and scoring.
+      this.clock=seconds===0?-1:seconds*60
       this.frame=0;this.tick=0;this.intro=skip||training?0:102
       this.freeze=0;this.cinema=null;this.ko=0;this.winner=null;this.done=false
       this.shots=[];this.fx=[];this.sounds=[];this.clinch=null
@@ -2521,7 +2564,7 @@ globalThis.Riot = {}
       c.restore()
       const align=side?'right':'left'
       this.big(f.def.name,x(75),14.3,15.8,cream,align,3)
-      this.text(tag,x(237),15,9,col,side?'left':'right','Tech',0,2.5)
+      this.text(tag,x(237),15,9,col,side?'left':'right','Tech',0,2.5,108)
       for(let i=1;i<=2;i++){
         const u=t.units[i],l=69+(i-1)*102
         this.label(u.hp?u.def.name:'K.O.',x(l+28),49.2,8.5,u.hp?cream:'#d68086',align)
@@ -2549,8 +2592,8 @@ globalThis.Riot = {}
       this.sideHUD(g,g.teams[0],labels[0]);this.sideHUD(g,g.teams[1],labels[1])
       this.poly([284,12,356,12,347,42,320,54,293,42],ink)
       this.bar(293,10,53,2,gold,1)
-      if(g.training)this.text('∞',320,25,38,cream,'center','Arial',.07)
-      else this.big(String(Math.ceil(g.clock/60)).padStart(2,'0'),320,27,28,g.clock<600?pink:cream,'center',2)
+      if(g.training||g.clock<0)this.text('∞',320,25,38,cream,'center','Arial',.07)
+      else this.big(String(Math.ceil(g.clock/60)).padStart(2,'0'),320,27,28,g.clock<600?pink:cream,'center',2,46)
       this.label(g.training?'LAB':'TIME',320,46,7.8,gold,'center')
     }
     lettering(word,col){
@@ -4567,7 +4610,9 @@ globalThis.Riot = {}
       const w=this.w,{floor:f}=w,m=this.m,p=this.pass
       this.pass=2
       this.m=transform(new Array(12),0,origin,f.left-w.ox,f.y-w.oy,0,f.zoom,f.zoom,f.zoom,0,0,0)
-      fn(this)
+      // The deck is the only rig whose basis includes the fight zoom.
+      // Tag it separately from water and streets in the same render pass.
+      this.bone(-1,0,fn)
       this.m=m;this.pass=p
     }
     group(x,y,z,fn,rx=0,ry=0,rz=0,sx=1,sy=sx,sz=sx){
@@ -5521,6 +5566,9 @@ globalThis.Riot = {}
       gl_Position=clear?vec4(2.,2.,2.,1.):vec4(keySpace(location),1.);
       #else
       world=location;tex=st;local=sc*q;
+      // Keep the pitch of planks, deck panels and grates in model units.
+      // The camera is part of a deck instance's scale, not its material.
+      if(data.z<-.5)local/=floorLine.z;
       N=normalize(basis*(n/max(sc*sc,vec3(.000001)))+vec3(0.,0.,-1e-10));
       float z=1.+location.z/580.;
       vec2 p=(location.xy-lens)+(lens+cam.zw-vec2(320.,180.))*z;
@@ -5650,7 +5698,9 @@ globalThis.Riot = {}
       vec3 weights=abs(normal);
       vec2 plane=weights.y>.64?local.xz:(weights.x>.69?local.zy:local.xy);
       float id=custom.x;
-      float size=1.+world.z/580.;
+      bool deck=custom.z<-.5;
+      float materialZ=deck?world.z/floorLine.z:world.z;
+      float size=1.+materialZ/580.;
       float detailScale=sat(1.4-.14*size);
       float ndv=sat(dot(v,normal)),rim=sq(1.-ndv);
       vec3 light=normalize(key);
@@ -6459,23 +6509,27 @@ globalThis.Riot = {}
         col+=(.19*rim+metal*.11)*mix(vec3(1.,.16,.45),vec3(.08,.88,1.),flick)*(1.-illumination.z);
       }
       // The visible plane has its own roughness, streaks and edge glints.
-      if(windowPx.w>.5&&(world.z<150.||district==2&&kind==8)&&world.y>floorLine.y-10.&&normal.y<-.64){
+      if(windowPx.w>.5&&(materialZ<150.||district==2&&kind==8)&&world.y>floorLine.y-cam.w-10.*(deck?floorLine.z:1.)&&normal.y<-.64){
         float y=p.y-floorLine.y;
-        vec2 warp=vec2(n2(world.xz*.14)-.5,fbm(world.xz*.07)-.5);
+        // Undo the appropriate camera transform for each surface. A puddle
+        // stays on its slab while the reflected lights move across it.
+        float materialX=deck?320.+(world.x-floorLine.x+cam.z)/floorLine.z:world.x+.83*cam.x;
+        vec2 surface=vec2(materialX,materialZ);
+        vec2 warp=vec2(n2(surface*.14)-.5,fbm(surface*.07)-.5);
         float clear=illumination.w;
         vec3 ref=reflection(vec2(p.x,249.-5.4*abs(y+27.))+warp*vec2(5.,18.),1.65);
         if(district==2){
-          float puddle=f3(world.xz*vec2(.018,.13));
+          float puddle=f3(surface*vec2(.018,.13));
           vec2 point=vec2(p.x,203.-1.18*(y+94.))+warp*vec2(6.,28.)+vec2(0.,12.)*puddle;
           ref=reflection(point,.56+1.49*puddle);
           ref+=.17*reflection(point+vec2(0.,31.),2.42);
-          clear*=(.49+.49*puddle)*mix(.98,.5,smoothstep(190.,920.,world.z));
+          clear*=(.49+.49*puddle)*mix(.98,.5,smoothstep(190.,920.,materialZ));
         }
         col=mix(col,ref,sat(clear*(.48+warp.y*.28+.22*rim)));
         col+=clear*vec3(.24,.17,.27)*bell((y+22.)*.18);
         col+=clear*vec3(.24,.67,.9)*sq(bell((p.x-source.x)*.014))*(.66+warp.x*.51)*(1.-illumination.z)*(district==2?.29:1.);
         #ifdef CINEMA
-        if(world.z<145.)col=floorLight(col,world,p,warp,clear);
+        if(deck&&materialZ<145.)col=floorLight(col,world,p,warp,clear);
         #endif
       }
       if(district==2&&kind!=19)col*=1.-.52*mix(illumination.z,wardOutage(world),smoothstep(160.,410.,world.z));
@@ -12521,7 +12575,7 @@ globalThis.Riot = {}
     }
   }
   function clock(g){
-    const seconds=g.training?-1:max(0,min(99,ceil(g.clock/60)))
+    const seconds=g.training||g.clock<0?-1:ceil(g.clock/60)
     if(clocks[seconds])return clocks[seconds]
     const b=bitmap(34,22)
     const rim=[silver,'#7f7cec',steel,'#422f88','#293580']
@@ -12539,8 +12593,9 @@ globalThis.Riot = {}
       }
     }else{
       const label=String(seconds).padStart(2,'0')
-      type(b,label,9,6,['#8e274b'],true)
-      type(b,label,8,4,seconds<10?molten:warm,true)
+      const x=label.length===3?4:8
+      type(b,label,x+1,6,['#8e274b'],true)
+      type(b,label,x,4,seconds<10?molten:warm,true)
     }
     b.box(9,17,16,1,'#4357ce');b.box(12,18,10,1,'#5b94ff')
     b.box(15,18,4,1,gold);b.box(16,19,2,1,lemon)
@@ -12864,11 +12919,20 @@ globalThis.Riot = {}
       if((t%90)<70)b.text('ON AIR',x,109/s,dark,2/s,.5)
     }
     hud(g,t){
-      const timer=String(Math.ceil(g.clock/60)).padStart(2,'0')
+      const timer=g.training||g.clock<0?null:String(Math.ceil(g.clock/60)).padStart(2,'0')
       const b=this.image
       if(this.style===0)R.superHUD(b,g,t,this.paint.img)
       else if(this.style===1)print(b,g,timer)
       else handheld(b,g,timer)
+    }
+  }
+  function timerBadge(b,timer,x,y,fg,bg,compact=false){
+    if(timer){
+      const s=timer.length===3&&compact?1:2
+      b.text(timer,x,y+(s===1?3:0),fg,s,.5)
+    }else for(const d of [-1,1]){
+      b.oval(x+d*3,y+5,4,3,fg)
+      b.oval(x+d*3,y+5,2,1,bg)
     }
   }
   function print(b,g,timer){
@@ -12901,7 +12965,7 @@ globalThis.Riot = {}
     }
     b.poly(ink,139,2,181,2,184,10,160,27,136,10)
     b.poly(blood,143,3,177,3,180,10,160,24,140,10)
-    b.text(timer,160,5,ivory,2,.5)
+    timerBadge(b,timer,160,5,ivory,blood)
     b.box(145,133,30,9,blood);b.text('ON AIR',160,135,ivory,1,.5)
   }
   function handheld(b,g,timer){
@@ -12925,7 +12989,7 @@ globalThis.Riot = {}
         b.text(team.combo+' HIT',x(4),18,paper,1,side)
       }
     }
-    b.box(71,1,18,14,black);b.text(timer,80,3,paper,2,.5)
+    b.box(71,1,18,14,black);timerBadge(b,timer,80,3,paper,black,true)
     b.box(68,65,24,7,black);b.text('LIVE',80,66,paper,1,.5)
   }
   // Sightseeing and stage previews have no competitors. Show a short local
@@ -13565,8 +13629,13 @@ globalThis.Riot = {}
     w.params.illumination[1]=level
     blocks(s,w);wires(s,w)
     for(let d of [-1,1])for(let i=0;i<4;i++)market(s,w,d,i)
-    s.plane(()=>{
-      s.box(0,2,1800,5136,4,3320,0x101429,MAT.TILE)
+    // The side street belongs to the shops and traffic. At the walls the
+    // fight camera corrects X as it widens, which would drag the entire
+    // intersection across the stationary storefronts. Use the same lens
+    // and ground height as the car wheels, still in the reflection pass.
+    s.layer(2,()=>s.at(320,road(0),0,()=>{
+      // Extend under the curb even at the widest framing (175 * 2/3).
+      s.box(0,2,1800,5136,4,3424,0x101429,MAT.TILE)
       for(let d of [-1,1]){
         s.box(213*d,-.42,1632,12,1.06,2721,0x928391,GRATE)
         for(let j=0;j<33;j++){
@@ -13583,7 +13652,7 @@ globalThis.Riot = {}
         const k=mod(t*2.24+hash(i),1),x=hash(i+331)*1129-571
         s.light(x,-2,527*hash(i*73)-85,k*14,3*k,ice,.55*(1-k),0,6)
       }
-    })
+    }))
     traffic(s,w)
     if(alarm>.01){
       for(let d of [-1,1]){
@@ -18193,13 +18262,45 @@ globalThis.Riot = {}
     }
     if(s===5)for(let n=-3;n<=3;n++)p.poly([x,-16,x+56*n+34,276,x+56*n-24,276],'#8dddff16')
   }
+  // Use the same perspective divide as the solid shader. A linear tangent
+  // at the centre of a long road misses its near end by over 70 pixels.
+  function ground(w,x,y,z){
+    const k=focal/(focal+z)
+    return [320+(x-320)*k+w.ox,axis+(y-axis)*k+w.oy]
+  }
   function floor(c,p,w){
     const {left,y,zoom}=w.floor
-    const end=axis+(y-axis)/(1+139*zoom/focal)
+    const at=(x,z)=>ground(w,left-w.ox+x*zoom,y-w.oy,z*zoom)
+    const end=at(0,139)[1]
     const col=[0x6b475a,0x342346,0x35234c,0x646147,0x164258,0x263253,0x483768,0x393354][w.s]
     p.rect(0,end,640,167,p.grad(0,end,0,360,color(shade(col,1.23)),color(col),color(shade(col,.64))))
-    for(let i=-12;i<=12;i++)p.poly([left+i*51*zoom,end,left+i*75*zoom,y+77],'#10102487',.68)
-    for(let z of [138,98,33,-35,-95])p.rect(0,axis+(y-axis)/(1+z*zoom/focal),640,.78,'#13153083')
+    for(let i=-12;i<=12;i++)p.poly([...at(i*63,139),...at(i*63,-240)],'#10102487',.68)
+    for(let z of [138,98,33,-35,-95])p.rect(0,at(0,z)[1],640,.78,'#13153083')
+  }
+  function road(p,w,a,j,css){
+    const x=a[j+3],y=a[j+7]-a[j+5]*.5,z=a[j+11],dx=a[j]*.5,dz=a[j+10]*.5
+    const at=(u,v)=>ground(w,x+u,y,z+v)
+    const far=at(-dx,dz),near=at(-dx,-dz)
+    if(a[j+15]===MAT.TILE){
+      const fade=1-.83*w.params.illumination[2]
+      const paint=c=>color(shade(c,fade))
+      p.rect(0,far[1],640,near[1]-far[1],p.grad(0,far[1],0,near[1],
+        paint(0x153860),paint(0x164372),paint(0x1b2850),paint(0x391e49)))
+      for(let i=-13;i<=13;i++)p.poly([...at(i*47,dz),...at(i*47,-dz)],'#080e2c69',.57)
+      for(let i=3;i<53;i++)p.rect(0,at(0,i*32-z)[1],640,.63,'#5089bc41')
+    }else p.poly([...far,...at(dx,dz),...at(dx,-dz),...near],css)
+  }
+  // Stop the underground part of each storefront and the distant rail
+  // supports at the pavement. The street spans many painter depths.
+  function streetProp(c,p,w,item){
+    const {b,j,z}=item,a=b.data,h=w.floor.y-w.oy
+    const r=(abs(a[j+4])+abs(a[j+5])+abs(a[j+6]))*.5
+    if(a[j+7]-r>=h)return
+    if(a[j+7]+r<=h)return draw(p,c,w,item)
+    c.save()
+    c.beginPath();c.rect(0,0,640,ground(w,0,h,z)[1]);c.clip()
+    draw(p,c,w,item)
+    c.restore()
   }
   const linear=new Set(['bar','drum','hub','tip','bell','taper','flutedColumn','sponge','funnel','seabedVent','guideRoller'])
   const boxes=new Set(['cut','box','pod','cloth','fall'])
@@ -18365,6 +18466,8 @@ globalThis.Riot = {}
     if(w.s===2)base=shade(base,1-w.params.illumination[2]*.78)
     if(!lit.has(k)&&z>180)base=tint(base,hue(w.params.haze,0),min(.62,z*w.params.haze[3]*.47))
     let css=color(base)
+    if(w.s===2&&b.pass===2&&n==='box'&&a[j+18]>=0&&
+      (k===MAT.TILE||k===MAT.PAINT||k===MAT.GRATE))return road(p,w,a,j,css)
     if(w.s===3){
       if(courses[n]||hand.has(n)||n==='jewel'&&sx>7)return titanRelief(c,item,w,base)
       if(n==='pod'&&sx>17){
@@ -18559,7 +18662,9 @@ globalThis.Riot = {}
       for(let i=0;i<b.count;i++){
         const j=S.stride*i,a=b.data,z=a[j+11]
         if(z< -444)continue
-        if(b.pass===2&&b.model.name==='box'&&a[j]>740&&a[j+10]>187&&a[j+15]!==MAT.SEA&&a[j+15]!==MAT.LAGOON)continue
+        // Only the fighting deck gets a replacement grid. Keep the road
+        // behind it, and test dimensions before the fight zoom is applied.
+        if(a[j+18]<0&&b.model.name==='box'&&a[j]>740*w.z&&a[j+10]>187*w.z)continue
         const curve=b.model.curve
         if(curve){
           // A long arm can pass behind the head, curl toward camera and
@@ -18576,6 +18681,7 @@ globalThis.Riot = {}
         }else{
           const item=list[items.length]||(list[items.length]={})
           item.b=b;item.j=j;item.z=z;item.depth=z;item.start=0;item.end=-1
+          if(w.s===2&&b.pass===2&&a[j+15]===MAT.TILE&&a[j+18]>=0)item.depth=z+a[j+10]*.5
           if(w.s===3&&!titanOrder(item))continue
           // Each turning ring passes both in front of and behind the
           // stone it carries. Split where the ring crosses its centre depth.
@@ -18604,7 +18710,8 @@ globalThis.Riot = {}
     c.lineCap='round'
     for(const item of items){
       if(!painted&&item.depth<=141*w.z){floor(c,p,w);painted=true}
-      draw(p,c,w,item)
+      if(w.s===2&&item.b.pass===0)streetProp(c,p,w,item)
+      else draw(p,c,w,item)
     }
     if(!painted)floor(c,p,w)
   }
@@ -19901,8 +20008,14 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
           return
         }
         const drafting=a.screen==='select'&&a.selection
-        let cmd=(a.screen==='fight'?gameKeys:menuKeys)[code]
+        let cmd=(a.screen==='fight'&&!a.online?.leaving?gameKeys:menuKeys)[code]
+        if(a.online?.leaving&&code==='KeyP')cmd='back'
+        else if(a.online&&a.screen==='fight'){
+          if(code==='Backspace')cmd='leave'
+          if(code==='Escape'&&a.online.pause?.pending)cmd='decline'
+        }
         if(code==='KeyG'&&a.screen!=='fight')cmd=menuG[a.screen]
+        if(code==='KeyR'&&a.screen==='room')cmd='rules'
         if(drafting&&code==='Digit4')cmd='guide'
         if(drafting&&code==='Digit5')cmd='random'
         if(!cmd&&!keyBit[0][code]&&!keyBit[1][code])return
@@ -20069,10 +20182,10 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
       const update=e=>{
         e.preventDefault()
         const el=document.elementFromPoint(e.clientX,e.clientY)
-        if(el?.dataset.id==='pause'&&e.type==='pointerdown')return this.a.command('pause')
         const id=e.pointerId
         if(e.type==='pointerdown'){
           this.last='touch'
+          if(el?.dataset.id==='pause')return this.a.command('pause')
           if(stick.contains(el))this.moving.add(id)
           if(root.hasPointerCapture(id)===false&&e.isTrusted)root.setPointerCapture(id)
         }else if(!(id in this.touch))return
@@ -20172,11 +20285,19 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
         }
         if(!press||a.online&&i)return
         a.unlock()
+        if(a.screen==='lobby'&&document.querySelector('#nickname')?.open){
+          a.online.namePad?.(press)
+          return
+        }
         if(a.screen==='lobby'&&document.querySelector('#invite')?.open){
           if(press&(B.lk|B.hk|32768))a.online.closeDialog()
           return
         }
-        if(a.screen==='select'&&a.selection){
+        if(a.online?.leaving){
+          if(press&(B.hk|32768|65536))a.command('stay')
+          else if(press&B.lk)a.command('ok')
+          else for(const k of ['up','down','left','right'])if(press&B[k]){a.command(k);break}
+        }else if(a.screen==='select'&&a.selection){
           const seat=a.online?a.side:side
           for(const k of ['up','down','left','right'])if(press&B[k]){a.command(k,undefined,seat);break}
           if(press&B.hk)a.command('back',undefined,seat)
@@ -20186,7 +20307,7 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
           else if(press&B.grab)a.command('mute')
         }else if(a.screen==='fight'){
           if(press&32768)a.command('pause')
-          if(press&65536)a.command('reset')
+          if(press&65536)a.command(a.online?.pause?.state==='asked'?'decline':a.online?'leave':'reset')
         }else{
           if(press&B.dash&&['home','pause','prompts'].includes(a.screen))a.command('prompts')
           else if(press&65536)a.command('studio')
@@ -20200,7 +20321,7 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
           else if(press&B.skill)a.command('tour')
           else if(press&B.lp)a.command(a.screen==='stage'?'rival':'guide')
           else if(press&B.hyper&&['home','stage','tour','room'].includes(a.screen))a.command('online')
-          else if(press&B.hp&&a.screen!=='stage'&&a.screen!=='room')a.command('random')
+          else if(press&B.hp&&a.screen!=='stage')a.command(a.screen==='room'?'rules':'random')
           else for(const k of ['up','down','left','right'])if(press&B[k]){a.command(k);break}
         }
       })
@@ -20387,6 +20508,15 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
         this.glyph(key,x+width/2,y,h);x+=width
       })
       return x
+    }
+    touchFooter(items){
+      this.rect(0,332,640,28,'#07071bf7')
+      const w=640/items.length
+      items.forEach(([text,action,index],i)=>{
+        if(i)this.rect(i*w,338,1,16,'#3c3b72')
+        this.label(text,w*(i+.5),346,10.6,aqua,'center',w-12)
+        this.zone(w*i,332,w,28,action,index)
+      })
     }
     footer(items){
       this.rect(0,332,640,28,'#07071bf7')
@@ -21189,6 +21319,7 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
         }
         c.restore()
         this.big(t.units[0].def.name,side?618+dx:22-dx,254,39,cream,side?'right':'left',5,215)
+        if(a.online?.names)this.label(a.online.names[side],side?617+dx:23-dx,280,11.6,teams[side],side?'right':'left',196)
       }
       this.big(a.mode===1?'Circuit    '+(a.round+1)+'  /  '+stages.length+'     '+stages[g.stage].name:stages[g.stage].name,320,19,16.2,cream,'center',3)
       const size=this.lowFX?72:72+21*(1-fade((a.elapsed-13)/7))
@@ -21292,8 +21423,9 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
           if(a.cleared[key])this.label('Clear!',590,y,10,aqua,'right')
         })
         this.text('Press the next attack on impact. For a relay, switch while your first hyper is hitting.',31,300,11.8,cream,'left','Condensed')
-        this.label(method==='keyboard'?'Training     /     T   Next combo       G   Watch demo       R   Reset positions':
-          'Pause in training to choose a combo, watch the demo or reset positions.',31,317,10,aqua)
+        this.label(a.online?'Reverse directions when facing left. Watch individual attacks on the Moves page.':
+          method==='keyboard'?'Training     /     T   Next combo       G   Watch demo       R   Reset positions':
+          'Pause in training to choose a combo, watch the demo or reset positions.',31,317,10,aqua,'left',574)
       }else if(i===4){
         this.bar(24,89,579,87,ink+'ce')
         this.face(u.id,32,92,79,79)
@@ -21346,7 +21478,8 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
         })
         this.label('Use the Style page for air options, medium strikes, direct tags and guard counters.',30,311,10,aqua)
       }
-      this.footer([['A D','Page'],...(i===1||i===2||i===4?[['W S','Fighter']]:[]),
+      if(this.scheme==='touch')this.touchFooter([['Back','back'],...(i===1?[['Watch move','preview']]:[]),['Next page','ok']])
+      else this.footer([['A D','Page'],...(i===1||i===2||i===4?[['W S','Fighter']]:[]),
         ...(i===1?[['R','Watch move','preview']]:[]),['Enter','Next page','ok'],['Esc','Return','back']])
     }
     preview(a){
@@ -21381,7 +21514,9 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
       this.label(team?v.team.map(id=>fighters[id].name).join(' + '):effects[move.id]||category,109,321,10.5,cream,'left',216)
       this.label(t.best+(t.best===1?' hit':' hits')+'      '+v.damage+' dmg',462,321,11,gold,'right')
       this.label('Frame   '+String(g.tick).padStart(3,'0'),623,321,11,cream,'right')
-      this.footer([['A D','Move'],['W S','Fighter'],['Enter',v.paused?'Play':'Pause','ok'],
+      if(this.scheme==='touch')this.touchFooter([['Back','back'],['Prev','left'],['Next','right'],[v.paused?'Play':'Pause','ok'],
+        ...(strength?[[v.heavy?'Light':'Heavy','strength']]:[]),['Replay','random']])
+      else this.footer([['A D','Move'],['W S','Fighter'],['Enter',v.paused?'Play':'Pause','ok'],
         ['C','Step','guide'],...(strength?[['V',v.heavy?'Light':'Heavy','strength']]:[]),['R','Replay','random'],['Esc','Back','back']])
     }
     training(a){
@@ -21458,13 +21593,14 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
         this.big(t.units[0].def.name,14,264,37,cream,'left',5)
         for(let j=1;j<=2;j++)this.face(t.units[j].id,18+(j-1)*84,288,80,42)
       }
-      const title=w<0?'Draw':a.watching||a.mode===2?'Player '+(w+1)+' wins':won?(a.mode===1&&a.round===stages.length-1?'Circuit clear!':'Victory!'):'Defeat'
+      const title=w<0?'Draw':a.online?.setComplete?(won?'Set won!':'Set lost'):a.watching||a.mode===2?'Player '+(w+1)+' wins':won?(a.mode===1&&a.round===stages.length-1?'Circuit clear!':'Victory!'):'Defeat'
       this.big(title,464,70,42,won||a.mode===2?gold:cream,'center',4,271)
       this.label(stages[g.stage].name+'    /    '+(a.mode===1?'Bout '+(a.round+1)+' of '+stages.length:modes[a.mode]),461,109,10.6,aqua,'center')
       this.label('P1 best   '+g.teams[0].best+' hits      •      P2 best   '+g.teams[1].best+' hits',460,137,11,cream,'center')
       a.resultItems().forEach((name,i)=>this.option(name,363-i*5,171+i*32,181,i===a.index,i))
       if(a.online)this.setScore(a)
-      this.footer([['W S','Move'],['Enter','Select','ok'],['Esc',a.online?'Room':'Main menu','back']])
+      if(this.scheme==='touch')this.touchFooter([[a.online?'Room':'Main menu','back'],['Select','ok']])
+      else this.footer([['W S','Move'],['Enter','Select','ok'],['Esc',a.online?'Room':'Main menu','back']])
     }
     discovery(a){
       const g=a.game,at=g.scene.discoveredAt
@@ -21513,9 +21649,13 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
       this.debug=a.mode===3&&a.hitboxes
       this.lowFX=a.lowFX
       if(a.screen==='fight'||a.screen==='pause'){
-        this.fight(a.game,a.online?(a.side?['1P','YOU']:['YOU','2P']):a.watching?['CPU 1','CPU 2']:['1P',a.mode===2?'2P':a.mode===3?'LAB':'CPU'])
+        const tags=a.online?.names?.map((name,s)=>(s===a.side?'YOU  /  ':'')+name.toUpperCase())
+        this.fight(a.game,tags||(a.online?(a.side?['1P','YOU']:['YOU','2P']):a.watching?['CPU 1','CPU 2']:['1P',a.mode===2?'2P':a.mode===3?'LAB':'CPU']))
         if(a.mode===3)this.training(a)
-        if(a.screen==='pause')this.pause(a)
+        if(a.screen==='pause'){
+          if(a.online)this.onlinePause(a)
+          else this.pause(a)
+        }
         else{
           this.zone(296,6,48,48,'pause')
           if(!a.game.cinema&&!this.discovery(a)&&a.mode!==3){
@@ -22235,7 +22375,6 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
       }
       if(key!=='hover'){
         this.leaveAt=0
-        if(a.online)a.online.leaveUntil=0
       }
       if(key==='focus'){
         if(!a.online)this.pointer=side
@@ -22344,7 +22483,9 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
       this.rect(0,332,640,28,ink)
       if(a.online){
         const pick=a.pending[a.side]
-        this.footer(pick?[['WASD','Type'],['Enter','Confirm','ok'],['Esc','Back','back']]:
+        if(this.scheme==='touch')this.touchFooter(pick?[['Confirm type','ok'],['Back','back']]:
+          [['Pick','ok'],['Undo','back'],['Auto pick','random'],[d.moves[a.side]?'Close':'Moves','guide']])
+        else this.footer(pick?[['WASD','Type'],['Enter','Confirm','ok'],['Esc','Back','back']]:
           [['WASD','Move'],['Enter','Pick','ok'],['Esc','Undo','back'],['R','Auto pick','random'],['C',d.moves[a.side]?'Close':'Moves','guide']])
       }else for(const s of [0,1])this.teamControls(a,s)
     },
@@ -22354,6 +22495,7 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
       const locked=d.full(s),active=!a.online||a.side===s,denied=a.tick-d.denied[s]<42
       if(!a.online)this.zone(x,0,192,267,'focus',s)
       const role=(a.online?(active?'You   /   ':'Rival   /   '):'')+roles[list.length]
+      if(a.online?.names)this.big(a.online.names[s],mid,12,13,col,'center',3,141)
       const width=(a.online?124:90)
       this.bar(mid-width/2-3,22,width,20,ink+'d4',6)
       this.bar(mid-width/2-3,22,29,20,col,6)
@@ -22508,98 +22650,130 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
 // breathing cycle. Each successive drawing has its own hold and foot mark.
 'use strict'
 ;((R)=>{
-  const {sin,cos,round,min,max,PI}=Math
+  const {sin,cos,round,PI}=Math
   const {fade,hash,pixel}=R
   const {dot,line,oval,flare,shard,paper,bolt,swipe,palettes}=pixel
   const count=384
   const rest=-1
+  // Each drawing in the combat atlas was packed to a target bounding
+  // height. That makes a fist above the head shrink the torso, for example.
+  // Register the artwork once against each fighter's neutral model. These
+  // percentages follow the head, shoulders and limb thickness, allowing
+  // spread wings, fabric and foreshortening to change the silhouette.
+  // A drawing keeps its registration throughout every hold and repetition.
+  const framing=[1.51,1.38,1.44,1.60,1.34,1.63,1.49,1.49]
+  const registration=[
+    {0:103,3:104,4:120,5:114,8:104,9:108,10:114,14:102,22:93,26:97,36:99,37:91,38:86,42:117}, // Kairo
+    {0:109,3:106,4:118,6:125,11:112,14:114,23:107,24:110,25:108,27:102,28:119,32:100,39:95,40:113,41:106,42:118}, // Nyx
+    {0:104,3:106,4:130,8:103,14:118,22:106,28:130,31:106,36:102,37:103,38:97,44:121,45:111}, // Brass
+    {0:104,3:100,4:117,8:102,11:104,14:109,22:102,23:108,24:105,27:97,31:99,36:96,37:95,40:106,41:104,42:113,43:105,44:109,45:96,47:97}, // Zuri
+    {3:108,4:116,5:128,8:106,9:110,14:115,15:107,22:109,26:123,28:123,35:128,36:108,37:106,38:103,45:114,46:101}, // Rook
+    {0:100,3:102,8:98,11:107,14:103,15:99,22:98,23:108,24:105,36:101,40:112,44:111,46:89,47:98}, // Akari
+    {3:96,5:106,6:96,14:96,15:91,22:89,26:101,27:96,31:89,36:86,38:77,44:103,45:95,46:82,47:85}, // Hex
+    {0:104,3:103,4:121,5:121,6:103,14:112,22:104,23:112,24:113,27:105,28:120,35:90,37:95,38:95,41:112,42:126,43:108} // Volt
+  ]
+  // Stage-space foot mark and the supporting sole's x in each source
+  // drawing. Keep that contact still as the other leg extends and retracts.
+  const kicks={
+    1:[6,{23:11,24:1,11:12,40:-3,42:-3}],
+    3:[-10,{23:-4,24:-12,11:-8,40:-10}],
+    5:[-18,{23:-1,24:-8,11:-1,40:-21}],
+    7:[-20,{23:-12,24:-13}]
+  }
+  // In the air the body follows the arc. Folded legs raise the bottom
+  // edge of the drawing relative to the hips. Measurements in stage pixels.
+  const tuck=[
+    {26:36}, {27:30,41:23}, {}, {27:46,41:32,43:21},
+    {26:21}, {}, {}, {6:49,27:59,41:37,43:16}
+  ]
+  const float={3:6,5:-9,6:25,14:20,15:12,22:15,26:2,27:33,31:7,36:14,38:24,44:19,45:7,46:17,47:18}
   const forms=[
     // Kairo. Guard, two jab-cross intervals, a duck under the return,
     // then drive up from the crouch into a flaming uppercut.
     [
-      [0,rest],[55,0],[61,3],[70,22,5],[74,8,4],[81,36,2],[86,3],
-      [92,22,4],[96,37,12],[102,8,12],[107,36,8],[114,0,6],[122,3,6],
-      [136,14,8],[143,4,6],[151,38,7],[158,14,8],[164,0,4],[174,3,3],
-      [187,22,6],[192,8,3],[198,36,1],[204,37,10],[211,22,5],[216,9,8],
-      [223,14,8],[229,4,5],[236,42,2],[242,10],[255,5],[263,6],[269,4],
-      [275,38,5],[282,14,4],[293,3,1],[307,0],[319,rest]
+      [0,rest],[55,0],[61,3,4],[70,22],[74,8,1],[81,36,-5],[86,3,4],
+      [92,22],[96,37,-7],[102,8,1],[107,36,-5],[114,0],[122,3,4],
+      [136,14,5],[143,4,-6],[151,38,-5],[158,14,5],[164,0],[174,3,4],
+      [187,22],[192,8,1],[198,36,-5],[204,37,-7],[211,22],[216,9,6],
+      [223,14,5],[229,4,-6],[233,3],[236,42,2],[242,10],[255,5],[261,26,-9],[269,4,-6],
+      [275,38,-5],[282,14,5],[293,3,4],[307,0],[319,rest]
     ],
     // Nyx. Chamber and extend the same leg twice without setting it down.
     // A low gliding pass leads into a heel kick, then a wing-assisted reset.
     [
-      [0,rest],[54,14],[62,0],[70,3],[78,23,-8],[93,24,-1],[103,23,-8],
-      [111,11,-9],[127,40,5],[138,11,-9],[147,24,-1],[154,23,-8],[164,0],
-      [173,14],[181,4],[190,28],[198,39,10],[211,25,-4],[218,14],[226,23,2],
-      [235,42,14],[241,40,12],[252,41,-10],[262,23],[269,4],[276,14],
-      [284,32],[291,27],[301,6],[310,4],[318,14],[328,rest]
+      [0,rest],[54,14,-5],[62,0,-4],[70,3],[78,23],[93,24],[103,23],
+      [111,11],[127,40],[138,11],[147,24],[154,23],[164,0,-4],
+      [173,14,-5],[181,4,-7],[190,28,-6],[198,39,14],[211,25,-16],[218,14,-5],[226,23],
+      [235,42],[241,40],[252,11],[262,23],[269,14,-5],[276,4,-7],
+      [281,14,-5],[284,32],[291,27],[299,41,5],[305,6],[310,14,-5],[313,4,-7],[318,14,-5],[328,rest]
     ],
     // Brass. Brace the frame and cycle the pneumatic fists independently.
     // Two slow piston extensions, a double pump and a floor strike.
     [
-      [0,rest],[52,0],[61,44],[71,3],[79,22],[86,36,2],[94,8,2],
-      [109,36],[116,0],[126,3],[137,22],[143,37,6],[157,8,4],[165,36],
-      [176,3],[188,22],[192,8,2],[201,36],[206,22],[211,37,5],[220,36],
-      [227,3],[236,44],[246,45],[266,31],[271,38],[278,4],[291,28],
-      [300,38],[312,14],[324,0],[337,rest]
+      [0,rest],[52,0,5],[61,44],[71,3],[79,22,10],[86,36,-5],[94,8,-3],
+      [109,36,-5],[116,0,5],[126,3],[137,22,10],[143,37,-5],[157,8,-3],[165,36,-5],
+      [176,3],[188,22,10],[192,8,-3],[201,36,-5],[206,22,10],[211,37,-5],[220,36,-5],
+      [227,3],[236,44],[246,45,17],[266,31,8],[271,38,-3],[278,4,3],[291,28,-14],
+      [300,38,-3],[312,14,-3],[324,0,5],[337,rest]
     ],
     // Zuri. Footwork on the offbeats, knee lifts on the downbeats.
     // Keep the standing heel in the same spot through the high-low phrase.
     [
-      [0,rest],[49,47],[57,44],[65,0],[72,23],[84,24,9],[92,23],[100,0],
-      [107,22],[114,8],[121,22],[126,36],[132,37,3],[142,0],[151,3],
-      [160,14],[166,4],[173,42],[179,27],[188,41],[196,6],[204,4],
-      [211,14],[219,0],[228,23],[234,24,9],[240,11,4],[248,40,10],
-      [258,11,4],[265,24,9],[273,23],[280,0],[289,47],[298,44],[312,45],
+      [0,rest],[49,47],[57,44,-3],[65,0],[72,23],[84,24],[92,23],[100,0],
+      [107,22,3],[114,8,-7],[121,22,3],[126,36,-5],[132,37,-6],[142,0],[151,3],
+      [160,14],[166,4,-6],[170,3],[173,42],[179,27],[188,41,6],[196,43],[204,4,-6],
+      [211,14],[219,0],[228,23],[234,24],[240,11],[248,40],
+      [258,11],[265,24],[273,23],[280,0],[289,47],[298,44,-3],[312,45],
       [322,31],[329,44],[338,rest]
     ],
     // Rook. Settle into a low tiger stance, rake from each shoulder,
     // bound across the mat and finish with a rooted two-claw strike.
     [
-      [0,rest],[52,14],[63,38],[74,4],[85,28,4],[95,4],[101,38],
-      [113,14],[121,22],[126,8,-4],[134,36,1],[141,3],[150,22],
-      [155,37,4],[163,9,9],[171,14,3],[181,4],[194,35],[201,5],
-      [208,26],[215,6],[224,38],[229,4],[240,28],[248,4],[257,14],
-      [267,22],[277,45],[288,46,5],[296,15,7],[311,14],[323,38],[334,rest]
+      [0,rest],[52,14,-3],[63,38],[74,4],[85,28,-7],[95,4],[101,38],
+      [113,14,-3],[121,22],[126,8,-6],[134,36,-4],[141,3],[150,22],
+      [155,37,-6],[163,9,4],[171,14,-3],[181,4],[188,14],[191,3],[194,35],[201,5],
+      [208,26,-4],[224,38],[229,4],[240,28,-7],[248,4],[257,14,-3],
+      [267,22],[277,45],[288,46,6],[296,15,-6],[311,14,-3],[323,38],[334,rest]
     ],
     // Akari. Open hand kata. Salute, alternate blocks and palm strikes,
     // balance on one foot, extend the leg, close the form with a bow.
     [
       [0,rest],[61,44],[73,3],[84,47],[92,22],[98,15,5],[111,36],
       [121,44],[132,3],[141,22],[146,8],[156,36],[165,47],
-      [177,14],[187,0],[196,23],[214,24,7],[226,11],[240,40,20],
-      [250,11],[258,24,7],[264,23],[275,0],[286,47],[294,46],
+      [177,14],[187,0],[196,23],[214,24],[226,11],[240,40],
+      [250,11],[258,24],[264,23],[275,0],[286,47],[294,46],
       [301,15],[314,47],[322,44],[330,3],[341,rest]
     ],
     // Hex. A floating seal is divided, drawn into a spiral and rejoined.
     // Suspended poses use a separate slow altitude envelope.
     [
-      [0,rest],[59,47],[72,44],[83,3],[96,45],[116,31],[128,46],
-      [142,15],[151,36],[158,22],[167,47],[181,44],[191,3],[204,45],
+      [0,rest],[59,44,-9],[72,47],[83,3],[96,45],[116,31],[128,46],
+      [142,15],[151,36],[158,22],[167,47],[181,44,-9],[191,3],[204,45],
       [223,5],[233,27],[249,26],[258,6],[269,14],[280,38,-6],[290,14],
-      [299,46],[308,15],[319,47],[329,44],[341,rest]
+      [299,46],[308,15],[319,47],[329,44,-9],[341,rest]
     ],
     // Volt. Frog hops with a loaded squat between landings, then
     // a tucked front somersault and an electric flying side kick.
     [
-      [0,rest],[50,4],[58,38],[65,4],[70,35],[74,5],[83,6],[91,4],
-      [103,14],[110,0],[119,4],[125,35],[129,42],[136,24],[146,23],
-      [155,0],[162,14],[171,4],[179,28],[187,4],[195,35],[201,5],
-      [207,27],[217,41,6],[223,43],[232,38],[237,4],[249,28],
-      [258,4],[266,14],[273,0],[283,23],[290,24,1],[300,23],[307,0],
-      [313,3],[320,22],[325,37,7],[334,14],[341,rest]
+      [0,rest],[50,4,-3],[58,38,-6],[64,35],[67,0],[70,5],[81,6,10],[91,4,-3],
+      [103,14],[110,0],[119,4,-3],[122,0],[125,42],[136,24],[146,23],
+      [155,0],[162,14],[171,4,-3],[179,28,-12],[187,4,-3],[190,35],[192,0],[195,5],
+      [207,27],[217,41,17],[223,43,-3],[232,38,-6],[237,4,-3],[249,28,-12],
+      [258,4,-3],[266,14],[273,0],[283,23],[290,24],[300,23],[307,0],
+      [313,3],[320,22],[325,37,-9],[334,14],[341,rest]
     ]
   ]
   // Takeoff, landing, distance and apex in stage pixels. A ballistic arc
   // and a uniform horizontal velocity keep the turn and touchdown readable.
   const leaps=[
-    [[236,269,41,46]],
+    [[236,269,41,29]],
     [[284,310,-66,41]],
     [],
     [[173,204,34,53]],
     [[194,224,68,55]],
     [],
     [],
-    [[70,91,29,45],[125,155,-19,42],[195,232,61,70]]
+    [[70,91,29,42],[125,155,-19,40],[195,232,61,54]]
   ]
   function ease(t){const k=fade(t);return k*k*(3-2*k)}
   function form(id,n,t,still=false){
@@ -22608,34 +22782,54 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
     while(i+1<list.length&&list[i+1][0]<=u)i++
     const [start,key,pin=0]=list[i]
     const idle=key===rest,pose=idle?R.idlePose(id,t):key
-    let x=pin,y=0,follow=0,land=1000
+    const base=framing[id],scale=idle?base:base*registration[id][pose]/100
+    const kick=kicks[id],sole=kick?.[1][pose]
+    let x=sole==null?pin:kick[0]-round(sole*scale),y=0,follow=0,land=1000
+    let lift=0
     if(id===1){
       x+=66*ease((u-187)/31)
       follow+=66*ease((u-178)/43)
     }
-    if(id===6&&!idle)y=(15+6*sin(.076*u)+41*ease((u-185)/50)*(1-ease((u-239)/38)))*ease((u-55)/20)*(1-ease((u-304)/37))
+    if(id===6&&!idle){
+      y=(15+6*sin(.076*u)+41*ease((u-185)/50)*(1-ease((u-239)/38)))*ease((u-55)/20)*(1-ease((u-304)/37))
+      lift=float[pose]
+    }
     for(const [from,to,travel,height] of leaps[id]){
       const k=fade((u-from)/(to-from))
       x+=travel*k;y+=4*k*(1-k)*height
+      if(u>=from&&u<to)lift=(tuck[id][pose]||0)*fade((to-u)/8)
       // A longer, eased camera move begins before the push-off and
       // settles after landing, leaving the actor room to travel on screen.
       follow+=travel*ease((u-from+14)/(to-from+28))
       if(u>=to)land=u-to
     }
-    // Keep each landing planted through the recovery.
-    return {id,u,pose,idle,x:round(x),y:round(y),follow,age:u-start,land}
+    // Snap the body and its shadow to the same ground contact. Hex
+    // levitates even when the flight arc is at rest.
+    const height=round(y)||id===6?round(y+lift):0
+    return {id,u,pose,idle,base,scale,x:round(x),y:round(y),height,follow,age:u-start,land}
   }
 
+  // Glove and boot tips relative to the same origin as Paint.sprite.
+  // Marks on the body follow the registered cel. Free-floating effects
+  // follow the stage and the flight arc instead of bobbing with a tuck.
+  const tips={
+    0:{8:[78,-103],9:[79,-87],37:[108,-99]},
+    1:{11:[114,-111],40:[53,-140],41:[69,-64]},
+    2:{8:[99,-112],37:[117,-102]},
+    3:{11:[100,-120],24:[85,-88],40:[36,-138],41:[68,-64]},
+    4:{8:[92,-107],9:[91,-98],15:[83,-111],37:[108,-106]},
+    7:{23:[43,-46],24:[87,-77],37:[117,-98],41:[64,-73],43:[70,-11]}
+  }
   // One short signature per drill. Nothing on this layer is a hit, a real
   // projectile or a cue for the announcer. Work in native screen pixels for
   // the same hard rim and flat color ramps as the fighting plane.
-  function accent(p,f,x,feet,size,t,back){
-    const {id,u,pose,age,land,idle,y:height}=f,c=p.c,P=palettes[id]
-    const at=(lo,hi)=>fade((u-lo)/(hi-lo)),span=(lo,hi)=>u>=lo&&u<hi
-    const dotAt=(a,b,r,col)=>flare(c,a*size,b*size,r,col)
-    const arc=(cx,cy,rx,ry,a,d,w)=>swipe(c,cx*size,cy*size,rx*size,ry*size,a,d,w,P)
+  function accent(p,f,x,feet,t,back){
+    const {id,u,pose,age,land,idle,height,scale,base}=f,c=p.c,P=palettes[id]
     if(idle||p.lowFX)return
+    const tip=tips[id]?.[pose],dx=tip&&tip[0]*scale,dy=tip&&tip[1]*scale
+    const at=(lo,hi)=>fade((u-lo)/(hi-lo)),span=(lo,hi)=>u>=lo&&u<hi
     c.save();c.translate(x,feet-height)
+    if(id===6)c.translate(-f.x,height-f.y)
     if(back){
       if(id===1&&span(188,219)){
         const k=sin(PI*at(188,219))
@@ -22649,13 +22843,13 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
         // Traveling equalizer bars follow the kick rhythm.
         for(let j=0;j<24;j++){
           const a=j*PI/12+t*.013,k=.5+.5*sin(.27*t+.8*j),r=74+k**2*17
-          line(c,66*cos(a),-80*size+68*sin(a),r*cos(a),-80*size+r*sin(a),3,j%2?P[2]:P[3])
+          line(c,66*cos(a),-80*base+68*sin(a),r*cos(a),-80*base+r*sin(a),3,j%2?P[2]:P[3])
         }
       }
       if(id===6){
         const h=14*sin(u*.15),k=sin(at(63,326)*PI)
-        if(k>0)for(let i=0;i<2;i++)oval(c,0,height-3,round((91-i*9)*k),12-i*3,P[2+i],2)
-        if(span(190,279))arc(0,-66,69,69,h*.26,5.1,5)
+        if(k>0)for(let i=0;i<2;i++)oval(c,0,f.y-3,round((91-i*9)*k),12-i*3,P[2+i],2)
+        if(span(190,279))swipe(c,0,-74*base,69*base,69*base,h*.26,5.1,5,P)
       }
       if(height>3&&id===7)for(let i=0;i<4;i++){
         const x=-55-i*11
@@ -22674,11 +22868,16 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
         if(id===7)bolt(c,d*29,-3,d*(53+r*70),-5-4*sin(PI*r),t,P,3)
       }
     }
+    if((id===1||id===3)&&tip){
+      const hip=(pose===41?-44:-70)*scale
+      const r=Math.hypot(dx,dy-hip),angle=Math.atan2(dy-hip,dx)
+      const sweep=pose===40?1.37:.88
+      swipe(c,0,hip,r,r,angle+sweep,-sweep-.07,(id===1?9:6)*(1-fade(age/14)),P)
+    }
     switch(id){
       case 0:{
-        if([8,37,9].includes(pose)){
+        if(tip){
           const q=1-fade(age/9)
-          const dx=(pose===37?99:pose===9?81:89)*size,dy=-(pose===9?79:94)*size
           for(let j=0;j<9;j++){
             const k=hash(j+3),h=(j-4)*4
             line(c,dx-(32+k*47)*q,dy+h*1.31,dx-7,dy+h,2.5*q,P[j%3+1])
@@ -22687,7 +22886,8 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
         }
         if(span(230,259)){
           const k=at(230,259)
-          arc(4,-61,70,97,.8-1.1*k,-2.45*k,12*sin(k*PI))
+          swipe(c,0,-61*base,70*base,97*base,.8-1.1*k,-2.45*k,12*sin(k*PI),P)
+          if(pose===10)flare(c,24*scale,-149*scale,10*(1-fade(age/13)),P[4])
           for(let j=0;j<16;j++){
             const f=hash(j),d=hash(j+8)
             flare(c,26+97*f-12*k,-80-150*d*k,4*sin(k*PI),P[j%3+2])
@@ -22696,44 +22896,42 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
         break
       }
       case 1:{
-        if(pose===11||pose===40||pose===41){
+        if(tip){
           const r=1-fade(age/13)
-          arc(3,-70,89,68,.32,-1.55,r*9)
-          for(let i=0;i<6;i++)dotAt(53+37*hash(i),-89-52*hash(i+3),4*r,P[4])
+          for(let i=0;i<6;i++)flare(c,dx+(hash(i)-.4)*44,dy+(hash(i+3)-.4)*53,4*r,P[4])
         }
         break
       }
       case 2:{
-        if(pose===37||pose===8){
+        if(tip){
           for(let i=0;i<6;i++){
             const k=(age+hash(i)*8)/19
             if(k>1)continue
             oval(c,-49-35*k-27*hash(i),-111-k*111,round(3+10*k),round(2+8*k),P[k>.6?2:4],2)
           }
-          dotAt(62,-100,10*(1-fade(age/12)),P[4])
+          flare(c,dx,dy,10*(1-fade(age/12)),P[4])
         }
         if(span(271,300)){
-          const k=at(271,300)
+          const k=at(271,300),impact=65*base-f.x
           for(let i=0;i<13;i++){
-            const r=(34+hash(i)*138)*k
-            line(c,6+r,-(i%3)*4,6+r+25*(1-k),-3-(i%3)*4,3,P[i%3+2])
-            dot(c,10+r,-4-(8+47*hash(i+2))*4*k*(1-k),4,4,P[i%2+2])
+            const d=i%2?1:-1,r=impact+d*(18+hash(i)*73)*k
+            line(c,r,-(i%3)*4,r+d*25*(1-k),-3-(i%3)*4,3,P[i%3+2])
+            dot(c,r,-4-(8+47*hash(i+2))*4*k*(1-k),4,4,P[i%2+2])
           }
         }
         break
       }
       case 3:{
-        if([11,24,40,41].includes(pose)){
+        if(tip){
           const k=fade(age/16)
-          oval(c,124+52*k,pose===40?-213:pose===11?-190:-129,6+13*k,8+33*k,P[3],2)
-          arc(0,-73,88,76,.23,-1.57,6*(1-k))
+          oval(c,dx+5+42*k,dy,6+13*k,8+33*k,P[3],2)
         }
         break
       }
       case 4:{
-        if([8,37,9,15].includes(pose)){
+        if(tip){
           const q=1-fade(age/11)
-          for(let j=-1;j<=1;j++)arc(32,-87+j*11,88,49,pose===9?.72:-1.48,pose===9?-1.92:2.17,7*q)
+          for(let j=-1;j<=1;j++)swipe(c,dx-70*base,dy+(16+j*11)*base,79*base,49*base,pose===9?.72:-1.48,pose===9?-1.92:2.17,7*q,P)
         }
         break
       }
@@ -22742,7 +22940,7 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
           const k=span(90,156)?at(90,156):span(212,272)?at(212,272):at(294,327)
           for(let i=0;i<4;i++){
             const r=fade(k*1.65-.19*i),w=round((7+2*i)*sin(r*PI))
-            if(w)paper(c,(61+57*r)*size,-90*size-87*r-38*sin(6*r+i),w,t*.63+i*4)
+            if(w)paper(c,(61+57*r)*base,-90*base-87*r-38*sin(6*r+i),w,t*.63+i*4)
           }
         }
         break
@@ -22751,19 +22949,18 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
         const u1=ease((u-66)/38)*(1-ease((u-140)/22)),u2=ease((u-177)/25)*(1-ease((u-292)/28))
         const k=u1+u2
         if(k>0)for(let i=0;i<2;i++){
-          const a=u*.066+PI*i,r=k*size
-          const x=(28+51*cos(a))*r,y=(-103-33*sin(a))*size
+          const a=u*.066+PI*i,r=k*base
+          const x=(28+51*cos(a))*r,y=(-103-33*sin(a))*base
           p.cel(6,t/6+i,x,y,38*k)
-          dotAt(x/size,y/size,6*k,P[5])
-          for(let j=1;j<9;j++)dotAt(28+50*cos(a-j*.105),-103-33*sin(a-j*.105),k*(5-.5*j),P[4-j%3])
+          flare(c,x,y,6*k,P[5])
+          for(let j=1;j<9;j++)flare(c,(28+50*cos(a-j*.105))*r,(-103-33*sin(a-j*.105))*base,k*(5-.5*j),P[4-j%3])
         }
         break
       }
       case 7:{
-        if([23,24,41,43,37].includes(pose)){
-          const x=pose===23?21:85,y=pose===43?-16:pose===37?-96:-74
-          bolt(c,(x-33)*size,(y+8)*size,(x+8)*size,(y-6)*size,t,P,4)
-          dotAt(x,y,7,P[4])
+        if(tip){
+          bolt(c,dx-29*base,dy+(pose===43?-24:8)*base,dx+7*base,dy-5*base,t,P,4)
+          flare(c,dx,dy,7,P[4])
         }
         break
       }
@@ -22782,17 +22979,17 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
   const {Screens,ink,cream,aqua,modes,modeDescriptions,fighters,hash,viewStage}=R
   const {sin,cos,round}=Math
   const smooth=(t)=>{const v=R.fade(t);return v*v*(3-2*v)}
-  // Fighter, arena, start time, foot mark and scale. Fit the whole stance
-  // series including the low lunges and widest wings between the two cuts.
+  // Fighter, arena, start time and foot mark. The drill supplies the
+  // registered body drawing at a fixed camera distance for each fighter.
   const reel=[
-    [0,2,30,310,1.64], // Kairo, Neon Ward
-    [1,6,28,319,1.38], // Nyx, Midnight Masque
-    [5,1,2,320,1.63],  // Akari, Moonfall
-    [3,0,1,328,1.6],   // Zuri, Sunset Line
-    [2,5,2,316,1.44],  // Brass, Hadal Lift
-    [7,4,24,322,1.57], // Volt, Cloud Express
-    [4,3,29,319,1.34], // Rook, Titan Falls
-    [6,7,52,321,1.49]  // Hex, Orbit Break
+    [0,2,30,310], // Kairo, Neon Ward
+    [1,6,28,319], // Nyx, Midnight Masque
+    [5,1,2,320],  // Akari, Moonfall
+    [3,0,1,328],  // Zuri, Sunset Line
+    [2,5,2,316],  // Brass, Hadal Lift
+    [7,4,24,328], // Volt, Cloud Express
+    [4,3,29,319], // Rook, Titan Falls
+    [6,7,52,321]  // Hex, Orbit Break
   ]
   // Four bars at the title tempo. The last beat wipes to a full-width
   // portrait so the background can switch without drawing two worlds.
@@ -22800,14 +22997,14 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
   function shot(t){
     const i=Math.floor(t/length)%reel.length
     const n=t%length
-    const [id,stage,start,x,size]=reel[i]
+    const [id,stage,start,x]=reel[i]
     const incoming=n>=length-31
     const portrait=incoming?reel[(i+1)%reel.length][0]:id
     const sweep=incoming?smooth((n-length+31)/28):1-smooth(n/32)
     // Pull the comic panel clear for the first extended strike.
     const slide=smooth((n-68)/39)
     const edge=incoming?701-463*sweep:475-237*sweep+226*slide
-    return {id,stage,x,size,seconds:start+n/60,portrait,sweep,edge,phase:n/length}
+    return {id,stage,x,seconds:start+n/60,portrait,sweep,edge,phase:n/length}
   }
 
   function fire(p,x,y,t){
@@ -22831,7 +23028,7 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
   }
 
   function arena(p,state,t){
-    const {id,stage,seconds,x,size}=state,c=p.c
+    const {id,stage,seconds,x}=state,c=p.c
     const g=viewStage(stage,seconds,seconds,-1,true)
     const form=R.forms.form(id,state.phase,t,p.lowFX)
     // Move the actor in deck space, letting the scenery travel farther in
@@ -22843,28 +23040,28 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
     if(!p.world)p.world=new R.World(p)
     const lit=p.world.plan?.(g)
     const f=lit||p.backdrop(g)
-    const px=round(x+f.left-320+form.x),feet=round(f.y),py=feet-form.y
-    const {pose}=form
+    const px=round(x+f.left-320+form.x),feet=round(f.y),py=feet-form.height
+    const {pose,base:size,scale}=form
     const action=p.c=p.raster('actionLayer')
     if(!lit){
       p.circle(px,feet,51*size-form.y*.26,ink+'79',0,.14)
       p.circle(px,feet,36*size-form.y*.21,ink+'b3',0,.13)
     }
     if(form.idle||id===5)p.emblem(id,t,px,py,1,size)
-    R.forms.accent(p,form,px,feet,size,t,true)
+    R.forms.accent(p,form,px,feet,t,true)
     let body
     if(lit){
       body=p.c=p.raster('bodyLayer')
-      p.sprite(id,pose,px,py,1,size)
+      p.sprite(id,pose,px,py,1,scale)
       p.c=action
       action.drawImage(body.canvas,0,0)
-    }else p.sprite(id,pose,px,py,1,size)
+    }else p.sprite(id,pose,px,py,1,scale)
     if(form.idle){
       if(id===0)fire(p,px+round(43*size),py-round(104*size),t)
       if(id===6)p.cel(6,t/7,px+30*size,py-(123+3*cos(t*.059))*size,60,60)
       if(id===7)p.cel(11,t/5,px+39*size,py-79*size,51,39)
       p.gesture(id,t,0,px,py,1,size)
-    }else R.forms.accent(p,form,px,feet,size,t,false)
+    }else R.forms.accent(p,form,px,feet,t,false)
     p.c=c
     if(lit)p.world.draw(g,{action:action.canvas,body:body.canvas})
     else{
@@ -23394,11 +23591,270 @@ SOFTWARE.
 <script>
 'use strict'
 ;((R)=>{
+  const curve={name:'ECDSA',namedCurve:'P-256'}
+  const signing={name:'ECDSA',hash:'SHA-256'}
+  const encode=s=>new TextEncoder().encode(s)
+  const hex=buf=>Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('')
+  const bytes=s=>Uint8Array.from(s.match(/../g),h=>parseInt(h,16))
+  const field=(s,n)=>typeof s==='string'&&s.length===n&&/^[0-9a-f]+$/.test(s)
+  const valid=i=>field(i?.code,32)&&field(i?.password,32)
+  const error=code=>Object.assign(Error(code),{code})
+  const invite=key=>({code:key.code,password:key.password})
+  const fingerprint=async pub=>hex(await crypto.subtle.digest('SHA-256',bytes(pub))).slice(0,32)
+  const statement=(code,id)=>encode('Rift Riot host v1|'+code+'|'+id)
+  function supported(){
+    if(!globalThis.crypto?.subtle)throw error('unsupported')
+  }
+
+  // Only the browser that generated this non-exportable key may advertise
+  // the host seat. Knowing the invite is enough to take the guest seat.
+  async function generate(){
+    const keys=await crypto.subtle.generateKey(curve,false,['sign','verify'])
+    const pub=hex(await crypto.subtle.exportKey('raw',keys.publicKey))
+    return {pub,key:keys.privateKey,code:await fingerprint(pub),password:hex(crypto.getRandomValues(new Uint8Array(16)))}
+  }
+  // Netlib receives a password for this particular creator session.
+  // Neither the long-lived invite secret nor a player name is listed.
+  async function passwordFor(secret,id){
+    const key=await crypto.subtle.importKey('raw',bytes(secret),{name:'HMAC',hash:'SHA-256'},false,['sign'])
+    return hex(await crypto.subtle.sign('HMAC',key,encode('Rift Riot guest v1|'+id))).slice(0,32)
+  }
+  function active(room,code){
+    return room?.public===true&&room.hasPassword===true&&room.maxPlayers===2&&room.canUpdateBy==='none'&&
+      typeof room.code==='string'&&/^[a-zA-Z0-9_-]{4,40}$/.test(room.code)&&room.customData?.riftDoor===code&&
+      typeof room.creator==='string'&&room.creator.length>0&&room.creator.length<=96&&
+      room.creator===room.leader&&(room.playerCount===1||room.playerCount===2)
+  }
+  async function verified(room,code){
+    if(!active(room,code))return false
+    const {pub,proof}=room.customData
+    if(!field(pub,130)||!field(proof,128))return false
+    try{
+      if(await fingerprint(pub)!==code)return false
+      const key=await crypto.subtle.importKey('raw',bytes(pub),curve,false,['verify'])
+      return await crypto.subtle.verify(signing,key,bytes(proof),statement(code,room.creator))
+    }catch{return false}
+  }
+
+  // IndexedDB can persist a CryptoKey without exporting the private key.
+  // Private browsing and storage policy may restrict it to this page.
+  let memory,held=false,releasing
+  function open(){
+    return new Promise((resolve,reject)=>{
+      const r=indexedDB.open('rift-riot-door',1)
+      r.onupgradeneeded=()=>r.result.createObjectStore('host')
+      r.onsuccess=()=>resolve(r.result)
+      r.onerror=()=>reject(r.error)
+    })
+  }
+  function access(db,value){
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('host',value?'readwrite':'readonly')
+      const store=tx.objectStore('host')
+      const request=value?store.put(value,'local'):store.get('local')
+      tx.oncomplete=()=>resolve(request.result)
+      tx.onabort=()=>reject(tx.error)
+    })
+  }
+  async function identity(door,mode){
+    supported()
+    if(memory){
+      door.saved=false
+      if(mode==='rotate')memory=await generate()
+      return memory
+    }
+    let db,existing
+    try{
+      try{db=await open();existing=await access(db)}
+      catch{
+        db?.close();db=null
+        // Do not claim a saved link has been replaced when storage
+        // becomes unavailable between hosting and rotating the link.
+        if(door.saved&&mode==='rotate')throw error('storage')
+      }
+      door.saved=!!existing
+      if(mode==='read'||existing&&mode!=='rotate')return existing
+      const next=await generate()
+      if(db){
+        try{await access(db,next);door.saved=true;return next}
+        catch{if(existing)throw error('storage')}
+      }
+      memory=next
+      return next
+    }finally{db?.close()}
+  }
+
+  // Holding the lock for the lifetime of the host socket prevents another
+  // tab from publishing a competing lobby or rotating a live invitation.
+  async function reserve(){
+    if(held)throw error('already-hosting')
+    held=true
+    let release,request
+    try{
+      const locks=globalThis.navigator?.locks
+      // The Web Locks callback resolves before the browser has actually
+      // released the old lock. Wait for that specific request to finish,
+      // especially when a host replaces an invite in the same event loop.
+      if(releasing)await releasing
+      if(locks)release=await new Promise((resolve,reject)=>{
+        request=locks.request('rift-riot-host',{ifAvailable:true},lock=>{
+          if(!lock){reject(error('already-hosting'));return}
+          return new Promise(unlock=>resolve(unlock))
+        }).catch(reject)
+      })
+    }catch(e){
+      // Some privacy modes deny both storage and cross-tab locks. A
+      // temporary key is still restricted to one host in this page.
+      if(e.name!=='SecurityError'&&e.name!=='NotSupportedError'){held=false;throw e}
+    }
+    return ()=>{releasing=request;held=false;release?.()}
+  }
+
+  class Door{
+    constructor(){this.saved=false;this.creator=null}
+    async owns(target){
+      if(!valid(target)||!globalThis.crypto?.subtle)return false
+      const key=await identity(this,'read')
+      return key?.code===target.code&&key.password===target.password
+    }
+    async rotate(){
+      const free=await reserve()
+      try{return invite(await identity(this,'rotate'))}
+      finally{free()}
+    }
+    release(){
+      this.free?.()
+      this.free=null
+    }
+    async create(net){
+      const free=this.free=await reserve()
+      const close=()=>{if(this.free===free)this.release()}
+      try{
+        if(!net.id||net.closing)throw error('network')
+        net.once('close',close)
+        net.once('left',close)
+        const host=await identity(this,'create')
+        const proof=hex(await crypto.subtle.sign(signing,host.key,statement(host.code,net.id)))
+        const password=await passwordFor(host.password,net.id)
+        if(net.closing||this.free!==free)throw error('network')
+        const room=await net.create({public:true,password,canUpdateBy:'none',maxPlayers:2,
+          customData:{riftDoor:host.code,pub:host.pub,proof}})
+        if(!room||this.free!==free)throw error('network')
+        return invite(host)
+      }catch(e){close();throw e}
+    }
+    async join(net,target){
+      supported()
+      this.creator=null
+      if(!valid(target))throw error('invalid')
+      const {code,password}=target
+      // Empty rooms can remain listed. When the host leaves, a surviving
+      // guest may be elected leader. Neither is an available host.
+      const rows=await net.list({$and:[{riftDoor:code},{playerCount:{$gte:1}}]},{createdAt:-1},8)
+      for(const row of rows){
+        if(!await verified(row,code))continue
+        if(row.playerCount===2)throw error('lobby-is-full')
+        const pass=await passwordFor(password,row.creator)
+        this.creator=row.creator
+        try{
+          const room=await net.join(row.code,pass)
+          if(!active(room,code)||room.creator!==row.creator||room.code!==row.code||room.playerCount!==2)
+            throw error('offline-host')
+          return room
+        }catch(e){this.creator=null;throw e}
+      }
+      throw error('offline-host')
+    }
+  }
+  R.Door=Door
+})(globalThis.Riot)
+
+</script>
+<script>
+'use strict'
+;((R)=>{
+  const key='riot.player.1'
+  const validID=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id)
+  const tally=n=>Number.isSafeInteger(n)&&n>=0&&n<100000000
+  const validRecord=r=>validID(r?.id)&&r.name&&playerName(r.name)===r.name&&
+    [r.w,r.l,r.d].every(tally)&&Number.isSafeInteger(r.at)&&r.at>=0
+  const randomID=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
+  // Names are display text, never lookup keys or HTML. Strip directional
+  // overrides and control characters and bound both glyph and packet size.
+  function playerName(str){
+    if(typeof str!=='string')return ''
+    const plain=str.slice(0,80).normalize('NFKC').replace(/[\p{C}]/gu,'').replace(/\s+/g,' ').trim()
+    return Array.from(plain).slice(0,14).join('').trim()
+  }
+  function read(){
+    try{
+      const data=JSON.parse(localStorage.getItem(key))
+      if(validID(data?.id)&&playerName(data.name)&&Array.isArray(data.rivals))
+        return {id:data.id,name:playerName(data.name),rivals:data.rivals.filter(validRecord)}
+    }catch{}
+  }
+  // A stable browser ID distinguishes friends even when two people choose
+  // the same name. Save only completed, mutually confirmed fights. Reversing
+  // seats doesn't split the history. No link or invite credentials go here.
+  let memory
+  class PlayerCard{
+    constructor(){
+      let data=read()||memory
+      if(!data){
+        const id=randomID()
+        data={id,name:'Player '+id.slice(-4).toUpperCase(),rivals:[]}
+      }
+      this.data=data
+      this.save()
+    }
+    get name(){return this.data.name}
+    get id(){return this.data.id}
+    get rivals(){return this.data.rivals}
+    refresh(){
+      const newer=read()
+      if(newer?.id===this.id)this.data=newer
+    }
+    save(){
+      memory=this.data
+      try{localStorage.setItem(key,JSON.stringify(this.data));this.saved=true}
+      catch{this.saved=false}
+    }
+    rename(name){
+      const text=playerName(name)
+      if(!text)return false
+      this.refresh()
+      this.data.name=text
+      this.save()
+      return true
+    }
+    static rival(id,name){
+      if(validID(id)&&name&&playerName(name)===name)return {id,name}
+    }
+    score(id,side){
+      const r=this.rivals.find(o=>o.id===id)
+      return !r?[0,0,0]:side?[r.l,r.w,r.d]:[r.w,r.l,r.d]
+    }
+    finish(opponent,side,result){
+      if(!PlayerCard.rival(opponent?.id,opponent?.name)||![0,1].includes(side)||![-1,0,1].includes(result))return
+      this.refresh()
+      const [w,l,d]=this.score(opponent.id,0)
+      const row={id:opponent.id,name:opponent.name,w:w+Number(side===result),l:l+Number(1-side===result),
+        d:d+Number(result===-1),at:Date.now()}
+      this.data.rivals=[row,...this.rivals.filter(r=>r.id!==row.id)]
+      this.save()
+    }
+  }
+  Object.assign(R,{PlayerCard,playerName})
+})(globalThis.Riot)
+
+</script>
+<script>
+'use strict'
+;((R)=>{
   const gameID='76125f27-84c6-4e25-8e77-3793cf0f4066'
   const publicGame='https://davi-maciel.github.io/rift-riot/'
-  const version=2 // Shared draft, motion commands and the expanded move catalog
+  const version=3 // Signed personal invitations, shared rules and consensual pause.
   const now=()=>performance.now()
-  const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
   function parseInvite(hash){
     const parts=/^#join=([a-zA-Z0-9_-]{4,40})\.([0-9a-f]{32})$/.exec(hash)
     return parts?{code:parts[1],password:parts[2]}:null
@@ -23409,9 +23865,11 @@ SOFTWARE.
     return publicGame+'#join='+code+'.'+password
   }
   function joinError(code){
+    if(['already-hosting','offline-host','unsupported','invalid','storage'].includes(code))return code
     if(code==='lobby-is-full')return 'full'
     if(code==='invalid-password')return 'invalid'
-    return 'expired'
+    if(code==='lobby-not-found')return 'offline-host'
+    return 'network'
   }
   function routes(server){
     // The same relay accepts TLS on 443. Keep its ephemeral credentials
@@ -23421,12 +23879,13 @@ SOFTWARE.
     return {...server,urls:[udp,'turns:turn.cloudflare.com:443']}
   }
 
-  // One network per invitation. No discovery list, accounts, microphones
+  // One live network per host. No accounts, usernames in listings
   // or WebRTC sockets in offline modes. Netlib obtains its own short-lived
   // TURN credentials and negotiates a relay if a direct route fails.
   class RoomLink{
     constructor(client,invite){
       this.client=client;this.invite=invite;this.closed=false
+      this.door=client.door
       this.deadline=now()+18000
       this.nextHello=0;this.retryAt=Infinity;this.retried=false
     }
@@ -23441,6 +23900,7 @@ SOFTWARE.
         // out during that short interval, close as soon as one is assigned.
         net.on('ready',()=>this.closed?net.close():this.enter())
         on('connecting',p=>{
+          if(this.invite&&p.id!==this.door.creator){p.close();return}
           try{
             const config=p.config
             p.conn.setConfiguration({...config,iceServers:config.iceServers.map(routes)})
@@ -23449,6 +23909,7 @@ SOFTWARE.
           if(!this.paired)this.client.status='linking'
         })
         on('connected',peer=>{
+          if(this.invite&&peer.id!==this.door.creator){peer.close();return}
           if(this.peer&&this.peer!==peer){peer.close();return}
           this.peer=peer
           this.deadline=now()+9000
@@ -23472,24 +23933,31 @@ SOFTWARE.
     async enter(){
       try{
         if(this.invite){
-          const room=await this.net.join(this.invite.code,this.invite.password)
-          // The service can keep an empty lobby briefly after the host
-          // closes the tab. Joining it would leave the guest there alone.
-          if(!room||room.public||!room.hasPassword||room.maxPlayers!==2||room.playerCount!==2)return this.fail('expired')
+          if(this.invite.code.length!==32)return this.fail('expired')
+          await this.door.join(this.net,this.invite)
           if(this.closed||this.paired)return
           this.deadline=now()+20000
           if(!this.retried)this.retryAt=now()+7500
           this.client.status='linking'
         }else{
-          const password=token()
-          const code=await this.net.create({maxPlayers:2,public:false,password,canUpdateBy:'none'})
+          const {code,password}=await this.door.create(this.net)
           if(this.closed)return
-          const url=inviteURL(code,password)
-          if(!code||!parseInvite(new URL(url).hash))return this.fail('network')
-          this.client.waiting(url)
+          this.url=inviteURL(code,password)
+          if(!code||!parseInvite(new URL(this.url).hash))return this.fail('network')
+          this.client.waiting(this.url)
           this.deadline=Infinity
         }
-      }catch(e){this.fail(this.invite&&e.type==='server-error'?joinError(e.code):'network')}
+      }catch(e){this.fail(joinError(e.code))}
+    }
+    releaseSeat(){
+      if(this.invite||this.closed||!this.url||!this.net?.currentLobby)return false
+      const peer=this.peer
+      this.peer=null;this.paired=false;this.interrupted=false
+      this.deadline=Infinity
+      // A peer can send a deliberate leave immediately before the socket
+      // goes away. Forget its identity before any late events arrive.
+      peer?.close()
+      return true
     }
     async retry(){
       // Re-negotiate once, only from the guest, without opening another
@@ -23540,13 +24008,242 @@ SOFTWARE.
     close(){
       if(this.closed)return
       this.closed=true
+      // Stop the data channels and their latency probe immediately. In
+      // WebKit a pending ping can otherwise fire on a peer that has already
+      // gone away while the signaling service acknowledges our departure.
+      this.peer?.close()
+      this.peer=null
+      if(!this.invite)this.door?.release()
       if(this.net){
-        if(this.net.currentLobby)this.net.leave().catch(()=>{})
-        this.net.close()
+        // Starting a leave request and closing its socket in the same task
+        // can cut off the reply on WebKit. Bound cleanup if the server is
+        // offline. Netlib also closes the network directly on pagehide.
+        const net=this.net
+        if(!net.currentLobby){net.close();return}
+        const timer=setTimeout(()=>net.close(),1000)
+        const close=()=>{clearTimeout(timer);net.close()}
+        net.leave().then(close,close)
       }
     }
   }
   Object.assign(R,{RoomLink,parseInvite,inviteURL,relayRoutes:routes})
+})(globalThis.Riot)
+
+</script>
+<script>
+'use strict'
+;((R)=>{
+  const now=()=>performance.now()
+  const uint=n=>Number.isInteger(n)&&n>=0&&n<=0xffffffff
+  const requestTime=12000
+  const countdown=3000
+  const pages=['Controls','Special moves','Combos']
+  // Requests don't consume fighting buttons or stop the clock. Once accepted,
+  // stop adding inputs, exchange the two current ticks and meet at the later
+  // one. Nothing is rewound by the pause. Its last frame must be confirmed.
+  class Intermission{
+    constructor(n){
+      this.n=n;this.a=n.a
+      this.serial=0;this.latest=0
+      this.clear()
+    }
+    clear(){
+      this.id=0;this.state=null;this.at=null
+      this.sentAt=null
+      this.remoteHash=null;this.localHash=null
+      this.ready=[false,false];this.offer=false
+      this.deadline=Infinity
+    }
+    get active(){return this.state==='paused'||this.state==='countdown'}
+    get pending(){return this.state==='sent'||this.state==='asked'}
+    get syncing(){return this.state==='waiting'||this.state==='meeting'}
+    get left(){return Math.max(0,Math.ceil((this.deadline-now())/1000))}
+    send(action,value){
+      const msg=['break',this.n.bout,this.id,action]
+      if(value!==undefined)msg.push(value)
+      this.n.link.send(msg)
+    }
+    notice(text){
+      this.noticeText=text
+      this.noticeUntil=now()+1900
+    }
+    get canAsk(){
+      const g=this.n.net.game
+      return this.a.screen==='fight'&&!g.done&&g.winner===null&&!this.n.finished
+    }
+    ask(){
+      if(this.state||!this.canAsk||now()<this.cooldown)return
+      this.id=++this.serial*2+this.n.side
+      this.state='sent';this.deadline=now()+requestTime
+      this.a.sound.play('cursor')
+      this.send('ask')
+    }
+    dismiss(){
+      if(!this.pending)return
+      this.send('cancel')
+      this.cooldown=now()+600
+      this.clear()
+    }
+    accept(){
+      if(this.state!=='asked'||!this.canAsk)return
+      this.state='waiting';this.deadline=now()+20000
+      this.send('accept',this.n.net.game.tick)
+    }
+    meet(tick){
+      this.state='meeting';this.at=tick;this.deadline=now()+20000
+      this.n.net.lead=0
+      this.a.input.reset()
+    }
+    verify(){
+      if(this.state!=='meeting'||this.localHash===null||this.remoteHash===null)return
+      if(this.remoteHash!==this.localHash){this.n.desync=true;return}
+      this.state='paused';this.deadline=Infinity
+      this.n.closeLeave()
+      this.a.go('pause')
+    }
+    vote(){
+      if(this.offer||this.state!=='paused')return
+      const s=this.n.side
+      this.ready[s]=!this.ready[s]
+      this.a.sound.play(this.ready[s]?'select':'back')
+      this.send('ready',this.ready[s])
+      this.resumeIfReady()
+    }
+    resumeIfReady(){
+      if(this.n.side||this.offer||!this.ready.every(Boolean))return
+      // Ask again over the reliable channel. A cancellation in flight
+      // while both selected Resume must keep the menus open.
+      this.offer=true;this.deadline=now()+20000
+      this.send('offer')
+    }
+    resume(){
+      this.state='countdown'
+      this.deadline=now()+countdown-(this.n.side?Math.min(200,this.n.ping/2):0)
+      this.n.closeLeave()
+      this.a.go('pause')
+    }
+    receive(bout,id,action,value){
+      const n=this.n,p=n.net
+      if(bout!==n.bout||!n.playing||!uint(id)||id<2||!p)return
+      if(action==='ask'){
+        if(id%2!==n.other||id<=this.latest||!this.canAsk)return
+        this.latest=id
+        // Crossed requests are mutual consent. Both sides follow P1's id.
+        const crossed=this.state==='sent'
+        if(this.state&&(!crossed||!n.side))return
+        this.clear()
+        this.id=id;this.state='asked';this.deadline=now()+requestTime
+        if(crossed)this.accept()
+        else this.a.sound.play('cursor')
+        return
+      }
+      if(id!==this.id||!this.state)return
+      const validTick=uint(value)&&Math.abs(value-p.game.tick)<=32
+      if(action==='cancel'&&(this.pending||this.state==='waiting')){
+        this.notice(this.state==='sent'?'Pause declined':'Request cancelled')
+        this.clear()
+      }else if(action==='accept'&&this.state==='sent'&&validTick){
+        this.meet(Math.max(p.game.tick,value))
+        this.send('stop',this.at)
+      }else if(action==='stop'&&this.state==='waiting'&&validTick&&value>=p.game.tick){
+        this.meet(value)
+      }else if(action==='check'&&this.state==='meeting'&&this.remoteHash===null&&uint(value)){
+        this.remoteHash=value
+        this.verify()
+      }else if(this.state==='paused'){
+        if(action==='ready'&&typeof value==='boolean'){
+          this.ready[n.other]=value
+          this.resumeIfReady()
+        }else if(action==='offer'&&n.side&&!this.offer){
+          this.offer=this.ready.every(Boolean)
+          if(this.offer)this.deadline=now()+20000
+          this.send('confirm',this.offer)
+        }else if(action==='confirm'&&!n.side&&this.offer&&typeof value==='boolean'){
+          if(!value){
+            this.offer=false;this.deadline=Infinity
+            this.resumeIfReady()
+          }else if(this.ready.every(Boolean)){
+            this.send('go')
+            this.resume()
+          }
+        }else if(action==='go'&&n.side&&this.offer&&this.ready.every(Boolean))this.resume()
+      }
+    }
+    // Return true while this owns the fight clock. The separate move
+    // viewer still has its own clock and a private demonstration match.
+    update(){
+      const n=this.n,p=n.net,t=now()
+      if(this.pending&&(t>=this.deadline||this.a.screen==='fight'&&!this.canAsk)){
+        this.dismiss()
+      }
+      if(this.state==='countdown'){
+        if(t>=this.deadline){
+          this.clear();this.cooldown=t+650
+          n.progressAt=t;p.lead=0
+          this.a.go('fight')
+        }
+        return true
+      }
+      if(t>=this.deadline){n.fail('timeout');return true}
+      if(this.active)return true
+      if(!this.syncing)return false
+      p.reconcile()
+      if(this.state==='meeting'&&p.game.tick<this.at&&!p.blocked)p.advance(0)
+      if(!n.playing)return true
+      this.a.game=p.game
+      // The last few unreliable inputs may have been lost. Supply one
+      // ordered copy too, then continue resending until the peer confirms.
+      if(p.game.tick!==this.sentAt){
+        this.sentAt=p.game.tick
+        n.link.send(p.packet())
+      }else if(!(this.a.tick%5))n.link.send(p.packet(),true)
+      if(this.at===p.confirmed.tick&&this.localHash===null&&!p.confirmed.done){
+        this.localHash=R.checksum(p.confirmed)
+        this.send('check',this.localHash)
+        this.verify()
+      }
+      if(n.desync)n.fail('desync')
+      else if(n.finished&&n.endAgreed)n.finish()
+      return true
+    }
+    items(){
+      return [this.ready[this.n.side]?'Cancel resume':'Resume',...pages,'Button map','Leave room']
+    }
+    command(key,index){
+      const a=this.a,n=this.n
+      if(this.state==='countdown'||this.syncing)return true
+      const back=key==='back'||key==='pause'
+      if(!this.active){
+        if(key==='leave')n.requestLeave()
+        else if(key==='decline'&&this.pending)this.dismiss()
+        else if(back||key==='guide'){
+          if(this.state==='asked')this.accept()
+          else if(this.state==='sent')this.dismiss()
+          else this.ask()
+        }
+        return true
+      }
+      if(a.screen!=='pause')return false
+      if(this.offer)return true
+      const mine=this.ready[n.side],items=this.items()
+      if(key==='choice'&&uint(index)&&index<items.length)a.index=index
+      if(back){a.index=0;this.vote();return true}
+      if(key==='up'||key==='down'){
+        if(!mine)a.index=(a.index+(key==='up'?-1:1)+items.length)%items.length
+        a.sound.play('cursor')
+      }
+      if(key==='prompts'&&!mine)return false
+      if(key==='guide'&&!mine){a.guide(0);return true}
+      if(key==='ok'||key==='choice'){
+        if(mine||a.index===0){a.index=0;this.vote()}
+        else if(a.index<=3)a.guide(a.index-1)
+        else if(a.index===4)a.command('prompts')
+        else n.requestLeave()
+      }
+      return true
+    }
+  }
+  R.Intermission=Intermission
 })(globalThis.Riot)
 
 </script>
@@ -23558,6 +24255,19 @@ SOFTWARE.
   const uint=(n,max=0xffffffff)=>Number.isInteger(n)&&n>=0&&n<=max
   const now=()=>performance.now()
   const nextBout=n=>n%65535+1
+  const roomOptions=[
+    {key:'seconds',label:'Match time',values:[30,45,60,90,99,120,180,300,0],text:v=>v?v+' sec':'Unlimited'},
+    {key:'meter',label:'Starting meter',values:[0,1,2,3,4,5],text:v=>v===1?'1 bar':v+' bars'},
+    {key:'target',label:'Set length',values:[0,1,2,3,5,10],text:v=>v?'First to '+v:'Free play'}
+  ]
+  const defaultRules=Object.freeze({revision:0,seconds:99,meter:1,target:0})
+  const sameRules=(a,b)=>roomOptions.every(o=>a[o.key]===b[o.key])
+  function readRules(packet){
+    if(!Array.isArray(packet)||packet.length!==4||!uint(packet[0]))return null
+    const [revision,seconds,meter,target]=packet
+    const rules={revision,seconds,meter,target}
+    return roomOptions.every(o=>o.values.includes(rules[o.key]))?rules:null
+  }
   function validTeam(team){
     const seen=new Set()
     if(!Array.isArray(team)||team.length>3)return false
@@ -23579,20 +24289,36 @@ SOFTWARE.
       this.invite=R.parseInvite(hash)
       this.side=this.invite?1:0
       this.other=1-this.side
+      this.card=new R.PlayerCard()
+      this.door=new R.Door()
+      this.names=['Player 1','Player 2']
+      this.names[this.side]=this.card.name
       this.status=this.invite?'invited':'opening'
       this.wins=[0,0];this.bout=0
       this.ready=[false,false]
-      this.copiedUntil=this.leaveUntil=0
+      this.ruleRow=0
+      this.copiedUntil=0
       this.canShare=!!navigator.share
       a.mode=5;a.watching=false;a.demo=null;a.round=0;a.game=null
       a.online=this
       a.go('lobby')
-      if(!this.invite){
+      if(this.invite){
+        // Reloading your own URL should open the host seat again. An
+        // ordinary guest preview stays offline until Join is pressed.
+        this.door.owns(this.invite).then(own=>{
+          if(!own||a.online!==this||this.status!=='invited')return
+          this.side=0;this.other=1;this.invite=null
+          this.names=[this.card.name,'Player 2']
+          this.open()
+        }).catch(()=>{})
+      }else{
         if(hash.startsWith('#join'))this.fail('invalid')
         else{setHash('#online');this.open()}
       }
     }
     open(){
+      this.closeDialog()
+      this.profile=null;this.renew=null
       this.error=null;this.status='opening';this.invitation=null
       this.link=new RoomLink(this,this.invite)
       this.link.open()
@@ -23627,19 +24353,34 @@ SOFTWARE.
       }
     }
     closeDialog(){
-      const dialog=document.querySelector('#invite')
-      if(dialog?.open)dialog.close()
+      for(const id of ['#invite','#nickname']){
+        const dialog=globalThis.document?.querySelector(id)
+        if(dialog?.open)dialog.close()
+      }
     }
-    fail(reason){
-      this.closeDialog()
-      this.link?.close()
-      this.leaveUntil=0
-      this.status='error';this.error=reason;this.offered=null
-      this.net=null;this.invitation=null
-      this.a.game=null
+    resetSession(){
+      this.closeDialog();this.closeLeave()
+      if(!this.side&&this.rival)this.previous=this.setComplete?null:
+        {id:this.rival.id,wins:this.wins.slice(),revision:this.rules.revision}
+      if(this.side)this.currentRules=null
+      this.profile=null;this.renew=null;this.editing=null;this.pause=null
+      this.net=null;this.offered=null;this.bout=0
+      this.ready.fill(false);this.wins.fill(0)
+      this.a.game=null;this.a.preview=null;this.a.selection=null
+      this.a.promptReturn=null
       this.a.sound.cut()
       this.a.sound.music('title')
       this.a.go('lobby')
+    }
+    fail(reason){
+      this.resetSession()
+      if(!this.side&&reason==='left'&&this.link?.releaseSeat()){
+        this.copiedUntil=0
+        this.waiting(this.link.url)
+        return
+      }
+      this.link?.close()
+      this.status='error';this.error=reason;this.invitation=null
     }
     exit(){
       this.closeDialog()
@@ -23651,12 +24392,55 @@ SOFTWARE.
       this.a.menu()
     }
     get ping(){return this.link?.ping||0}
-    get leaving(){return this.leaveUntil>now()}
+    get leaving(){return !!this.exitDialog}
     get copied(){return this.copiedUntil>now()}
-    get retry(){return !['left','full','invalid','expired','version','unsupported','desync'].includes(this.error)}
+    get canProfile(){return this.a.screen==='lobby'&&['invited','waiting','error'].includes(this.status)}
+    get record(){return this.rival?this.card.score(this.rival.id,this.side):[0,0,0]}
+    get rules(){return this.currentRules||defaultRules}
+    get ruleStamp(){
+      const {revision,seconds,meter,target}=this.rules
+      return [revision,seconds,meter,target]
+    }
+    get setComplete(){return this.rules.target>0&&this.wins.some(n=>n>=this.rules.target)}
+    get canEdit(){
+      return !this.side&&!this.offered&&(this.status==='waiting'&&this.a.screen==='lobby'||
+        this.status==='paired'&&this.a.screen==='room'&&!this.ready[0])
+    }
+    // Editing the invite updates the room immediately. Once paired, keep a
+    // local draft until Apply, so browsing never withdraws a rival's vote.
+    applyRules(next){
+      if(!this.canEdit||sameRules(this.rules,next))return
+      const allowed=readRules([this.rules.revision+1,next.seconds,next.meter,next.target])
+      if(!allowed)return
+      this.currentRules=allowed
+      this.ready.fill(false)
+      this.wins.fill(0)
+      if(this.status==='paired')this.publish()
+    }
+    adjustRule(key,index,dx,dy){
+      if(!this.canEdit)return
+      if(dy)this.ruleRow=wrap(this.ruleRow+dy,roomOptions.length)
+      if(key==='less'||key==='more'){
+        if(!uint(index,roomOptions.length-1))return
+        this.ruleRow=index
+        dx=key==='less'?-1:1
+      }
+      if(dx){
+        const row=roomOptions[this.ruleRow],values=row.values
+        const next={...(this.editing||this.rules)}
+        next[row.key]=values[wrap(values.indexOf(next[row.key])+dx,values.length)]
+        if(this.editing)this.editing=next
+        else this.applyRules(next)
+      }
+      if(dx||dy)this.a.sound.play('cursor')
+    }
+    get retry(){return !['invalid','expired','version','unsupported'].includes(this.error)}
     connected(){
       this.closeDialog()
-      this.status='paired';this.invitation=null
+      this.profile=null;this.renew=null;this.replaced=false;this.status='paired';this.invitation=null
+      this.names[this.other]='Player '+(this.other+1)
+      this.rival=null
+      this.link.send(['profile',this.card.id,this.card.name])
       this.a.draft(this.side)
       this.publish()
     }
@@ -23664,11 +24448,11 @@ SOFTWARE.
       const a=this.a
       return a.picks[side].map(id=>[id,fighters[id].assists.indexOf(a.assists[side][id])])
     }
-    // Both players commit to the same ordered fighters, assists and arena.
-    choices(){return JSON.stringify([this.a.arena,this.team(0),this.team(1)])}
+    // Both players commit to the same fighters, assists, arena and rules.
+    choices(){return JSON.stringify([this.a.arena,this.team(0),this.team(1),this.ruleStamp])}
     get rematch(){return this.a.screen==='result'}
     publish(){
-      const data=['team',this.bout,this.rematch,this.a.arena,this.team(this.side),this.ready[this.side]]
+      const data=['team',this.bout,this.rematch,this.a.arena,this.team(this.side),this.ready[this.side],this.ruleStamp]
       if(this.a.screen==='select'){
         // A tentative move belongs to the cursor, never to the committed
         // lineup. Clients that only know the cursor still see the fighter.
@@ -23694,16 +24478,45 @@ SOFTWARE.
       this.offered={n,seed,delay,at:now()}
       this.link.send(['offer',n,seed,delay,this.choices(),this.rematch])
     }
-    message([type,n,x,y,z,w,cursor,slot]){
+    message([type,n,x,y,z,w,stamp,cursor,slot]){
       const a=this.a,r=this.other
-      if(type==='cursor'&&n===this.bout&&a.screen==='select'){
+      if(type==='profile'&&this.status==='paired'&&this.bout===0&&!this.rival){
+        const rival=R.PlayerCard.rival(n,x)
+        if(!rival)return
+        this.rival=rival;this.names[r]=rival.name
+        this.card.refresh()
+        if(!this.side){
+          if(this.previous?.id===rival.id&&this.previous.revision===this.rules.revision)
+            this.wins=this.previous.wins.slice()
+          this.link.send(['score',...this.wins])
+        }
+      }else if(type==='score'&&this.side&&this.bout===0&&a.screen==='select'&&uint(n)&&uint(x)&&
+        (!this.rules.target||Math.max(n,x)<this.rules.target)){
+        this.wins=[n,x]
+      }else if(type==='break'){
+        this.pause?.receive(n,x,y,z)
+      }else if(type==='cursor'&&n===this.bout&&a.screen==='select'){
         if(uint(x,fighters.length-1)&&!a.pending[r]&&!a.selection.full(r))a.selection.aim(r,x,false)
       }else if(type==='team'&&n===this.bout&&x===this.rematch&&!this.playing){
         if(!uint(y,stages.length-1)||!validTeam(z)||typeof w!=='boolean'||w&&z.length!==3)return
+        const rules=readRules(stamp)
+        if(!rules)return
+        const current=rules.revision===this.rules.revision&&sameRules(rules,this.rules)
+        if(!this.side&&!current&&rules.revision>=this.rules.revision)return
         if(cursor!==undefined&&!uint(cursor,fighters.length-1))return
         if(slot!==undefined&&(x||w||!uint(slot,2)||cursor===undefined||z.length===3||
           z.some(([id])=>id===cursor)))return
-        if(this.rematch&&(a.arena!==y||JSON.stringify(z)!==JSON.stringify(this.team(r))))return
+        if(this.rematch&&(!current||a.arena!==y||JSON.stringify(z)!==JSON.stringify(this.team(r))))return
+        // Only P1 authors changes. An older guest packet can still carry a
+        // legitimate team pick, but its ready vote belongs to the old rules.
+        if(this.side&&!current){
+          if(this.offered||rules.revision<=this.rules.revision)return
+          this.currentRules=rules
+          this.ready.fill(false)
+          this.wins.fill(0)
+          this.rulesNoticeUntil=now()+3600
+          if(a.screen==='room')a.sound.play('cursor')
+        }
         const before=a.picks[r].length
         if(this.side&&a.arena!==y){
           a.arena=y
@@ -23715,14 +24528,15 @@ SOFTWARE.
           a.assists[r][id]=fighters[id].assists[move]
           return id
         })
-        this.ready[r]=w&&y===a.arena
+        this.ready[r]=w&&y===a.arena&&(current||this.side===1)
         if(a.selection&&!this.rematch){
           // Edit team returns both seats to the roster. The waiting
           // player keeps all their picks and can undo independently.
           const reopen=z.length<3&&a.screen!=='select'
           if(reopen){
             this.ready.fill(false)
-            this.leaveUntil=0
+            this.editing=null
+            this.closeLeave()
             this.offered=null
             if(a.screen==='preview'){a.sound.cut();a.preview=null}
             a.selection.open()
@@ -23758,14 +24572,17 @@ SOFTWARE.
         }
       }
     }
-    get playing(){return this.a.screen==='fight'||this.a.screen==='versus'}
+    get playing(){return this.a.screen==='fight'||this.a.screen==='versus'||!!this.pause?.active}
     play(){
       const a=this.a,{n,seed,delay}=this.offered
+      if(this.setComplete)this.wins.fill(0)
       this.bout=n;this.offered=null
-      this.leaveUntil=0;this.ready=[false,false]
+      this.closeLeave();this.ready=[false,false]
+      this.pause=new R.Intermission(this)
       this.mine=new Map();this.theirs=new Map()
       this.finished=false;this.endAgreed=false;this.desync=false
-      const opts={p1:a.picks[0],p2:a.picks[1],stage:a.arena,assists:a.assists,seed}
+      const opts={p1:a.picks[0],p2:a.picks[1],stage:a.arena,assists:a.assists,seed,
+        seconds:this.rules.seconds,startingMeter:this.rules.meter}
       this.net=new Rollback(opts,this.side,n,delay,g=>{
         a.discover(g)
         a.input.haptics.fight(g.sounds,a.lowFX)
@@ -23807,7 +24624,7 @@ SOFTWARE.
       if(this.net.receive(packet)&&this.net.received>before)this.progressAt=now()
     }
     get stalled(){
-      return this.link?.interrupted||this.a.screen==='fight'&&now()-this.progressAt>440
+      return this.link?.interrupted||this.a.screen==='fight'&&!this.pause?.syncing&&now()-this.progressAt>440
     }
     update(){
       this.link?.update()
@@ -23818,6 +24635,7 @@ SOFTWARE.
         if(now()<this.startAt)return true
         a.go('fight')
       }
+      if(this.pause?.update())return a.screen!=='preview'
       p.reconcile()
       // The ahead browser occasionally waits a tick. An unfocused tab or
       // a slower GPU cannot let one player run a whole move ahead.
@@ -23825,7 +24643,7 @@ SOFTWARE.
         p.lead-=1
         this.yieldAt=a.tick+6
       }else if(!p.blocked){
-        p.advance(a.input.input(0))
+        p.advance(this.leaving?0:a.input.input(0))
         this.link.send(p.packet(),true)
       }else if(!(a.tick%5))this.link.send(p.packet(),true)
       a.game=p.game
@@ -23838,8 +24656,9 @@ SOFTWARE.
     finish(){
       if(!this.playing||this.desync||!this.finished||!this.endAgreed||!this.net.confirmed.done)return
       const a=this.a,g=a.game=this.net.confirmed
-      this.leaveUntil=0
+      this.closeLeave();this.pause=null
       if(g.winner>=0)this.wins[g.winner]++
+      if(this.rival)this.card.finish(this.rival,this.side,g.winner)
       this.ready=[false,false]
       a.go('result')
       const win=g.winner===this.side
@@ -23848,6 +24667,8 @@ SOFTWARE.
         id:g.winner<0?undefined:g.point(g.winner).id,side:g.winner})
     }
     returnToRoom(){
+      if(this.setComplete)this.wins.fill(0)
+      this.closeLeave()
       this.offered=null;this.ready=[false,false];this.net=null
       this.a.game=null;this.a.sound.cut()
       this.a.sound.music('menu')
@@ -23855,7 +24676,7 @@ SOFTWARE.
     }
     select(){
       this.ready.fill(false)
-      this.leaveUntil=0
+      this.closeLeave()
       this.a.selection.edit(this.side)
     }
     toggle(){
@@ -23866,34 +24687,74 @@ SOFTWARE.
       this.publish()
     }
     requestLeave(){
-      if(this.leaving)this.exit()
-      else{this.leaveUntil=now()+3000;this.a.sound.play('deny')}
+      if(this.leaving||this.offered||this.pause?.syncing||this.pause?.state==='countdown')return
+      if(this.pause?.pending)this.pause.dismiss()
+      this.exitDialog={leave:false}
+      globalThis.document?.body.classList.add('leaving')
+      this.a.input?.reset()
+      this.a.sound.play('deny')
+    }
+    closeLeave(){
+      if(!this.leaving)return
+      this.exitDialog=null
+      globalThis.document?.body.classList.remove('leaving')
+      this.a.input?.reset()
+    }
+    confirmLeave(key){
+      if(!this.leaving)return
+      if(key==='left'||key==='right'||key==='up'||key==='down'){
+        this.exitDialog.leave=key==='right'||key==='down'
+        this.a.sound.play('cursor')
+      }else if(key==='quit'||key==='ok'&&this.exitDialog.leave){
+        this.closeLeave()
+        this.exit()
+      }else if(['stay','ok','back','pause','leave'].includes(key)){
+        this.closeLeave()
+        this.a.sound.play('back')
+      }
     }
     get lobbyAction(){
       if(this.status==='waiting')return this.copied?'Link copied!':'Copy invite link'
       if(this.status==='invited')return 'Join fight'
-      if(this.status==='error')return this.retry?'Try again':'Main menu'
+      if(this.status==='error')return this.retry?(this.invite?'Rejoin room':'Try again'):'Main menu'
       return null
     }
     resultItems(){
-      return [this.ready[this.side]?'Cancel rematch':'Rematch','Back to room','Leave room']
+      const action=this.setComplete?'New set':'Rematch'
+      return [this.ready[this.side]?'Cancel '+action.toLowerCase():action,'Back to room','Leave room']
     }
     command(key,index){
       const a=this.a,s=this.side,list=a.picks?.[s]
       const dx=key==='left'?-1:key==='right'?1:0,dy=key==='up'?-1:key==='down'?1:0
       const back=key==='back',ok=key==='ok'||key==='choice'
       if(a.screen==='lobby'){
+        if(this.playerMenu?.(key,index,dx,dy))return true
         if(back||ok&&this.status==='error'&&!this.retry)this.exit()
         else if((ok||key==='share')&&this.status==='waiting')this.copy(key==='share')
+        else if(this.status==='waiting')this.adjustRule(key,index,dx,dy)
         else if(ok&&(this.status==='invited'||this.status==='error'))this.open()
         return true
       }
-      if(this.playing){
-        if(back||key==='pause')this.requestLeave()
-        return true
-      }
+      if(this.leaving){this.confirmLeave(key);return true}
+      if(this.playing)return this.pause?.command(key,index)??true
       if(this.offered)return true
       if(a.screen==='guide'||a.screen==='preview')return false
+      if(a.screen==='room'&&this.canEdit){
+        if(this.editing){
+          if(ok||back){
+            if(ok)this.applyRules(this.editing)
+            this.editing=null
+            a.sound.play(ok?'select':'back')
+          }else this.adjustRule(key,index,dx,dy)
+          return true
+        }
+        if(key==='rules'){
+          this.closeLeave()
+          this.ruleRow=0;this.editing={...this.rules}
+          a.sound.play('select')
+          return true
+        }
+      }
       if(key==='choice'){
         if(!uint(index,this.rematch?2:1))return true
         a.index=index
@@ -23904,7 +24765,7 @@ SOFTWARE.
         else if(back||ok&&a.index===1){
           this.link.send(['room',this.bout])
           this.returnToRoom()
-        }else if(ok&&a.index===2)this.exit()
+        }else if(ok&&a.index===2)this.requestLeave()
         return true
       }
       if(a.screen==='room'){
@@ -23913,7 +24774,7 @@ SOFTWARE.
           return true
         }
         if(back){this.requestLeave();return true}
-        this.leaveUntil=0
+        this.closeLeave()
         if(key==='guide'){a.guide(0);return true}
         if(dx&&!s){
           a.arena=wrap(a.arena+dx,stages.length)
@@ -23929,31 +24790,46 @@ SOFTWARE.
       return true
     }
   }
-  Object.assign(R,{Online,validTeam})
+  Object.assign(R,{Online,validTeam,roomOptions})
 })(globalThis.Riot)
 
 </script>
 <script>
 'use strict'
 ;((R)=>{
-  const {ink,cream,gold,aqua,pink,teams,fighters,assistTypes,stages,Screens}=R
+  const {ink,cream,gold,aqua,pink,teams,fighters,assistTypes,stages,Screens,roomOptions}=R
   const messages={
-    waiting:['Room open','Invite a friend','Send the link and keep this tab open.','Team select starts when your friend joins.'],
-    invited:['Player 2','Fight invite','Your friend has opened a private room.','Join to select your three fighters.'],
+    invited:['Player 2','Fight invite','Join your friend’s room and pick your team.','You can reuse this link whenever they host.'],
     opening:['Online versus','Connecting','Opening a private room.',''],
     linking:['Online versus','Linking up','Connecting the two players.',''],
-    left:['Room closed','Rival left','The other player left this room.','Start a new room to play again.'],
+    left:['Room closed','Host left','The host is no longer connected.','Rejoin here when they open their room again.'],
+    'offline-host':['Rejoin later','Host offline','This room isn’t open right now.','Use this link again when the host is online.'],
+    'already-hosting':['Host seat busy','Room already open','You’re already hosting in another tab.','Use that tab or close it and try again.'],
+    storage:['Device storage','Link unchanged','Couldn’t save a replacement invite.','Check your browser’s storage and try again.'],
     invalid:['No connection','Invalid invite','Check that you copied the entire link.','Ask your friend for a fresh invite.'],
     expired:['Room closed','Invite expired','This room is no longer available.','Ask your friend for a new link.'],
-    full:['Two players','Room full','Both seats are already taken.','Ask your friend for another invite.'],
-    version:['Update needed','Version mismatch','Both players need the same game version.','Reload the game and send a new link.'],
-    unsupported:['Browser support','WebRTC needed','Open the game in a recent browser.','Allow peer connections for online play.'],
+    full:['Two players','Room full','Both seats are already taken.','Try this link again when a seat opens.'],
+    version:['Update needed','Version mismatch','Both players need the same game version.','Reload the game on both devices.'],
+    unsupported:['Browser support','Update needed','Open the HTTPS game in a recent browser.','Allow peer connections for online play.'],
     offline:['Connection lost','Offline','Connect to the internet and try again.','Local modes work offline.'],
     unreachable:['No connection','No response','Make sure the host still has the room open.','Some networks block WebRTC.'],
     network:['Connection lost','Room unavailable','Could not reach the room service.','Check your connection and try again.'],
     timeout:['Connection lost','Fight stopped','No new inputs arrived for 20 seconds.','No winner was recorded.'],
     desync:['Fight stopped','Out of sync','The two games disagreed on the fight.','No winner was recorded.']
   }
+  function ruleIcon(p,row,x,y,col){
+    if(row===0){
+      p.circle(x,y,6,col,1.7)
+      p.poly([x,y-4,x,y,x+3,y+2],col,1.7)
+    }else if(row===1){
+      for(let i=0;i<3;i++)p.bar(x-8+i*5,y-2-i*2,3,8+i*2,col,2)
+    }else{
+      p.poly([x-4,y-6,x+4,y-6,x+3,y,x,y+3,x-3,y],col)
+      p.poly([x-3,y-4,x-7,y-4,x-6,y-1,x-3,y+1,x+3,y+1,x+6,y-1,x+7,y-4,x+3,y-4],col,1.4)
+      p.rect(x-1,y+2,2,3,col);p.rect(x-4,y+5,8,1.6,col)
+    }
+  }
+  R.ruleIcon=ruleIcon
   Object.assign(Screens.prototype,{
     signal(x,y,color,lit=4){
       for(let i=0;i<4;i++)this.bar(x+4.3*i,y-3*(i+1),3,3*(i+1),i<lit?color:'#63638d',.9)
@@ -23970,49 +24846,28 @@ SOFTWARE.
       this.zone(x,218,165,48,'choice',5)
     },
     lobby(a){
-      const n=a.online,c=this.c,state=n.error||n.status,failed=!!n.error
+      const n=a.online,state=n.error||n.status,failed=!!n.error
+      R.roomSky(this,a)
+      if(n.profile)return this.playerCard(a)
+      R.roomSeats(this,a)
+      for(let i=0;i<2;i++)this.namePlate(a,i)
+      this.big('Online',316,24,23,cream,'right',4)
+      this.big('Versus',324,24,23,gold,'left',4)
+      if(n.editing||state==='waiting')return this.roomRules(a)
       const [tag,title,line,detail]=messages[state],action=n.lobbyAction
-      this.menuBG('#302dc6')
-      // Bookend the invite with the two sides of the roster. Keep the
-      // faces and the action button separate at every display density.
-      for(let i=0;i<2;i++){
-        c.save()
-        if(i){c.translate(640,0);c.scale(-1,1)}
-        const color=teams[i]
-        const wedge=(s,col)=>this.poly([0,0,199+s,0,177+s,168,134+s,248,160+s,333,0,333],col)
-        wedge(11,ink);wedge(9,color);wedge(4,ink)
-        c.save();wedge(0,ink);c.clip()
-        c.save();c.transform(1,0,-.128,1,0,0)
-        this.face(i?1:0,-134,0,335,335)
-        c.restore()
-        this.rect(0,177,194,156,this.grad(0,177,0,333,ink+'00',ink+'f4'))
-        c.restore()
-        for(let j=0;j<3;j++)this.bar(137+j*7,249,4,46,[color,cream,gold][j],-13)
-        c.restore()
-        const me=i===n.side
-        this.big('P'+(i+1),i?607:33,279,28,color,i?'right':'left',3)
-        this.label(me?'You':i?'Guest':'Host',i?605:34,305,10,cream,i?'right':'left')
-      }
-      this.bar(446,11,200,27,ink+'e6',9)
-      this.header('Online versus',n.side?'Private match   /   Guest':'Private match   /   Host')
       const light=failed?pink:aqua
       this.bar(250,60,135,19,ink+'ee',6)
       this.circle(267,69.5,3.6,light)
       if(!a.lowFX&&!failed)this.circle(267,69.5,5+(this.now%64)/17,light+'57',1)
-      this.label(tag,328,70,9.6,light,'center',95)
+      this.label(failed?tag:'Private room',328,70,9.6,light,'center',95)
       this.big(title,318,111,33,cream,'center',4,262)
-      this.text(line,320,150,14,cream,'center','Condensed',0,0,276)
-      this.text(detail,320,168,13,'#c8d8ff','center','Condensed',0,0,283)
+      this.text(line,320,150,14,cream,'center','Condensed',0,2,276)
+      this.text(detail,320,168,13,'#c8d8ff','center','Condensed',0,2,283)
       if(action){
         this.bar(211,199,207,38,pink,12)
         this.bar(211,195,207,38,n.copied?aqua:gold,12)
         this.big(action,322,214,18,ink,'center',0,181)
         this.zone(211,193,219,44,'ok')
-        if(n.status==='waiting'&&n.canShare){
-          this.bar(252,244,132,22,ink,6)
-          this.label('Share link',321,255,10,aqua,'center')
-          this.zone(249,241,142,28,'share')
-        }
       }else{
         for(let j=0;j<7;j++)this.bar(274+13*j,205,8,22,
           j===(a.lowFX?3:Math.floor(this.now/8)%7)?gold:aqua+'70',6)
@@ -24021,91 +24876,766 @@ SOFTWARE.
         this.label('Only share with a friend you trust',320,295,9.5,cream,'center')
         this.text('A direct connection can reveal your IP address.',320,311,10.8,'#bcd4ff','center','Condensed')
       }
-      this.footer([...(action?[['Enter',action,'ok']]:[]),['Esc','Back','back'],['M',a.sound.mute?'Sound off':'Sound on','mute'],['F','Full screen','fullscreen']])
+      if(this.scheme==='touch')this.touchFooter([['Back','back'],...(n.canProfile?[['Player card','profile']]:[]),...(action?[[action,'ok']]:[])])
+      else this.footer([...(action?[['Enter',action,'ok']]:[]),['Esc','Back','back'],...(n.canProfile?[['R','Player card','profile']]:[]),
+        ['M',a.sound.mute?'Sound off':'Sound on','mute'],['F','Full screen','fullscreen']])
+    },
+    roomRules(a){
+      const n=a.online,edit=n.editing,rules=edit||n.rules
+      const action=edit?'Apply rules':n.lobbyAction
+      this.bar(263,47,109,16,ink,5)
+      this.circle(277,55,3,aqua)
+      this.label(edit?'Host options':'Room open',327,55,9,aqua,'center')
+      this.big(edit?'Match rules':'Invite a friend',320,80,24,cream,'center',3,230)
+      roomOptions.forEach(({key,label,text},i)=>{
+        const y=100+35*i,on=n.ruleRow===i,col=on?gold:cream
+        this.bar(189,y,254,30,ink+'f5',8)
+        this.bar(186,y,3,30,on?gold:'#7871bd',8)
+        ruleIcon(this,i,207,y+15,col)
+        this.label(label,221,y+15,10,col,'left',93)
+        this.bar(322,y+2,118,26,on?gold:'#282859',7)
+        this.big(text(rules[key]),385,y+15,15,on?ink:aqua,'center',0,72)
+        for(const d of [-1,1]){
+          const x=385+d*46
+          this.poly([x-d*2.5,y+10,x+d*2.5,y+15,x-d*2.5,y+20],on?ink:cream,2.5)
+          this.zone(x-18,y-2,36,34,d===1?'more':'less',i)
+        }
+        this.zone(357,y,56,30,'more',i)
+      })
+      const extra=edit||n.canShare,x=extra?185:210,w=extra?170:210
+      this.bar(x,218,w,33,pink,9)
+      this.bar(x,214,w,33,!edit&&n.copied?aqua:gold,9)
+      this.big(action,x+w/2+5,231,17,ink,'center',0,w-15)
+      this.zone(x,212,w+9,39,'ok')
+      if(extra){
+        this.bar(368,214,78,33,ink,9)
+        this.big(edit?'Cancel':'Share link',411,231,13.5,cream,'center')
+        this.zone(368,212,87,39,edit?'back':'share')
+      }
+      if(edit){
+        this.text('Changes clear ready checks and reset the score.',320,273,13,cream,'center','Condensed')
+        this.text('Both players use the same rules.',320,291,12,'#cbdcff','center','Condensed')
+      }else{
+        const tip=n.door?.saved===false?'This invite is for this session only.':
+          n.replaced?'New link ready. The previous link has expired.':
+          n.rival?n.rival.name+' left. They can rejoin with this link.':'Reuse this link whenever you host in this browser.'
+        this.text(tip,320,268,12.3,cream,'center','Condensed',0,0,304)
+        this.text('Keep this tab open while your friend joins.',320,282,11.6,'#cbdcff','center','Condensed',0,0,276)
+        this.label('Only share with a friend you trust',320,298,9.4,cream,'center')
+        this.text('A direct connection can reveal your IP address.',320,314,10.8,'#bcd4ff','center','Condensed')
+      }
+      if(this.scheme==='touch')this.touchFooter([['Back','back'],...(edit?[]:[['Player card','profile']]),[action,'ok']])
+      else this.footer([['W S','Move'],['A D','Change'],['Enter',action,'ok'],['Esc',edit?'Cancel':'Back','back'],
+        ...(edit?[]:[['R','Player card','profile']]),['M',a.sound.mute?'Sound off':'Sound on','mute']])
     },
     room(a){
-      const n=a.online,c=this.c,id=a.arena,arena=stages[id],ready=n.ready[a.side]
-      if(this.roomStage!==id||!a.elapsed){this.roomStage=id;this.roomAt=this.now}
-      const t=2+(this.now-this.roomAt)/60
-      c.save()
-      this.rect(0,0,640,173,ink);c.beginPath();c.rect(0,0,640,173);c.clip()
-      c.translate(0,-76)
-      this.backdrop(R.viewStage(id,t,t,-1,this.lowFX))
-      this.world.front();c.restore()
-      this.rect(0,0,640,173,this.grad(0,0,0,174,ink+'cc',ink+'28',ink+'66',ink))
-      this.rect(0,157,640,178,this.grad(0,157,0,331,ink,'#16184b','#242073'))
-      this.bar(487,11,158,27,ink+'df',9)
-      this.header('Fight room','You   P'+(a.side+1)+'     /     '+n.ping+' ms')
-      if(id===2)this.wardStation(18,101)
-      this.big(arena.name,320,73,31,cream,'center',5,284)
-      this.bar(226,98,185,17,ink+'e7',6)
-      this.label('0'+(id+1)+'  /  08     '+(a.side?'P1 chooses arena':'Your arena'),320,107,9.5,arena.tint,'center',166)
-      for(let j=0;j<stages.length;j++)this.bar(246+19*j,120,16,3,j===id?gold:'#bbbde378',1)
-      if(!a.side&&!ready){
-        for(const d of [-1,1]){
-          const x=320+179*d
-          this.bar(x-19,57,30,31,gold,8)
-          this.poly([x-d*4,65,x+d*4,72,x-d*4,80],ink,3.5)
-          this.zone(x-23,48,46,47,d===1?'right':'left')
-        }
-      }
-      for(let side=0;side<2;side++){
-        const x=side?419:18,col=teams[side],ids=a.picks[side]
-        const status=n.ready[side]?'Ready':ids.length===3?'Standby':'Picking'
-        this.bar(x,134,198,26,col,8)
-        this.big('P'+(side+1)+'   '+(side===a.side?'You':'Rival'),x+15,147,14,ink)
-        this.label(status,x+190,147,10,ink,'right')
-        for(let j=0;j<3;j++){
-          const y=164+j*51,f=fighters[ids[j]]
-          this.bar(x,y,198,47,ink+'ee',8)
-          if(f){
-            c.save();this.bar(x+4,y+2,55,43,col,7);c.clip()
-            this.face(f.id,x+4,y+1,62,45,!!side)
-            c.restore()
-            this.big(f.name,x+74,y+16,15.6,cream)
-            this.label(assistTypes[a.assists[side][f.id]],x+74,y+33,9.7,col,'left',119)
-          }else{
-            this.bar(x+5,y+4,54,39,'#222447',6)
-            this.big('?',x+34,y+23,20,col,'center')
-            this.label(['Lead','Assist 1','Assist 2'][j],x+76,y+23,11,'#898dc5')
-          }
-        }
-      }
-      this.big(n.wins.join('   –   '),320,159,23,cream,'center',3)
-      this.label(n.offered?'Syncing':ready?'Waiting for rival':'Wins',320,182,9.5,ready?aqua:gold,'center')
-      const full=a.picks[a.side].length===3
-      const options=[n.offered?'Starting':ready?'Cancel ready':full?'Ready up':'Pick team','Edit team']
-      options.forEach((label,i)=>{
-        if(i&&(ready||!full))return
-        this.option(label,237-i*2,213+i*38,151,a.index===i,i,30)
-      })
-      this.footer([...(a.side||ready?[]:[['A D','Arena']]),...(!ready&&full?[['W S','Move']]:[]),
-        ...(ready?[]:[['C','Controls','guide']]),
-        ['Enter',ready?'Cancel ready':'Select','ok'],...(ready?[['M',a.sound.mute?'Sound off':'Sound on','mute'],['F','Full screen','fullscreen']]:[['Esc','Leave','back']])])
+      if(a.online.editing)return this.lobby(a)
+      R.fightRoom(this,a)
     },
     setScore(a){
-      const n=a.online
-      this.label('P1   '+n.wins[0]+'     /     '+n.wins[1]+'   P2',452,284,12,gold,'center')
-      this.label(n.ready[n.side]?'Waiting for rival':n.ready[n.other]?'Rival wants a rematch':'Room score',452,304,10,aqua,'center')
+      const n=a.online,goal=n.rules.target
+      for(const s of [0,1])this.label(n.names?.[s]||'P'+(s+1),s?498:412,282,11.3,teams[s],s?'left':'right',110)
+      this.big(n.wins.join('   –   '),455,281,16,gold,'center',2,70)
+      const status=n.setComplete?'Set complete':goal?'First to '+goal:'Room score'
+      const [p1,p2,draws]=n.record||[]
+      const record=p1||p2||draws?'    /    All time   '+p1+' – '+p2+(draws?'   '+draws+' D':''):''
+      this.label(n.ready[n.side]?'Waiting for rival':n.ready[n.other]?n.setComplete?'Rival wants a new set':'Rival wants a rematch':status+record,455,306,10,cream,'center',276)
     },
     networkHUD(a){
-      const n=a.online,ms=n.ping
-      this.bar(250,337,136,16,ink+'db',5)
-      this.signal(264,350,ms>160?pink:ms>90?gold:aqua,ms>160?2:ms>90?3:4)
-      this.label(ms+' ms',289,345,9.5,cream,'left',49)
-      this.label(n.wins.join(' – '),373,345,9.5,gold,'right',41)
+      const n=a.online,ms=n.ping,s=this.scheme
+      this.bar(213,335,211,19,ink+'e3',6)
+      this.signal(227,350,ms>160?pink:ms>90?gold:aqua,ms>160?2:ms>90?3:4)
+      this.label(ms+' ms',250,345,9,cream,'left',44)
+      this.label(n.wins.join(' – '),313,345,10,gold,'center',46)
+      this.rect(341,339,1,11,'#52507a')
+      if(s!=='touch')this.glyph(this.onPad?R.options(s):'P',365,345,11)
+      this.label('Pause',s==='touch'?381:404,345,9,aqua,'center')
+      this.zone(342,330,83,28,'pause')
+    },
+    onlinePause(a){
+      const n=a.online,v=n.pause,s=n.side,waiting=v.ready[s],start=v.state==='countdown'
+      this.rect(0,0,640,360,ink+(start?'63':'be'))
+      if(start){
+        this.big('Ready',320,123,23,gold,'center',3)
+        this.big(Math.max(1,v.left),317,182,82,cream,'center',7)
+        return
+      }
+      this.bar(202,17,226,18,ink+'e9',6)
+      this.label('Online versus    /    '+stages[a.game.stage].name,320,26,9.5,aqua,'center',204)
+      this.big('Fight paused',320,57,31,cream,'center',4)
+      for(let i=0;i<2;i++){
+        const x=i?509:131,side=teams[i],f=a.game.point(i),c=this.c
+        this.bar(x-60,104,115,110,ink,10)
+        c.save();this.bar(x-58,106,111,106,side,10);c.clip()
+        this.face(f.id,x-57,105,116,113,!!i)
+        this.rect(x-65,162,140,52,this.grad(0,162,0,214,ink+'00',ink))
+        c.restore()
+        this.big(n.names?.[i]||'Player '+(i+1),x,197,17,cream,'center',3,99)
+        this.bar(x-58,213,110,19,side,6)
+        this.label('P'+(i+1)+'    /    '+(i===s?'You':'Rival'),x,223,10,ink,'center')
+        this.label(v.ready[i]?'Ready':'Paused',x,246,10.5,v.ready[i]?gold:cream,'center')
+      }
+      v.items().forEach((name,i)=>{
+        if(i&&waiting)return
+        this.option(name,225-i*2,85+i*32,181,i===a.index,i,26)
+      })
+      if(waiting)this.big('Waiting for rival',320,172,18,cream,'center',3)
+      this.text(v.ready[1-s]?'Your rival is ready to resume.':'Both players choose Resume to restart the clock.',
+        320,303,13,cream,'center','Condensed')
+      if(this.scheme==='touch')this.touchFooter([[waiting?'Cancel resume':'Resume','back'],['Sound','mute'],['Full screen','fullscreen']])
+      else this.footer([...(waiting?[]:[['W S','Move']]),['Enter','Select','ok'],['Esc',waiting?'Cancel resume':'Resume','back'],
+        ['M',a.sound.mute?'Sound off':'Sound on','mute'],['F','Full screen','fullscreen']])
+    },
+    leavePrompt(a){
+      const n=a.online,leave=n.exitDialog.leave
+      this.zones.length=0
+      this.rect(0,0,640,360,ink+'bc')
+      this.bar(150,107,328,141,pink,16)
+      this.bar(150,102,328,141,ink,16)
+      this.bar(163,102,137,3,aqua,4)
+      this.big('Leave room?',320,135,26,cream,'center')
+      const detail=n.playing?'This fight won’t count in your record.':'Your head-to-head record will stay saved.'
+      this.text(detail,320,163,13.5,'#dadfff','center','Condensed')
+      for(let i=0;i<2;i++){
+        const x=177+i*146,active=leave===!!i
+        this.bar(x,185,128,35,active?(i?pink:gold):'#2a2759',8)
+        this.big(i?'Leave room':'Stay',x+68,203,16,active?ink:cream,'center')
+        this.zone(x,182,136,41,i?'quit':'stay')
+      }
+      if(this.scheme==='touch')this.touchFooter([['Stay in the room','stay']])
+      else this.footer([['A D','Choose'],['Enter','Confirm','ok'],['Esc','Stay','stay']])
+    },
+    pauseRequest(a){
+      const v=a.online.pause,mine=v.state==='sent',touch=this.scheme==='touch'
+      const top=69
+      this.bar(158,top,315,38,ink+'f5',9)
+      this.bar(155,top,4,38,mine?gold:aqua,9)
+      this.label(mine?'Pause requested':(a.online.names?.[1-a.side]||'Rival')+' wants to pause',179,top+11,10,cream,'left',176)
+      this.text((mine?'Waiting for rival':'Fight continues')+'    /    '+v.left+'s',179,top+26,11,'#c5d5fb','left','Condensed')
+      const x=361
+      this.bar(x,top+4,96,30,mine?'#393367':gold,7)
+      if(!touch)this.glyph(this.onPad?R.options(this.scheme):'P',x+22,top+19,12)
+      this.big(mine?'Cancel':'Accept',x+(touch?51:67),top+19,13,mine?cream:ink,'center',0,55)
+      this.zone(x-6,top,113,38,'pause')
+      if(!mine){
+        this.bar(266,top+41,100,22,ink+'ed',6)
+        if(this.onPad)this.glyph(R.share(this.scheme),296,top+52,11)
+        this.label((touch||this.onPad?'':'Esc    ')+'Decline',this.onPad?338:320,top+52,9.4,cream,'center')
+        this.zone(261,top+39,118,30,'decline')
+      }else{
+        this.bar(248,top+41,138,22,ink+'ee',5)
+        if(!touch)this.glyph(this.onPad?R.share(this.scheme):'Backspace',285,top+52,11)
+        this.label('Leave…',touch?320:350,top+52,9.3,'#ffc1cb','center')
+        this.zone(244,top+39,154,30,'leave')
+      }
     },
     onlineNotice(a){
-      const n=a.online
-      if(!n.leaving&&!n.stalled)return
-      const key=this.scheme==='touch'?'Tap again':this.onPad?(n.playing?
-        this.scheme==='ps4'?'Press Options again':'Press menu again':'Press back again'):'Press Esc again'
-      const y=n.leaving&&n.playing?293:186
-      this.bar(179,y,278,30,ink+'f7',9)
-      this.bar(178,y,4,30,pink,9)
-      this.label(n.leaving?key+' to leave':'Waiting for your rival',320,y+15,11,cream,'center',254)
+      const n=a.online,v=n.pause
+      if(n.leaving)return this.leavePrompt(a)
+      if(a.screen!=='fight')return
+      if(v?.pending)return this.pauseRequest(a)
+      const line=n.stalled?'Waiting for your rival':v?.syncing?'Syncing pause':performance.now()<v?.noticeUntil?v.noticeText:null
+      if(!line)return
+      this.bar(209,71,216,28,ink+'f7',9)
+      this.bar(208,71,4,28,pink,9)
+      this.label(line,320,85,11,cream,'center',193)
     }
   })
+})(globalThis.Riot)
+
+</script>
+<script>
+'use strict'
+;((R)=>{
+  const {B,ink,aqua,cream,pink,gold,teams,Screens,playerName}=R
+  const wrap=(i,n)=>(i+n)%n
+  const pageSize=6
+  const letters=Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_- .')
+  const pages=card=>Math.max(1,Math.ceil(card.rivals.length/pageSize))
+  Object.assign(R.Online.prototype,{
+    editName(){
+      const dialog=document.querySelector('#nickname')
+      const field=dialog.querySelector('input'),keys=dialog.querySelector('#letters')
+      const save=dialog.querySelector('button[value="save"]')
+      const count=()=>{
+        field.value=Array.from(field.value).slice(0,14).join('')
+        dialog.querySelector('output').textContent=Array.from(field.value).length+' / 14'
+        save.disabled=!playerName(field.value)
+      }
+      field.value=this.card.name
+      dialog.querySelector('button[value="cancel"]').onclick=()=>dialog.close()
+      field.oninput=e=>{if(!e.isComposing)count()}
+      field.oncompositionend=count
+      count()
+      dialog.querySelector('form').onsubmit=e=>{
+        e.preventDefault()
+        if(!this.card.rename(field.value))return
+        this.names[this.side]=this.card.name
+        this.a.sound.play('select')
+        this.closeDialog()
+      }
+      // A controller user can enter a complete name without a keyboard.
+      // A native field still supports IMEs, paste and mobile keyboards.
+      keys.replaceChildren()
+      keys.hidden=!R.isPad(this.a.input.last)
+      let focus=0
+      const insert=ch=>{
+        const start=field.selectionStart,end=field.selectionEnd
+        const before=field.value.slice(0,start),after=field.value.slice(end)
+        const left=ch===null&&start===end?Array.from(before).slice(0,-1).join(''):before+(ch||'')
+        field.value=left+after;count()
+        field.focus();field.setSelectionRange(left.length,left.length)
+      }
+      for(const [i,ch] of letters.entries()){
+        const b=document.createElement('button')
+        b.type='button';b.textContent=ch===' '?'␣':ch
+        b.onclick=()=>insert(ch)
+        if(i===0)b.className='on'
+        keys.append(b)
+      }
+      const msg=document.createElement('small')
+      keys.append(msg)
+      const labels=()=>{msg.textContent=this.a.input.last==='ps4'?
+        'D-pad   Move     ×   Type     □   Delete     Options   Save     ○   Cancel':
+        'D-pad   Move     A   Type     X   Delete     Menu   Save     B   Cancel'}
+      labels()
+      this.namePad=press=>{
+        keys.hidden=false;labels()
+        if(press&B.hk)dialog.close()
+        else if(press&32768)save.click()
+        else if(press&B.lk)insert(letters[focus])
+        else if(press&B.lp)insert(null)
+        else{
+          keys.children[focus].className=''
+          const y=wrap(Math.floor(focus/10)+(press&B.up?-1:press&B.down?1:0),4)
+          const x=wrap(focus%10+(press&B.left?-1:press&B.right?1:0),10)
+          focus=y*10+x
+          keys.children[focus].className='on'
+        }
+      }
+      dialog.onclose=()=>{this.namePad=null}
+      dialog.showModal();field.focus();field.select()
+    },
+    async replaceLink(){
+      if(!this.canEdit||!this.renew?.yes)return
+      const link=this.link
+      this.link=null;this.profile=null;this.renew=null
+      this.status='opening';this.invitation=null;this.copiedUntil=0
+      try{history.replaceState(null,'',location.href.split('#')[0]+'#online')}catch{}
+      link.close()
+      try{await this.door.rotate()}
+      catch(e){if(this.a.online===this)this.fail(e.code==='already-hosting'?e.code:'storage');return}
+      if(this.a.online!==this)return
+      this.rival=null;this.previous=null;this.replaced=true
+      this.open()
+    },
+    playerMenu(key,index,dx,dy){
+      if(!this.profile){
+        if((key==='random'||key==='profile')&&this.canProfile){
+          this.card.refresh()
+          this.profile={index:0,page:0}
+          this.a.sound.play('select')
+          return true
+        }
+        return false
+      }
+      const p=this.profile
+      if(this.renew){
+        if(dx||dy)this.renew.yes=dx+dy>0
+        else if(key==='replace'||key==='ok'&&this.renew.yes){
+          this.renew.yes=true
+          this.replaceLink()
+        }else if(['back','stay','ok','random'].includes(key))this.renew=null
+      }else if(key==='back'||key==='random'){
+        this.profile=null;this.a.sound.play('back')
+      }else if(dx||key==='next'||key==='prev'){
+        p.page=wrap(p.page+(dx|| (key==='next'?1:-1)),pages(this.card))
+        this.a.sound.play('cursor')
+      }else if(dy){
+        p.index=wrap(p.index+dy,this.canEdit?3:2)
+        this.a.sound.play('cursor')
+      }else if(key==='ok'||key==='card'){
+        if(key==='card'&&[0,1,2].includes(index))p.index=index
+        if(p.index===0)this.editName()
+        else if(this.canEdit&&p.index===2)this.renew={yes:false}
+        else this.profile=null
+      }
+      return true
+    }
+  })
+
+  Object.assign(Screens.prototype,{
+    namePlate(a,s){
+      const n=a.online,left=s?494:9,col=teams[s],mine=n.side===s,me=mine&&n.canProfile
+      const name=mine?n.card?.name||n.names?.[s]||'Player '+(s+1):n.editing?n.names?.[s]:null
+      this.bar(left,252,132,me?71:50,ink+'f2',8)
+      this.bar(left+3,251,132,2,col,1)
+      this.big('P'+(s+1),left+15,264,12.3,col)
+      this.label(mine?'You':s?'Guest':'Host',left+40,264,9.5,col)
+      this.big(name||(s?'Open seat':'Your rival'),left+12,284,16.5,cream,'left',0,117)
+      if(me){
+        this.bar(left+3,298,127,22,col,6)
+        if(this.scheme!=='touch')this.glyph(R.binding('R',this.scheme),left+24,309,14)
+        this.big('Player card',left+(this.scheme==='touch'?70:81),309,11.5,ink,'center')
+        this.zone(left,248,140,80,'profile')
+      }
+    },
+    playerCard(a){
+      const n=a.online,card=n.card,p=n.profile,pagesN=pages(card),accent=teams[n.side]
+      this.rect(0,0,640,332,ink+'6a')
+      this.bar(439,10,213,29,ink+'dc',6)
+      this.header('Player card',card.saved?'Saved on this browser':'Temporary profile')
+      const [w,l,d]=card.rivals.reduce(([w,l,d],r)=>[w+r.w,l+r.l,d+r.d],[0,0,0])
+      const c=this.c
+      this.bar(25,59,211,243,ink+'ee',24)
+      c.save()
+      this.bar(35,59,201,99,ink,17);c.clip()
+      this.face(n.side,20,31,245,202)
+      this.rect(32,88,221,74,this.grad(0,88,0,162,ink+'00',ink+'f7'))
+      c.restore()
+      this.bar(35,157,199,3,accent,2)
+      this.big(card.name,54,135,24,cream,'left',4,174)
+      this.label('Your record',51,176,9.5,accent)
+      this.label(w+' W    '+l+' L    '+d+' D',225,176,10.5,cream,'right',104)
+      const items=['Edit name','Back to room']
+      if(n.canEdit)items.push('Replace invite link')
+      for(const [i,item] of items.entries()){
+        const on=i===p.index,x=38-i*3+(on?3:0),y=196+i*33
+        this.bar(x,y,184,27,on?gold:'#272753',8)
+        if(on)this.poly([x+10,y+7,x+18,y+13,x+10,y+20],ink)
+        this.big(item,x+24,y+14,13.9,on?ink:cream)
+        this.zone(x,y-2,191,31,'card',i)
+      }
+      this.bar(265,58,332,249,ink+'ec',14)
+      this.bar(275,58,332,32,accent,7)
+      this.big('Head to head',295,74,18,ink)
+      this.label('Your results',591,74,10,ink,'right')
+      if(card.rivals.length){
+        for(const [i,label] of ['Rival','Wins','Losses','Draws'].entries())
+          this.label(label,[295,457,515,572][i],106,9.7,accent,i?'center':'left')
+        card.rivals.slice(p.page*pageSize,p.page*pageSize+pageSize).forEach((row,i)=>{
+          const y=130+i*26
+          this.bar(282-i,y-12,306,23,i%2?'#171639':'#27255c',4)
+          this.big(row.name,292-i,y,13.4,cream,'left',0,131)
+          this.label(row.w,457,y,12,gold,'center',44)
+          this.label(row.l,515,y,12,cream,'center',44)
+          this.label(row.d,572,y,12,'#b7cafa','center',44)
+        })
+        if(pagesN>1){
+          this.label(p.page+1+'    /    '+pagesN,435,286,10,cream,'center')
+          for(const d of [-1,1]){
+            const x=435+d*56
+            this.poly([x-d*3,280,x+d*3,286,x-d*3,292],gold,3)
+            this.zone(x-20,271,40,30,d<0?'prev':'next')
+          }
+        }else this.label(w+l+d+'   '+(w+l+d===1?'fight':'fights'),435,286,10.2,cream,'center')
+      }else{
+        this.big('VS',427,157,40,gold,'center',4)
+        this.big('Your first rivalry starts here',435,207,16,cream,'center',0,289)
+        this.text('Finish a fight to see the score against your friend.',435,231,13,'#c4d2ff','center','Condensed',0,0,286)
+      }
+      this.text(card.saved?'Names and records are saved in this browser.':'Storage is blocked. Your record lasts until you close or reload this tab.',
+        320,319,11.8,cream,'center','Condensed')
+      if(n.renew){
+        this.zones.length=0
+        this.rect(0,0,640,332,ink+'db')
+        this.bar(130,93,363,159,ink,14)
+        this.big('Replace invite link?',320,124,26,cream,'center')
+        this.text('Your old link will stop working for everyone.',320,153,14,cream,'center','Condensed')
+        this.text('Your name and match record will stay the same.',320,170,13,aqua,'center','Condensed')
+        for(let i=0;i<2;i++){
+          const x=160+i*163,active=n.renew.yes===!!i
+          this.bar(x,194,147,34,active?(i?pink:gold):'#312f68',8)
+          this.big(i?'Replace link':'Keep current link',x+77,211,14,active?ink:cream,'center')
+          this.zone(x,191,155,42,i?'replace':'stay')
+        }
+      }
+      if(this.scheme==='touch')this.touchFooter(n.renew?[['Keep link','stay']]:[['Back','back'],['Edit name','card',0]])
+      else this.footer([...(n.renew?[['A D','Choose']]:[['W S','Move'],...(pagesN>1?[['A D','Page']]:[])]),
+        ['Enter','Select','ok'],['Esc',n.renew?'Cancel':'Back','back']])
+    }
+  })
+})(globalThis.Riot)
+
+</script>
+<script>
+// A live face-off between team select and the versus card. Render the
+// two actual leads on the arena's action plane, independent of a Match.
+'use strict'
+;((R)=>{
+  const {ink,cream,gold,pink,aqua,teams,fighters,assistTypes,stages,roomOptions}=R
+  const {sin,cos,round,PI}=Math
+  const mark=s=>s?530:110
+  // Radius at the widest stance of each fighter, plus clearance for a boot.
+  const footlights=[61,80,91,65,94,62,60,67]
+
+  // Start a new camera take on entry, even when returning to the same
+  // venue after the guide or a finished match. Keep effects local to paint.
+  function frame(p,a){
+    const start=a.tick-a.elapsed,id=a.arena
+    let shot=p.roomView
+    if(!shot||shot.start!==start){
+      shot=p.roomView={start,id,at:start,direction:0,readyAt:[null,null]}
+    }
+    if(id!==shot.id){
+      shot.direction=(id+stages.length-shot.id)%stages.length===1?1:-1
+      shot.at=p.now;shot.id=id
+    }
+    for(let s=0;s<2;s++){
+      if(!a.online.ready[s]||p.lowFX)shot.readyAt[s]=null
+      else if(shot.readyAt[s]===null)shot.readyAt[s]=p.now
+    }
+    return shot
+  }
+  function readySpark(p,id,s,t,x,y){
+    const col=teams[s],c=p.c,r=footlights[id]+2.6*sin(t*.057)
+    c.save()
+    p.circle(x,y,r,col+'5b',0,.104)
+    p.circle(x,y,r,col,1.5,.104)
+    if(!p.lowFX){
+      for(let i=0;i<18;i++){
+        const u=(R.hash(i)+t/69)%1,h=R.hash(i+12),angle=i*1.62+t*.013
+        c.globalAlpha=.73*sin(u*PI)
+        p.bar(x+cos(angle)*r,y-u*(58+38*h),1.5,3+7*h,col,1)
+      }
+    }
+    c.restore()
+  }
+  function arena(p,a,t,shot){
+    const stage=a.arena,c=p.c,seconds=p.lowFX?2:2+(p.now-shot.at)/60
+    const g=R.viewStage(stage,seconds,seconds,-1,true)
+    // The camera can pan past distant scenery. The marks and the floor
+    // stay together, including on the four moving decks.
+    if(!p.lowFX)g.camera.track=480+65*sin(t*.0049+stage*1.7)
+    if(!p.world)p.world=new R.World(p)
+    c.save();c.translate(0,-76)
+    const lit=p.world.plan?.(g),floor=lit||p.backdrop(g)
+    const feet=round(floor.y),body=lit&&p.raster('bodyLayer')
+    const action=p.c=p.raster('actionLayer')
+    for(let s=0;s<2;s++){
+      const id=a.picks[s][0],f=fighters[id]
+      if(!f)continue
+      const x=mark(s),dir=s?-1:1,scale=f.scale,pose=R.idlePose(id,t,s)
+      if(!lit){
+        p.circle(x,feet,58*scale,ink+'79',0,.14)
+        p.circle(x,feet,40*scale,ink+'b3',0,.13)
+      }
+      if(a.online.ready[s])readySpark(p,id,s,t,x,feet)
+      p.emblem(id,t,x,feet,dir,scale)
+      if(lit)p.c=body
+      p.sprite(id,pose,x,feet,dir,scale,1,s&&id===a.picks[0][0]?'alt':null)
+      p.c=action
+    }
+    if(lit)action.drawImage(body.canvas,0,0)
+    for(let s=0;s<2;s++){
+      const id=a.picks[s][0],f=fighters[id]
+      if(f)p.gesture(id,t,s,mark(s),feet,s?-1:1,f.scale)
+    }
+    p.c=c
+    if(lit)p.world.draw(g,{action:action.canvas,body:body.canvas})
+    else{
+      c.save();c.imageSmoothingEnabled=false;c.drawImage(action.canvas,0,0);c.restore()
+    }
+    p.world.front()
+    c.restore()
+    if(!p.lowFX&&shot.direction&&p.now-shot.at<16){
+      const x=-140+890*(p.now-shot.at)/16,dir=shot.direction
+      c.save()
+      if(dir<0){c.translate(640,0);c.scale(-1,1)}
+      p.bar(x-50,0,87,275,stages[stage].tint+'29',64)
+      p.bar(x+40,0,6,275,cream+'49',64)
+      c.restore()
+    }
+    p.rect(0,0,640,90,p.grad(0,0,0,90,ink+'e6',ink+'3f',ink+'00'))
+    p.rect(0,224,640,62,p.grad(0,224,0,286,ink+'00',ink+'35',ink))
+    p.rect(0,281,640,54,p.grad(0,281,0,334,ink,'#15164f'))
+  }
+
+  function names(p,a,s,flash){
+    const n=a.online,c=p.c,col=teams[s],ready=n.ready[s],me=a.side===s
+    const name=n.names?.[s]||'Player '+(s+1)
+    const dark=s?'#681433':'#125077'
+    c.save()
+    if(s){c.translate(640,0);c.scale(-1,1)}
+    p.bar(-18,8,264,32,ink+'ef',9)
+    p.bar(-18,8,264,32,p.grad(0,0,246,0,dark+'c7',dark+'19',dark+'00'),9)
+    p.bar(-18,8,63,32,col,9)
+    p.bar(-18,40,264,2,col,1)
+    p.bar(249,8,3,32,col,9);p.bar(255,8,1.5,32,col,9)
+    p.bar(-18,42,148,18,ready?col:ink+'e4',6)
+    if(flash<1){
+      c.save();p.bar(-18,8,264,32,col+'36',9);c.clip()
+      p.bar(291*flash-36,8,24,32,cream+'55',10)
+      p.bar(291*flash-43,8,4,32,cream+'77',10)
+      c.restore()
+    }
+    c.restore()
+    const x=v=>s?640-v:v
+    p.big('P'+(s+1),x(26),25,18,ink,'center')
+    // Usernames can include emoji, non-Latin glyphs and stacked accents.
+    // Isolate the type from the seat number and the readiness tab.
+    c.save();c.beginPath();c.rect(s?399:59,8,182,32);c.clip()
+    p.big(name,x(65),25,21,cream,s?'right':'left',0,170)
+    c.restore()
+    const status=ready?'Ready':a.picks[s].length===3?'Standby':'Picking'
+    p.label(me?'You':'Rival',x(25),51,9.3,ready?ink:col,'center')
+    p.rect(x(51),46,1,10,ready?ink+'80':cream+'7f')
+    if(ready){
+      p.poly([x(66)-4,51,x(66)-1,54,x(66)+5,47],ink,2)
+      p.label(status,x(96),51,10.3,ink,'center')
+    }else p.label(status,x(90),51,9.7,cream,'center')
+  }
+  function board(p,a){
+    const n=a.online,[l,r,d]=n.record||[0,0,0]
+    p.poly([258,0,382,0,366,56,345,61,295,61,274,56],ink+'fb')
+    p.big(n.wins[0],299,21,26,aqua,'center',0,30)
+    p.big(n.wins[1],341,21,26,pink,'center',0,30)
+    p.bar(317,14,4,15,cream,4)
+    p.label(roomOptions[2].text(n.rules.target),320,46,9.8,gold,'center')
+    const draws=d?'     /     '+d+(d===1?' draw':' draws'):''
+    if(l||r||d){
+      const hw=d?96:65
+      p.bar(317-hw,60,hw*2,17,ink+'ed',6)
+      p.label('All time     '+l+'  –  '+r+draws,320,69,9.5,cream,'center',hw*2-13)
+    }
+  }
+  function lineup(p,a,s,flash){
+    const col=teams[s],c=p.c,base=s?416:15,list=a.picks[s]
+    for(let j=0;j<3;j++){
+      const x=base+69*(s?2-j:j),y=246
+      const id=list[j],f=fighters[id],w=61
+      p.bar(x-1,y-1,w+2,61,col,6)
+      p.bar(x,y,w,59,ink,6)
+      if(f){
+        c.save()
+        p.bar(x+1,y+1,w-2,57,ink,6);c.clip()
+        p.face(id,x,y,w+6,60,!!s)
+        p.rect(x,y+25,w+9,36,p.grad(0,y+25,0,y+60,ink+'00',ink+'74',ink))
+        if(flash<1){
+          const q=242*flash-69*j
+          if(s){c.translate(2*x+w+6,0);c.scale(-1,1)}
+          p.bar(x+q-28,y,22,60,cream+'60',15)
+          p.bar(x+q-39,y,6,60,col+'67',15)
+        }
+        c.restore()
+        p.big(f.name,x+32,y+49,14,cream,'center',2,w-3)
+        p.text(assistTypes[a.assists[s][id]].toUpperCase(),x+31,317,9.1,col,'center','Tech',0,1,66)
+      }else p.big(j+1,x+32,y+30,20,col,'center')
+    }
+  }
+  function selector(p,a,ready){
+    const n=a.online,id=a.arena,arena=stages[id],y=127
+    p.bar(259,y-37,116,16,ink+'ea',6)
+    p.label(n.ready[0]?'Arena locked':a.side?'P1 chooses arena':'Choose arena',320,y-29,9.5,gold,'center')
+    p.big(arena.name,320,y+1,31,ink,'center',5,166)
+    p.big(arena.name,320,y,31,p.grad(0,-12,0,19,cream,cream,arena.tint),'center',4,166)
+    p.bar(259,y+20,119,8,ink+'d4',3)
+    for(let j=0;j<stages.length;j++)p.bar(263+14*j,y+22,11,4,j===id?gold:'#b7c6e8a3',1)
+    if(!a.side&&!ready){
+      for(const d of [-1,1]){
+        const x=320+103*d
+        p.bar(x-16.5,y-17,26,31,ink+'ed',7)
+        p.poly([x-d*4,y-9,x+d*3,y-2,x-d*4,y+5],gold,3)
+        p.zone(x-18,y-21,36,42,d===1?'right':'left')
+      }
+    }
+    if(id===2&&R.broadcastStyles){
+      if(p.scheme!=='touch')p.wardStation(230,164)
+      else{
+        p.bar(245,163,144,24,ink+'ee',6)
+        p.label('TV',265,175,10,aqua,'center')
+        p.big(R.broadcastStyles[R.broadcastStyle],326,175,12,cream,'center',0,85)
+        p.poly([374,171,380,175,374,179],gold)
+        p.zone(245,160,150,30,'station')
+      }
+    }
+    p.bar(235,197,164,26,ink+'ed',7)
+    if(n.canEdit){
+      p.bar(235,197,3,26,aqua,7)
+      p.zone(235,192,172,36,'rules')
+    }
+    for(let i=0;i<2;i++){
+      const x=254+80*i,o=roomOptions[i]
+      R.ruleIcon(p,i,x,210,aqua)
+      p.big(o.text(n.rules[o.key]),x+36,211,13.7,cream,'center',0,52)
+    }
+    p.rect(319,202,1,15,'#707aaa')
+  }
+  function actions(p,a){
+    const n=a.online,ready=n.ready[a.side],full=a.picks[a.side].length===3
+    const options=[n.offered?'Starting':ready?'Cancel ready':full?'Ready up':'Pick team','Edit team']
+    if(n.side&&!ready&&!n.offered&&performance.now()<n.rulesNoticeUntil){
+      p.bar(258,221,118,14,gold,6)
+      p.label('P1 updated rules',320,228,9.3,ink,'center')
+    }
+    options.forEach((label,i)=>{
+      if(i&&(ready||!full))return
+      const on=a.index===i,y=239+i*32
+      p.bar(234,y+2,164,27,on?pink:ink,8)
+      p.bar(234,y,164,27,on?gold:'#141337',8)
+      if(on&&!n.offered){
+        const cursor=p.lowFX?0:1.6*sin(p.now*.098)
+        p.poly([247+cursor,y+7,255+cursor,y+13,247+cursor,y+20],ink)
+        p.bar(394,y,4,27,ink,8)
+      }
+      p.big(label,320,y+14,16,on?ink:cream,'center')
+      if(!n.offered)p.zone(235,y-2,171,31,'choice',i)
+    })
+    if(ready)p.label(n.offered?'Syncing':'Waiting for rival',320,286,10,aqua,'center')
+    else{
+      p.bar(234,303,164,24,ink,8)
+      const touch=p.scheme==='touch'
+      if(!touch)p.glyph(R.binding('C',p.scheme),254,315,15)
+      p.label('Controls & combos',touch?320:331,315,touch?10.9:10,aqua,'center',touch?150:129)
+      p.zone(235,302,170,29,'guide')
+    }
+    footer(p,a,ready,full)
+  }
+  function footer(p,a,ready,full){
+    const n=a.online
+    if(p.scheme==='touch'){
+      p.rect(0,332,640,28,'#07071bf7')
+      const commands=[...(n.canEdit?[['Rules','rules']]:[]),...(!ready?[['Leave','back']]:[]),
+        [a.sound.mute?'Sound off':'Sound on','mute'],['Full screen','fullscreen']]
+      commands.forEach(([label,key],i)=>{
+        const x=10+i*110
+        p.bar(x,335,99,22,'#1d1a4a',7)
+        p.label(label,x+53,346,10,key==='back'?pink:cream,'center',94)
+        p.zone(x,333,107,27,key)
+      })
+    }else p.footer([...(a.side||ready?[]:[['A D','Arena']]),...(!ready&&full?[['W S','Move']]:[]),
+      ...(n.canEdit?[['R','Match rules','rules']]:[]),
+      ...(n.offered?[]:[['Enter',ready?'Cancel ready':'Select','ok']]),...(ready?[['M',a.sound.mute?'Sound off':'Sound on','mute'],['F','Full screen','fullscreen']]:[['Esc','Leave','back']])])
+    const ms=n.ping
+    p.signal(560,351,ms>160?pink:ms>90?gold:aqua,ms>160?2:ms>90?3:4)
+    p.label(ms+' ms',585,346,9.5,cream,'left',43)
+  }
+  R.fightRoom=(p,a)=>{
+    const n=a.online,ready=n.ready[a.side],shot=frame(p,a)
+    arena(p,a,p.lowFX?0:p.now,shot)
+    for(let s=0;s<2;s++){
+      const at=shot.readyAt[s],flash=at===null?1:(p.now-at)/26
+      names(p,a,s,flash)
+      lineup(p,a,s,flash)
+    }
+    board(p,a)
+    selector(p,a,ready)
+    actions(p,a)
+  }
+
+  // The online invite uses the same armillary as Team Select. The local
+  // fighter is solid and a hologram marks the open seat. The rule editor
+  // uses both players’ chosen leads once the draft is complete.
+  const pairs=[[0,4],[5,6],[1,7],[3,2]]
+  const cycle=540,scanTicks=20
+  R.roomSky=(p,a)=>{
+    R.versusBackdrop(p,a)
+    // Keep the orbit luminous at each shoulder, with enough falloff
+    // under both short messages and the long rule descriptions.
+    p.rect(0,0,640,333,p.grad(0,0,640,0,ink+'36',ink+'24',ink+'99',ink+'24',ink+'36'))
+    p.rect(0,214,640,119,p.grad(0,214,0,333,ink+'00',ink+'a9',ink+'dd'))
+  }
+  function platform(p,x,y,t,col,solid){
+    const c=p.c
+    c.save()
+    p.glow(x,y-88,103,col+(solid?'2f':'3f'))
+    p.poly([x-72,y,x-52,y-170,x+52,y-170,x+72,y],p.grad(0,y-170,0,y,col+'00',col+'12',col+(solid?'33':'5a')))
+    for(let i=0;i<28;i++){
+      const k=(t/133+R.hash(53+i))%1,h=R.hash(i)
+      const u=x+(i%2?-1:1)*(42+h*30)*(1-k*.24)
+      c.globalAlpha=(.16+.5*h)*sin(k*PI)
+      p.rect(u,y-k*166,1,2+9*h,i%4?col:cream)
+    }
+    c.globalAlpha=1
+    c.translate(x,y);c.scale(1,.147)
+    p.circle(0,27,80,ink)
+    p.circle(0,23,77,col+'99',2.6)
+    p.circle(0,15,80,ink)
+    p.circle(0,10,79,col+'a1',2.2)
+    p.circle(0,4,80,ink)
+    p.circle(0,0,80,col,1.8)
+    p.circle(0,0,76,ink)
+    p.circle(0,0,72,col+'68',2.5)
+    p.circle(0,0,66,col+'46')
+    p.circle(0,0,54,ink+'a9')
+    for(let j=0;j<8;j++){
+      const u=t*.011+PI*.25*j
+      c.strokeStyle=j%3?col:cream;c.lineWidth=4
+      c.beginPath();c.arc(0,0,75,u,u+.4);c.stroke()
+    }
+    c.restore()
+    c.save();c.globalCompositeOperation='lighter'
+    for(const i of [-1,1])p.glow(x+i*66,y,19,col+(solid?'4f':'78'))
+    c.restore()
+  }
+  function projection(p,id,s,x,y,t,solid,mirror,visible){
+    const c=p.c,f=fighters[id],col=teams[s],dir=s?-1:1
+    const scale=id===4?1:f.scale,k=R.idlePose(id,t,s)
+    const layer=p.c=p.raster('projection',192,184)
+    layer.save()
+    p.emblem(id,t,96,174,dir,scale)
+    p.sprite(id,k,96,174,dir,scale,1,mirror?'alt':null)
+    p.gesture(id,t,s,96,174,dir,scale)
+    if(!solid){
+      layer.globalCompositeOperation='source-atop'
+      p.rect(0,0,192,184,p.grad(0,0,0,184,col+'28',col+'5d',col+'b5'))
+      for(let i=0;i<184;i+=3)p.rect(0,i,192,1,ink+'57')
+      const scan=194-t%230
+      p.rect(0,scan-8,192,17,p.grad(0,scan-8,0,scan+9,col+'00',cream+'4b',col+'00'))
+      p.rect(0,scan,192,1,cream+'bd')
+    }
+    // Leave a fading afterimage above the sweep, including the loose hair
+    // and costume edges. Only the projection dissolves, never the podium.
+    const edge=174*(1-visible),strength=Math.min(1,4*visible)
+    if(visible<1){
+      layer.globalCompositeOperation='source-atop'
+      p.rect(0,0,192,184,p.grad(0,edge-12,0,edge+14,col+'cf',cream+'87',col+'00'))
+      layer.globalCompositeOperation='destination-in'
+      const veil='rgba(0,0,0,'+visible*.48+')'
+      p.rect(0,0,192,184,p.grad(0,edge-42,0,edge+10,veil,veil,'#000a',ink))
+    }
+    layer.restore()
+    p.c=c
+    const top=y-174+edge
+    c.save();c.imageSmoothingEnabled=false
+    if(!solid&&visible===1)p.sprite(id,k,x-dir,y-1,dir,scale,.55,'white')
+    c.globalAlpha=strength*(solid?1:.88)
+    c.drawImage(layer.canvas,x-96,y-174)
+    if(!solid){
+      c.globalCompositeOperation='lighter';c.globalAlpha=.18*strength
+      c.drawImage(layer.canvas,x-96,y-174)
+    }
+    c.restore()
+    if(visible<1){
+      c.save()
+      c.globalCompositeOperation='lighter'
+      for(let j=0;j<29;j++){
+        const u=(R.hash(j)+t*.042)%1
+        c.globalAlpha=(1-u)*sin(visible*PI)
+        p.rect(x+140*R.hash(j+7)-70,top-u*34,1+2*R.hash(j+4),2,j%3?col:cream)
+      }
+      c.globalAlpha=1-visible**4
+      c.translate(x,top);c.scale(1,.14)
+      p.glow(0,0,82,col)
+      p.rect(-78,-6,156,12,p.grad(-78,0,78,0,col+'00',cream,col+'00'))
+      c.restore()
+    }
+  }
+  R.roomSeats=(p,a)=>{
+    const n=a.online,t=p.lowFX?0:p.now
+    for(let s=0;s<2;s++){
+      const x=s?551:89,y=212,col=teams[s]
+      const solid=!!n.editing||n.side===s
+      // Stagger the two projectors. Each outgoing sprite clears the
+      // pedestal before the next one is drawn from the ground up.
+      const age=n.editing||p.lowFX?0:Math.max(0,a.elapsed-(solid?58:0))
+      const frame=age%cycle,slot=Math.floor(age/cycle)
+      const visible=age<scanTicks?1:Math.min(1,frame/scanTicks,(cycle-frame)/scanTicks)
+      const id=(n.editing?a.picks[s][0]:null)??pairs[slot%pairs.length][s]
+      platform(p,x,y,t,col,solid)
+      projection(p,id,s,x,y,t,solid,s&&n.editing&&id===a.picks[0][0],visible)
+    }
+  }
 })(globalThis.Riot)
 
 </script>
@@ -24215,7 +25745,7 @@ SOFTWARE.
     guide(page){
       this.lastScreen=this.screen;this.lastIndex=this.index;this.page=page
       this.guideId=this.screen==='select'?this.index:this.screen==='room'?(this.picks[this.side][0]??0):
-        this.screen==='home'?0:this.game.point(0).id
+        this.screen==='home'?0:this.game.point(this.online?.side??0).id
       this.guideRow=1
       this.go('guide')
     }
@@ -24223,7 +25753,7 @@ SOFTWARE.
       // Include the actual partners if the guide was opened from a fight or
       // a half-completed draft. Never borrow the live match or its input log.
       const ids=this.lastScreen==='select'||this.lastScreen==='room'?this.picks[this.side]:
-        this.lastScreen==='home'?[]:this.game.teams[0].units.map(f=>f.id)
+        this.lastScreen==='home'?[]:this.game.teams[this.online?.side??0].units.map(f=>f.id)
       this.guideRow=wrap(row,R.guideMoves[this.guideId].length)
       this.preview=new R.MovePreview(this.guideId,this.guideRow,ids,heavy)
       this.sound.cut()
@@ -24306,13 +25836,14 @@ SOFTWARE.
         else document.documentElement.requestFullscreen?.().catch(()=>{})
         return
       }
+      if(this.online?.leaving){this.online.confirmLeave(key);return}
       if(this.screen==='select'){
         if(this.selection){this.selection.command(key,index,seat);return}
         if(R.Draft.route(this,this.side,key,index,()=>this.pick()))return
         if(key==='pick'&&(!Number.isInteger(index)||!R.fighters[index]))return
       }
       if((key==='online'||key==='station')&&R.broadcastStyles&&
-        (this.screen==='room'?this.arena===2:['tour','stage'].includes(this.screen)&&this.index===2)){
+        (this.screen==='room'?this.arena===2&&!this.online?.editing:['tour','stage'].includes(this.screen)&&this.index===2)){
         R.broadcastStyle=wrap(R.broadcastStyle+1,R.broadcastStyles.length)
         try{localStorage.setItem('rift-broadcast',R.broadcastStyle)}catch{}
         this.sound.play('cursor')

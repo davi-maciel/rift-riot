@@ -10,6 +10,7 @@
   const time=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
   const byId=id=>releases.find(r=>r.version===id)
   const firstBell=r=>r?.version==='v17'&&r.title==='First Bell'
+  const drills=r=>firstBell(r)||r?.version==='v18'&&r.title==='On Model'
   const one=$('#first'),two=$('#second'),compare=$('#compare'),both=$('#both')
   const menu=$('#versions'),jumps=$('#chapters'),status=$('#status')
   const loop=$('#loop'),mode=$('#jumpMode'),scenery=$('#scenery'),fightStart=$('#fightStart')
@@ -152,13 +153,13 @@
   function display(left,right){
     twin=!!right
     scenePair=!!(twin&&left.cues[0]?.scene&&right.cues[0]?.scene)
-    const bell=firstBell(left)
-    // Compare the same fighter's title drill and move reel even though
-    // First Bell and Showtime introduce the roster in different orders.
-    const fighters=!!(twin&&(bell&&right.cues[0]?.moves||firstBell(right)&&left.cues[0]?.moves))
+    const bell=firstBell(left),warmup=drills(left)
+    // Match the fighter even when the two recordings use different orders.
+    const fighters=!!(twin&&(warmup&&right.cues[0]?.fighter||drills(right)&&left.cues[0]?.fighter))
     const lab=left.title==='Afterglow',transit=left.title==='In Transit'
     const focus=left.title==='In Focus'||left.title==='Double Take'
-    const online=left.title==='Link Up'||left.title==='Showtime'
+    const run=left.title==='Run It Back',chapters=warmup||run
+    const online=run||left.title==='Link Up'||left.title==='Showtime'
     $('#live').hidden=!bell&&!online&&!focus&&!transit&&!lab&&left.title!=='Orbital Velocity'
     $('#live').textContent=bell?'Try Super Neon ↗':online?'Invite a friend ↗':'Live comparison ↗'
     $('#live').href=bell?'ward.html#snes':online?'https://davi-maciel.github.io/rift-riot/#online':
@@ -180,7 +181,7 @@
       scenesNav.append(button)
     }
     document.body.classList.toggle('twin',twin)
-    document.body.classList.toggle('first-bell',bell&&!twin)
+    document.body.classList.toggle('first-bell',chapters&&!twin)
     document.body.classList.toggle('same-wide',scenePair)
     document.body.classList.toggle('wide',!twin&&!!left.width)
     two.hidden=both.hidden=!twin
@@ -191,7 +192,7 @@
     load(views[0],left)
     load(views[1],right)
     for(const [i,button] of [...menu.children].entries())button.setAttribute('aria-pressed',String(left===releases[i]))
-    status.textContent=fighters?'Choose a fighter to compare their warm-up and moves. The second video starts muted.':
+    status.textContent=fighters?'Choose a fighter to start both recordings together. The second video starts muted.':
       scenePair?'Choose a scene to start both recordings together. The second video starts muted.':
       twin?'Choose an arena to start both recordings together. The second video starts muted.':
       left.sound==='Silent'?'Only the picture survived from this first recording. It plays without sound.':''
@@ -205,10 +206,10 @@
     for(const row of markers){
       const item=row[0],idx=scenes.indexOf(item.arena||item.label),button=make('button')
       if(fighters)button.textContent=item.fighter
-      else if(specials.hidden&&(!bell||twin))button.textContent=twin&&!scenePair?item.label:item.scene||item.label
+      else if(specials.hidden&&(!chapters||twin))button.textContent=twin&&!scenePair?item.label:item.scene||item.label
       else{
-        const name=make('b',bell?item.label:item.fighter)
-        name.append(make('span',bell?item.detail:item.label))
+        const name=make('b',chapters?item.label:item.fighter)
+        name.append(make('span',chapters?item.detail:item.label))
         button.append(name)
       }
       if(item.poster&&(scenePair||!item.scene))button.style.setProperty('--scene','url("'+item.poster+'")')
@@ -220,7 +221,8 @@
     const heading=()=> {
       if(!markers.length)return twin?'No shared arenas':''
       if(twin)return fighters?'Shared fighters':scenePair?'Shared scenes':'Shared arenas'
-      if(bell)return 'Jump to chapter'
+      if(bell||run)return 'Jump to chapter'
+      if(warmup)return 'Jump to fighter'
       if(left.cues[0].arena)return 'Jump to scene'
       return specials.hidden?'Jump to arena':'Jump to fighter'
     }
@@ -266,7 +268,8 @@
   compare.onclick=()=>{
     const left=views[0].release
     views[1].video.muted=true
-    const adjacent=releases[releases.indexOf(left)+1]||releases[0]
+    const linked=left.title==='Run It Back'&&releases.find(r=>r.title==='Link Up')
+    const adjacent=linked||releases[releases.indexOf(left)+1]||releases[0]
     display(left,twin?undefined:adjacent)
   }
   both.onclick=()=>views.some(v=>!v.video.paused)?pause():start()

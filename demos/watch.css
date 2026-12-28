@@ -31,6 +31,22 @@ body:not(.twin) #compare{display:none}
 #versions button[aria-pressed=true] time{color:#43351f}
 #chapters button{text-align:left;line-height:1.11;overflow-wrap:anywhere}
 #chapters small{flex:none;white-space:nowrap}
+@media(min-width:961px){
+  #versions:has(button:nth-child(4)){
+    flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))
+  }
+  #versions:has(button:nth-child(4)) button{width:100%}
+  #versions:has(button:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}
+  .more{flex:none}
+}
+@media(min-width:621px) and (max-width:1300px){
+  #versions:has(button:nth-child(5)) img{display:none}
+  #versions:has(button:nth-child(5)) .blurb{padding-inline:10px}
+}
+@media(min-width:961px) and (max-width:1150px){
+  #versions:has(button:nth-child(4)) img{display:none}
+  #versions:has(button:nth-child(4)) .blurb{padding-inline:12px}
+}
 @media(min-width:991px){
   .featured.first-bell .layout{
     grid-template-columns:minmax(0,2fr) minmax(388px,1fr)
@@ -53,11 +69,17 @@ body:not(.twin) #compare{display:none}
   .more a{font-size:12px}
 }
 @media(max-width:620px){
+  #versions:has(button:nth-child(5)){display:grid;grid-template-columns:1fr 1fr}
+  #versions:has(button:nth-child(5)) button:first-child{grid-column:1/-1}
+  #versions:has(button:nth-child(5)) button:first-child img{display:block;width:31%;max-height:66px}
   #versions:has(button:nth-child(3)) img{display:none}
   #versions:has(button:nth-child(3)) .blurb{padding:6px 5px;text-align:center}
   #versions:has(button:nth-child(3)) b{font-size:clamp(15px,4.5vw,22px)}
 }
 @media(max-width:500px){
+  #versions:has(button:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
+  #versions:has(button:nth-child(4)) img{display:block}
+  #versions:has(button:nth-child(4)) .blurb{text-align:left}
   #versions button{min-height:52px}
   #versions img{width:31%}
   .blurb{padding:4px 7px 4px 3px}
