@@ -158,7 +158,8 @@
     const fighters=!!(twin&&(warmup&&right.cues[0]?.fighter||drills(right)&&left.cues[0]?.fighter))
     const lab=left.title==='Afterglow',transit=left.title==='In Transit'
     const focus=left.title==='In Focus'||left.title==='Double Take'
-    const online=left.title==='Link Up'||left.title==='Showtime'
+    const run=left.title==='Run It Back',chapters=warmup||run
+    const online=run||left.title==='Link Up'||left.title==='Showtime'
     $('#live').hidden=!bell&&!online&&!focus&&!transit&&!lab&&left.title!=='Orbital Velocity'
     $('#live').textContent=bell?'Try Super Neon ↗':online?'Invite a friend ↗':'Live comparison ↗'
     $('#live').href=bell?'ward.html#snes':online?'https://davi-maciel.github.io/rift-riot/#online':
@@ -180,7 +181,7 @@
       scenesNav.append(button)
     }
     document.body.classList.toggle('twin',twin)
-    document.body.classList.toggle('first-bell',warmup&&!twin)
+    document.body.classList.toggle('first-bell',chapters&&!twin)
     document.body.classList.toggle('same-wide',scenePair)
     document.body.classList.toggle('wide',!twin&&!!left.width)
     two.hidden=both.hidden=!twin
@@ -205,10 +206,10 @@
     for(const row of markers){
       const item=row[0],idx=scenes.indexOf(item.arena||item.label),button=make('button')
       if(fighters)button.textContent=item.fighter
-      else if(specials.hidden&&(!warmup||twin))button.textContent=twin&&!scenePair?item.label:item.scene||item.label
+      else if(specials.hidden&&(!chapters||twin))button.textContent=twin&&!scenePair?item.label:item.scene||item.label
       else{
-        const name=make('b',warmup?item.label:item.fighter)
-        name.append(make('span',warmup?item.detail:item.label))
+        const name=make('b',chapters?item.label:item.fighter)
+        name.append(make('span',chapters?item.detail:item.label))
         button.append(name)
       }
       if(item.poster&&(scenePair||!item.scene))button.style.setProperty('--scene','url("'+item.poster+'")')
@@ -220,7 +221,7 @@
     const heading=()=> {
       if(!markers.length)return twin?'No shared arenas':''
       if(twin)return fighters?'Shared fighters':scenePair?'Shared scenes':'Shared arenas'
-      if(bell)return 'Jump to chapter'
+      if(bell||run)return 'Jump to chapter'
       if(warmup)return 'Jump to fighter'
       if(left.cues[0].arena)return 'Jump to scene'
       return specials.hidden?'Jump to arena':'Jump to fighter'
@@ -267,7 +268,8 @@
   compare.onclick=()=>{
     const left=views[0].release
     views[1].video.muted=true
-    const adjacent=releases[releases.indexOf(left)+1]||releases[0]
+    const linked=left.title==='Run It Back'&&releases.find(r=>r.title==='Link Up')
+    const adjacent=linked||releases[releases.indexOf(left)+1]||releases[0]
     display(left,twin?undefined:adjacent)
   }
   both.onclick=()=>views.some(v=>!v.video.paused)?pause():start()

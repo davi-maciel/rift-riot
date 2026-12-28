@@ -30,7 +30,19 @@ function details(release,meta){
   const classic=name.startsWith('Arcade Mix')
   let cues=[]
   const model=version===18&&name==='On Model'
-  if(model||version===17&&name==='First Bell'){
+  if(version===19&&name==='Run It Back'){
+    if(meta.chapters.length!==11)throw Error('Incomplete online set')
+    const cues=meta.chapters.map((ch,i)=>{
+      const [label,detail]=(ch.tags?.title||'').split(' • ')
+      // Seek past each short wipe. Only the actual fight shares its arena
+      // label with Link Up in comparison mode.
+      const time=+ch.start_time+(i?.15:0),end=+ch.end_time
+      if(!label||!detail||time>=end)throw Error('Invalid Run It Back chapter '+(i+1))
+      if(i===3)return {label:'Pause request',detail:label,time,fight:time,end}
+      return {label,detail,time,fight:time,end}
+    })
+    return {title:name,caption:'Set up a room, pause for combos and replay a five-fight rivalry',still:602/60,cues}
+  }else if(model||version===17&&name==='First Bell'){
     // Read timing and drill names from the finished edit. Subsequent title
     // animation changes must never move the chapters of an older recording.
     const order=['Kairo','Nyx','Akari','Zuri','Brass','Volt','Rook','Hex']
@@ -204,6 +216,13 @@ async function index(){
     const poster='posters/'+version+'.webp'
     await stillFrame(item.path,poster,Math.min(still,+meta.format.duration*.95))
     for(const [i,cue] of cues.entries()){
+      if(version==='v19'&&title==='Run It Back'){
+        const still=[157,355,602,879,943,1686,1983,2310,2683,3415,3724][i]/60
+        if(still<cue.time||still>=cue.end)throw Error('Poster outside chapter '+cue.label)
+        cue.poster='posters/'+version+'-'+(i+1)+'.webp'
+        await stillFrame(item.path,cue.poster,still,'arena')
+        continue
+      }
       if(version==='v18'&&title==='On Model'){
         const offset=[319,166,315,244,190,280,280,315][i]
         cue.poster='posters/'+version+'-'+(i+1)+'.webp'

@@ -36,6 +36,32 @@ async function check(){
     const cue=label=>'#chapters button:has-text("'+label+'")'
     const bell=clips.some(r=>r.version===17&&r.name==='First Bell')
     const model=clips.some(r=>r.version===18&&r.name==='On Model')
+    const run=clips.some(r=>r.version===19&&r.name==='Run It Back')
+    async function runback(){
+      assert.equal(await active(),'v19')
+      const movie=await page.evaluate(()=>riotArchive.find(r=>r.version==='v19'))
+      assert.equal(movie.title,'Run It Back')
+      assert.equal(movie.sound,'Stereo')
+      assert.equal(await page.locator('#live').getAttribute('href'),'https://davi-maciel.github.io/rift-riot/#online')
+      assert.equal(await page.locator('#first a[download]').getAttribute('href'),movie.url)
+      assert.deepEqual(movie.cues.map(c=>c.label),['Online Versus','Team select','Fight room','Pause request',
+        'Time out','Hadal Lift','Moonfall','Cloud Express','Neon Ward','Sunset Line','Final score'])
+      assert.ok(Math.abs(movie.length-3972/60)<.05)
+      assert.equal(await page.locator('#chapters button').count(),movie.cues.length)
+      for(const [i,c] of movie.cues.entries()){
+        const item=page.locator('#chapters button').nth(i)
+        assert.equal(await item.locator('span').textContent(),c.detail)
+        assert.ok((await item.getAttribute('style')).includes('posters/v19-'+(i+1)+'.webp'))
+        await item.click()
+        await page.waitForFunction(({i,time})=>{
+          const v=document.querySelector('video')
+          return !v.paused&&!v.seeking&&v.videoWidth===1536&&v.videoHeight===864&&v.currentTime>=time-.015&&
+            v.currentTime<time+1.8&&document.querySelectorAll('#chapters button')[i].hasAttribute('aria-current')
+        },{i,time:c.time})
+      }
+      await page.locator('#first video').evaluate(v=>v.pause())
+      console.log('Verified Run It Back, all 11 chapters and the personal invite entry point')
+    }
     async function warmups(version){
       const paired=version==='v18',count=paired?8:10
       const movie=await page.evaluate(v=>riotArchive.find(r=>r.version===v),version)
@@ -121,12 +147,17 @@ async function check(){
       await page.goto(root+'demos/')
       await meta()
       await page.evaluate(()=>document.fonts.ready)
-      const featured=[model&&'v18',bell&&'v17',show&&'v16','v15'].filter(Boolean)
+      const featured=[run&&'v19',model&&'v18',bell&&'v17',show&&'v16','v15'].filter(Boolean)
       assert.deepEqual(await page.evaluate(()=>window.riotArchive.map(r=>r.version)),featured)
       assert.equal(await active(),featured[0])
       assert.ok(await page.locator(button('v15')).isVisible())
       assert.equal(await page.locator('.more a[href="ward.html"]').count(),1)
       assert.equal(await page.locator('.more a[href*="github.com/davi-maciel/rift-riot/tree/main/demos"]').count(),1)
+      if(run){
+        await layouts('run-it-back')
+        await runback()
+        await page.click(button('v18'));await meta()
+      }
       if(model){
         await layouts('on-model')
         await warmups('v18')
@@ -201,6 +232,17 @@ async function check(){
     await page.evaluate(()=>document.fonts.ready)
     assert.equal(await page.locator('#versions button').count(),clips.length)
     await shot('library')
+    if(run){
+      if(clips.at(-1).version===19)assert.equal(await active(),'v19')
+      await page.click(button('v19'));await meta()
+      await runback()
+      await page.click('#compare');await meta(true)
+      assert.equal(await active(),'v19 / v15')
+      assert.equal(await page.locator('#chapters button').count(),5)
+      await page.click(cue('Neon Ward'))
+      await page.waitForFunction(()=>[...document.querySelectorAll('video')].every(v=>!v.paused&&!v.seeking))
+      await page.click('#compare')
+    }
     if(model){
       if(clips.at(-1).version===18)assert.equal(await active(),'v18')
       await page.click(button('v18'));await meta()

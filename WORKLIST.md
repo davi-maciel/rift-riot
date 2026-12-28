@@ -2,6 +2,16 @@
 
 The current pass covers the controls, animation, combat and stage requests. Checked items have an implementation and a verification pass.
 
+## Run It Back · v19
+
+- [x] Give each hosting browser a [reusable invitation](src/door.js). Keep the second seat open when someone leaves, support reopening and replacing the link, and check that a third player cannot enter.
+- [x] Add a [player card](docs/rematch/record.webp), names entered by controller, keyboard or touch, confirmed results by opponent and an independent room score. Check a name change, reversed seats and an interrupted ninth fight.
+- [x] Build the animated [invite screen](docs/rematch/invite.webp) and [Fight Room](docs/rematch/room.webp) with live previews, both teams and their assist roles. Let the host change time, starting meter and first-to target. Check the clock in all three Ward TV styles.
+- [x] Require [agreement to pause](src/intermission.js), give each player independent controls, move previews and combos, then count down together. Put leaving behind a separate confirmation. Test repeated P, Esc, declined pauses and simultaneous requests.
+- [x] Remove [street drift during super jumps](docs/rematch/ward-superjump.png) and test normal jumps, high jumps, side walls and return to the ground in every arena. Check 14,496 frames with the scenery clock held constant.
+- [x] Play a full eight-stage set with [two browser players](tools/onlinecheck.cjs). Reproduce all 32,921 simulation ticks. Check a touch guest over a relay and a downloaded host against the web build during a signaling interruption.
+- [x] Save [Run It Back](demos/index.html#v19) as a separate recording with five games, eleven chapter cues and stereo audio. Verify all 19 movie checksums.
+
 ## On Model · v18
 
 - [x] Keep the scale consistent across all eight [title warm-ups](docs/first-bell.md#comparing-the-warm-ups). Recheck planted kicks, airborne tucks, landings, glove and boot effects and clearance from the menu.

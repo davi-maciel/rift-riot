@@ -13,6 +13,7 @@ const listen=process.argv.includes('--listen')
 const remix=process.argv.includes('--remix')
 const classic=process.argv.includes('--classic')||remix
 const edits=[
+  ['runback','runback','Run It Back',9420],
   ['onmodel','onmodel','On Model',9650],
   ['firstbell','firstbell','First Bell',7870],
   ['showtime','showtime','Showtime',7890],
@@ -52,7 +53,7 @@ function chapters(){
   const file=path.join(stage,'chapters.txt')
   const blocks=[';FFMETADATA1']
   const add=(start,end,title)=>blocks.push('[CHAPTER]','TIMEBASE=1/60','START='+start,'END='+end,'title='+title)
-  if(layout==='firstbell'||layout==='showtime'||layout==='onmodel'){
+  if(['firstbell','showtime','onmodel','runback'].includes(layout)){
     for(const row of tour.chapters())add(...row)
     fs.writeFileSync(file,blocks.join('\n')+'\n')
     return ['-f','ffmetadata','-i',file,'-map_chapters','2']
@@ -113,7 +114,8 @@ async function mix(page){
   result=spawnSync('ffmpeg',['-loglevel','error','-n','-i',movie,'-i',review,...(classic?[]:chapters()),
     '-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','256k','-ar',String(rate),'-t',String(seconds),
     '-movflags','+faststart','-metadata','title=Rift Riot | '+release,'-metadata','artist=Rift Riot',
-    '-metadata',layout==='onmodel'?'comment=All eight warm-ups side by side with First Bell. Original title theme by Rift Riot.':
+    '-metadata',layout==='runback'?'comment=An online room walkthrough and five fights replayed from confirmed browser inputs. Original score: Light the City Up.':
+      layout==='onmodel'?'comment=All eight warm-ups side by side with First Bell. Original title theme by Rift Riot.':
       layout==='firstbell'?'comment=Eight title warm-ups, two-player assist selection and a live Super Neon broadcast in Neon Ward. Original game audio.':
       layout==='showtime'?'comment=Shared team select, a confirmed Chrome and WebKit match, Midnight Masque and all 24 hypers. Original game audio.':
       layout==='online'?'comment=Eight private WebRTC fights replayed from the inputs of two browser test players. Original stage music, voices and effects.':
@@ -240,7 +242,7 @@ async function record(){
       return
     }
     if(proof){
-      const list=layout==='firstbell'||layout==='onmodel'?tour.proof():layout==='showtime'?
+      const list=['firstbell','onmodel','runback'].includes(layout)?tour.proof():layout==='showtime'?
         [37,94,159,187,230,293,341,386,431,503,...fights.flatMap(ch=>[
           ...(ch.start<ch.shots[0].start?Array.from({length:8},(_,i)=>ch.start+14+Math.floor(i*(ch.shots[0].start-ch.start)/8)):[]),
           ...ch.shots.flatMap(s=>[s.start+32,s.start+s.first+5,s.start+Math.floor((s.first+s.last)/2)+3,s.start+s.last+7])

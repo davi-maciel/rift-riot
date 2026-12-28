@@ -70,6 +70,10 @@ The [fox](demos/models.html#leap) crouches before a leap, tucks its paws and tur
 
 ### Neon Ward
 
+[Compare a straight super jump](docs/rematch/ward-superjump.png) near the left wall. The top row shows the ground and the bottom row shows the apex. In the previous build on the left, the rear lane used the fighting platform’s zoom while the shopfronts used the street camera. A lamp moved sideways about 184 pixels at 720p. In the new build on the right, the road and buildings share the same camera. The platform still follows the fighters.
+
+Across all eight arenas, deck details now use positions on the deck itself. A jump can widen the view without making a trim line or a light slide across a stationary surface. The [camera sweep](tools/jumpcheck.cjs) holds the scenery clock fixed during normal and super jumps to isolate camera movement.
+
 The [air taxi](demos/models.html#cab) tilts its fans for a short hover. Searchlights stop and reverse out of step during the blackout. The lead driver brakes and cuts across a lane before the [interceptor](demos/models.html#chase) closes the gap. Both cars settle over the same pavement joints. The [courier](demos/models.html#delivery) looks into the turn, skirts the traffic and accelerates out.
 
 #### Ward TV

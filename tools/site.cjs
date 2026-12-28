@@ -9,7 +9,7 @@ function site(out=path.join(root,'build/site'),demo=false){
   function put(file,text){
     const dst=path.join(out,file)
     fs.mkdirSync(path.dirname(dst),{recursive:true})
-    if(text===undefined)fs.copyFileSync(path.join(root,file),dst)
+    if(text===undefined)fs.copyFileSync(path.join(root,file),dst,fs.constants.COPYFILE_FICLONE)
     else fs.writeFileSync(dst,text)
     size+=fs.statSync(dst).size
   }
@@ -41,7 +41,8 @@ function site(out=path.join(root,'build/site'),demo=false){
     const show=data.find(r=>r.version==='v16'&&r.title==='Showtime')
     const bell=data.find(r=>r.version==='v17'&&r.title==='First Bell')
     const model=data.find(r=>r.version==='v18'&&r.title==='On Model')
-    const reels=[model,bell,show,link].filter(Boolean)
+    const run=data.find(r=>r.version==='v19'&&r.title==='Run It Back')
+    const reels=[run,model,bell,show,link].filter(Boolean)
     const revision=reels[0].version.slice(1)
     const page=read('demos/index.html')
       .replace('Rift Riot • Replay archive','Rift Riot • Fight replays')

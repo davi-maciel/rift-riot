@@ -2,11 +2,20 @@
 
 A three-on-three arcade fighter with eight voiced fighters, eight evolving arenas and twelve original pieces of jazz, funk, Latin dance music and breakbeat.
 
-**[Play in your browser](https://davi-maciel.github.io/rift-riot/)** · **[Invite a friend](https://davi-maciel.github.io/rift-riot/#online)** · **[Local versus](https://davi-maciel.github.io/rift-riot/#versus)** · **[Watch First Bell · v17](https://davi-maciel.github.io/rift-riot/demos/#v17)** · **[Super Neon TV](https://davi-maciel.github.io/rift-riot/demos/ward.html#snes)**
+**[Play in your browser](https://davi-maciel.github.io/rift-riot/)** · **[Invite a friend](https://davi-maciel.github.io/rift-riot/#online)** · **[Local versus](https://davi-maciel.github.io/rift-riot/#versus)** · **[Watch Run It Back · v19](https://davi-maciel.github.io/rift-riot/demos/#v19)** · **[Super Neon TV](https://davi-maciel.github.io/rift-riot/demos/ward.html#snes)**
 
-1. Open **Invite a friend**, click **Copy invite link** and send that private link to one friend. Keep the game open. Your friend clicks **Join fight**.
-2. Both players pick on the same roster, lead first. Choose an assist type with each fighter. When both teams have three members, the host chooses the arena.
-3. Both select **Ready up**. After a fight, select **Rematch** together or **Back to room** to change teams and keep the score.
+1. Open **Invite a friend**. **Player card** (△ or R) lets you set a name. Choose the timer, starting meter and set length. Select **Copy invite link** and send it privately to your friend. Leave the game open.
+2. Your friend can set their own name before choosing **Join fight**. Pick teams together, lead first, and choose each assist type. The host chooses the arena in the [Fight Room](docs/rematch/room.webp). Check the controls with **□** or **C**, then both select **Ready up**.
+3. During a fight, **Options** or **P** asks for a pause. Once accepted, you can each browse moves, combos and controls. Both players choose **Resume**. Leaving takes a separate confirmation with **Stay** selected.
+4. Select **Rematch** together or **Back to room** to change teams. Your friend can reuse your link whenever you host in the same browser. See [your record against each opponent](docs/rematch/record.webp) on your Player card. Your name, link and results stay in that browser profile.
+
+## Run It Back
+
+[![Two players in the Hadal Lift Fight Room with their teams and assist types](docs/rematch/room.webp)](ONLINE.md)
+
+- [Online play guide](ONLINE.md) covers personal links, [match rules](docs/rematch/invite.webp), [mutual pause](docs/rematch/pause.webp), the [five-fight score](docs/rematch/score.webp) and how to rejoin.
+- [Compare the same super jump on Neon Ward](docs/rematch/ward-superjump.png). The street stays aligned with the buildings. The camera test covers all eight arenas.
+- [Watch On Model · v18](https://davi-maciel.github.io/rift-riot/demos/#v18) to see how all eight fighters keep their proportions as they move through their title drills.
 
 [![Nyx practicing a high kick on the title screen](docs/first-bell/nyx.webp)](https://davi-maciel.github.io/rift-riot/)
 
@@ -229,10 +238,13 @@ Lessons 7 and 8 feature a command move and a special-to-hyper combo for the curr
 | [v16 · Showtime](demos/Rift%20Riot%20v16%20-%20Showtime.mp4) | Shared draft, an online knockout, Midnight Masque and 24 solo hypers with PS4 notation | 98.15 seconds with the stage band, voices and per-move effects |
 | [v17 · First Bell](demos/Rift%20Riot%20v17%20-%20First%20Bell.mp4) | Eight title drills, a two-player draft with six assist choices and a live Super Neon broadcast | 86.4 seconds with the title, team and Neon Ward music, voices and effects |
 | [v18 · On Model](demos/Rift%20Riot%20v18%20-%20On%20Model.mp4) | Eight synchronized pairs of warm-ups showing the changes in proportions, footwork and jump arcs | 66.27 seconds with the original title theme |
+| [v19 · Run It Back](demos/Rift%20Riot%20v19%20-%20Run%20It%20Back.mp4) | Personal room setup, shared draft, PS4 controls, the agreed pause and five online fights | 66.2 seconds with Light the City Up, voices and effects |
 
 The original [root video](Rift%20Riot%20-%20Gameplay.mp4) remains a byte-for-byte match for v02. Each new recording or remix receives a fresh number in `demos/`. Open [the archive](demos/index.html) to switch between recordings, jump to a scene or loop the same location in two versions. The second video starts muted. For v04, select **Finales** and then an arena to see the closing view.
 
 **[Compare v09 and v08](demos/index.html#v09+v08)** to see the visual changes on the same six shots. Use **Loop scene** to repeat a shot in both recordings. For frame-level comparisons of those two renderers, use the [v09 live viewer](demos/orbit.html#blind).
+
+In [Run It Back](demos/index.html#v19), use **Time out** to see the PS4 controls and combos. The menus are staged offline. The fights replay the [inputs](demos/v19-inputs.json) of two automated browser players from a live online set. [Compare v19 and v15](demos/index.html#v19+v15) to jump to their five shared arenas.
 
 In [First Bell](demos/index.html#v17), jump to any of the eight warm-ups, **Team select** or **Neon Ward**. The last two chapters follow a pair of scripted controllers running through the game’s own menus and a local fight. [Compare v17 and v16](demos/index.html#v17+v16) to see the same fighters in the two releases.
 
@@ -262,7 +274,9 @@ Local play works offline. [Online rooms](ONLINE.md) use WebRTC and Poki Netlib. 
 
 - `npm start` serves the [game](http://127.0.0.1:4173), [In Focus](http://127.0.0.1:4173/demos/models.html), [In Transit](http://127.0.0.1:4173/demos/transit.html#orbit-break/jump-gate), [Light Lab](http://127.0.0.1:4173/demos/lighting.html), [v09 comparison](http://127.0.0.1:4173/demos/orbit.html#blind) and [replay archive](http://127.0.0.1:4173/demos/) on loopback.
 - `npm test` checks combat, replays, rollback, room handshakes, audio timing, 3D attachments, moving joints, stage transitions and the model catalog without using the network.
-- `npm run site` prepares the playable web build in `build/site`. Include `-- --demo` for the v15–v18 player, then run `npm run archivecheck -- --site` to check it. `npm run netlib` rebuilds the pinned browser library after `npm install`.
+- `npm run site` prepares the playable web build in `build/site`. Include `-- --demo` for the v15–v19 player, then run `npm run archivecheck -- --site` to check it. `npm run netlib` rebuilds the pinned browser library after `npm install`.
+- `npm run demo -- --runback --review` renders the five-match online edit with its 11 chapters. The [replay tests](tests/runback.test.cjs) simulate all 20,422 ticks and check the final scores.
+- `npm run jumpcheck -- --full` tests camera motion with the arena animation held still. `npm run fightroomcheck` exercises the new lobby and arena choices with simulated controls.
 - `npm run onlinecheck -- --public --full` plays through the deployed game with two isolated browser sessions and checks that a third player cannot enter. [More network checks](ONLINE.md#verification).
 - `npm run demo -- --firstbell --review` renders a private 720p60 preview with chapter markers. Omit `--review` to publish the next free number in the local archive.
 - `npm run demo -- --onmodel --review` compares the warm-ups against the original First Bell animation. The recorder reads commit `56ea2d7` from local Git history. `node tools/homecheck.cjs` checks the drawings, foot placement and jump arcs in Chrome.
