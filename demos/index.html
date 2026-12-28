@@ -4,18 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#09081e">
-<title>Rift Riot • Link Up</title>
+<title>Rift Riot • Fight replays</title>
 <link rel="icon" href="../assets/icon.png">
 <link rel="stylesheet" href="archive.css">
+<link rel="stylesheet" href="watch.css">
 </head>
 <body class="featured">
 <main>
   <header>
     <img src="../assets/logo.png" alt="Rift Riot">
-    <h1>Online <em>versus</em></h1>
+    <h1>Fight <em>replays</em></h1>
     <a class="play" href="../">Play game <span aria-hidden="true">↗</span></a>
   </header>
   <div class="controls">
+    <nav class="more" aria-label="More from Rift Riot">
+      <a href="ward.html">Ward TV <span aria-hidden="true">↗</span></a>
+      <a href="https://github.com/davi-maciel/rift-riot/tree/main/demos">Full archive <span aria-hidden="true">↗</span></a>
+    </nav>
     <div class="title"><strong id="number"></strong><h2 id="name"></h2></div>
     <button id="compare" type="button" aria-pressed="false"><i aria-hidden="true"></i><span>Compare</span></button>
   </div>
@@ -29,6 +34,7 @@
           <nav id="moves" aria-label="Jump to a special"></nav>
           <button id="loopMove" type="button" aria-pressed="false">Loop move</button>
         </div>
+        <nav id="scenes" aria-label="Other chapters" hidden></nav>
       </section>
       <section class="seat" id="second" hidden>
         <label>Right <select aria-label="Right recording"></select></label>
@@ -57,5 +63,6 @@
 </main>
 <script src="versions.js"></script>
 <script src="archive.js"></script>
+<script src="watch.js"></script>
 </body>
 </html>

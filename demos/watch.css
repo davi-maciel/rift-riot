@@ -1,0 +1,62 @@
+/* Public watch page only. The local archive has its own long release list. */
+main{width:min(94vw,1410px)}
+body:not(.twin) #compare{display:none}
+.controls{gap:16px;margin:18px 0 22px}
+.controls .title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.more,.more a{display:flex;align-items:center}
+.more{gap:clamp(15px,2vw,36px);margin-left:auto}
+.more a{gap:6px;min-height:42px;font-size:14px;letter-spacing:.02em;white-space:nowrap}
+.more span{color:var(--aqua);font:700 17px/1 system-ui,sans-serif}
+.more a:hover{color:var(--aqua)}
+#versions{
+  display:flex;flex-direction:row;gap:12px;overflow:visible;
+  margin:0;padding:0;max-height:none;min-width:0
+}
+#versions button{
+  display:flex;align-items:stretch;position:relative;
+  width:clamp(225px,21vw,276px);min-width:0;min-height:62px;
+  background:#141432;border-color:#464478
+}
+#versions button:hover{background:#2f3064}
+#versions button[aria-pressed=true]{background:var(--gold);border-color:var(--gold)}
+#versions img{
+  display:block;width:36%;height:auto;object-fit:cover;
+  clip-path:polygon(0 0,100% 0,82% 100%,0 100%)
+}
+.blurb{flex:1;gap:1px;min-width:0;padding:6px 12px 6px 5px}
+.blurb small{font-size:12px;color:var(--aqua)}
+.blurb time{color:#bab9de}
+.blurb b{font-size:22px}
+.blurb span{display:none}
+#versions button[aria-pressed=true] time{color:#43351f}
+#chapters button{text-align:left;line-height:1.11;overflow-wrap:anywhere}
+#chapters small{flex:none;white-space:nowrap}
+@media(min-width:991px){
+  .featured:not(.twin) .layout:has(#chapters button:nth-child(10)){
+    grid-template-columns:minmax(0,2fr) minmax(388px,1fr)
+  }
+  .featured #chapters:has(button:nth-child(10)){
+    grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:1fr
+  }
+  .featured #chapters:has(button:nth-child(10)) button{
+    padding:4px 8px;gap:4px;font-size:clamp(15px,1.17vw,18px)
+  }
+  #chapters:has(button:nth-child(10)) small{font-size:11px}
+}
+@media(max-width:820px){
+  .controls{flex-wrap:wrap;margin:13px 0 8px;gap:0}
+  #versions{width:100%;gap:8px}
+  #versions button{flex:1;width:auto}
+  #versions button:only-child{flex:0 1 49%}
+  .more{justify-content:space-between;width:100%;margin-top:3px}
+  .more a{font-size:12px}
+}
+@media(max-width:500px){
+  #versions button{min-height:52px}
+  #versions img{width:31%}
+  .blurb{padding:4px 7px 4px 3px}
+  .blurb b{font-size:18px}
+  .blurb small{font-size:11px}
+  h1{font-size:19px}
+  #chapters button{gap:4px}
+}

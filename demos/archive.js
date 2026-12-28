@@ -14,6 +14,7 @@
   const loop=$('#loop'),mode=$('#jumpMode'),scenery=$('#scenery'),fightStart=$('#fightStart')
   const views=[one,two].map(root=>({root,video:root.querySelector('video'),select:root.querySelector('select')}))
   const specials=$('#specials'),moves=$('#moves'),loopMove=$('#loopMove')
+  const scenesNav=$('#scenes')
   const player=views[0].video
   const scenes=['Sunset Line','Moonfall','Neon Ward','Titan Falls','Cloud Express','Hadal Lift','Furnace Rush','Orbit Break']
   if(!releases.length){
@@ -44,16 +45,28 @@
   }
   function mark(){
     const at=views[0].video.currentTime
+    const feature=views[0].release.scenes?.find(s=>at>=s.time-.13&&at<s.end)
+    for(const [i,button] of [...scenesNav.children].entries()){
+      if(feature===views[0].release.scenes[i])button.setAttribute('aria-current','true')
+      else button.removeAttribute('aria-current')
+    }
     const current=views[0].release.cues.findLast(c=>at>=c.time-.03)
     const index=markers.findIndex(([cue])=>cue===current||twin&&!scenePair&&cue.label===current?.arena)
     for(const [i,button] of [...jumps.children].entries()){
-      if(i===index)button.setAttribute('aria-current','true')
+      if(i===index&&(!feature||twin))button.setAttribute('aria-current','true')
       else button.removeAttribute('aria-current')
     }
     if(!specials.hidden){
-      const cue=markers[Math.max(0,index)][0]
+      const cue=feature?markers.find(([c])=>c.time>feature.time)?.[0]||markers[0][0]:markers[Math.max(0,index)][0]
       if(cue!==featured){
         featured=cue
+        moves.setAttribute('aria-label',cue.fighter+' moves')
+        while(moves.childElementCount>cue.moves.length)moves.lastElementChild.remove()
+        while(moves.childElementCount<cue.moves.length){
+          const button=make('button'),i=moves.childElementCount
+          button.onclick=()=>start([featured.moves[i]])
+          moves.append(button)
+        }
         for(const [i,button] of [...moves.children].entries()){
           button.textContent=cue.moves[i].move
           button.setAttribute('aria-label',cue.fighter+' '+cue.moves[i].move)
@@ -81,11 +94,6 @@
     loopMove.setAttribute('aria-pressed',String(!!clip))
     if(frameCheck!==undefined)player.cancelVideoFrameCallback(frameCheck)
     frameCheck=clip?player.requestVideoFrameCallback?.(watchFrame):undefined
-  }
-  for(let i=0;i<4;i++){
-    const button=make('button')
-    button.onclick=()=>start([featured.moves[i]])
-    moves.append(button)
   }
   loopMove.onclick=()=>{
     if(moveLoop){loopClip(null);return}
@@ -145,7 +153,7 @@
     scenePair=!!(twin&&left.cues[0]?.scene&&right.cues[0]?.scene)
     const lab=left.title==='Afterglow',transit=left.title==='In Transit'
     const focus=left.title==='In Focus'||left.title==='Double Take'
-    const online=left.title==='Link Up'
+    const online=left.title==='Link Up'||left.title==='Showtime'
     $('#live').hidden=!online&&!focus&&!transit&&!lab&&left.title!=='Orbital Velocity'
     $('#live').textContent=online?'Invite a friend ↗':'Live comparison ↗'
     $('#live').href=online?'https://davi-maciel.github.io/rift-riot/#online':
@@ -158,6 +166,14 @@
     loopClip(null)
     featured=null
     specials.hidden=twin||!left.cues[0]?.moves
+    scenesNav.replaceChildren()
+    scenesNav.hidden=twin||!left.scenes
+    if(!scenesNav.hidden)for(const scene of left.scenes){
+      const button=make('button',scene.label)
+      button.prepend(make('small',time(scene.time)))
+      button.onclick=()=>{loopClip(null);start([scene])}
+      scenesNav.append(button)
+    }
     document.body.classList.toggle('twin',twin)
     document.body.classList.toggle('same-wide',scenePair)
     document.body.classList.toggle('wide',!twin&&!!left.width)
