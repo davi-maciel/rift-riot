@@ -47,6 +47,14 @@ async function check(){
       assert.ok(data.repeat&&data.unchanged)
       assert.ok(data.shots>0)
       writeFileSync(join(out,'ward-tv-'+i+'.png'),Buffer.from(data.shot,'base64'))
+      const timeImages=await page.evaluate(i=>[300,120,99,0,-1].map(seconds=>{
+        const g=match()
+        g.clock=seconds*60
+        return closeup(g,i)
+      }),i)
+      assert.equal(new Set(timeImages).size,5,'Time up, two/three digits and infinity must all be distinct')
+      for(const [j,seconds] of [300,120,99,0,-1].entries())
+        writeFileSync(join(out,'ward-tv-'+i+'-time-'+seconds+'.png'),Buffer.from(timeImages[j],'base64'))
       for(const mode of i===0?['gpu','classic','split','vector']:['gpu']){
         const values=await page.evaluate(({mode,i})=>{
           const g=match(),p=game.paint

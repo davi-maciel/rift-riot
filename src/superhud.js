@@ -307,7 +307,7 @@
     }
   }
   function clock(g){
-    const seconds=g.training?-1:max(0,min(99,ceil(g.clock/60)))
+    const seconds=g.training||g.clock<0?-1:ceil(g.clock/60)
     if(clocks[seconds])return clocks[seconds]
     const b=bitmap(34,22)
     const rim=[silver,'#7f7cec',steel,'#422f88','#293580']
@@ -325,8 +325,9 @@
       }
     }else{
       const label=String(seconds).padStart(2,'0')
-      type(b,label,9,6,['#8e274b'],true)
-      type(b,label,8,4,seconds<10?molten:warm,true)
+      const x=label.length===3?4:8
+      type(b,label,x+1,6,['#8e274b'],true)
+      type(b,label,x,4,seconds<10?molten:warm,true)
     }
     b.box(9,17,16,1,'#4357ce');b.box(12,18,10,1,'#5b94ff')
     b.box(15,18,4,1,gold);b.box(16,19,2,1,lemon)

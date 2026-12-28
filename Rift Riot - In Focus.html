@@ -789,10 +789,10 @@ globalThis.Riot = {}
       flash:0,inv:0,walk:0,stride:0,planted:true,stepAt:-60,crouch:false,jumps:0,superJump:false,wallSpring:false,rose:false,ice:0,airdash:0,dash:0,enter:0,flight:null,invThrow:0,
       shadow:[],hurt:0,lock:0,bounce:false,exit:0,home:0}
   }
-  function team(ids,side,assists){
+  function team(ids,side,assists,meter){
     const units=ids.map(id=>member(id,side,side?606:354,assists?.[side]?.[id]))
     units[0].role='point'
-    return {units,side,meter:1,buttons:0,old:0,queue:[],history:[],combo:0,airHits:0,damage:0,best:0,
+    return {units,side,meter,buttons:0,old:0,queue:[],history:[],combo:0,airHits:0,damage:0,best:0,
       recent:0,readout:0,comboTime:0,call:'',callTime:0,tagLock:0,assistLock:0,
       lastMove:null,route:[],lead:ids[0],up:0,downAt:-100,high:false,inputLog:[],throwAt:-100,resetUsed:false,launched:false,
       backSince:null,lowSince:null,backCharge:-1,lowCharge:-1,pair:null}
@@ -926,13 +926,15 @@ globalThis.Riot = {}
     }
   }
   class Match{
-    constructor({p1=[0,1,2],p2=[4,3,5],stage=0,training=false,skip=false,seed=1234,assists}={}){
+    constructor({p1=[0,1,2],p2=[4,3,5],stage=0,training=false,skip=false,seed=1234,assists,seconds=99,startingMeter=1}={}){
       this.stage=stage;this.scene=new Scene(stage)
       this.seed=seed>>>0
       this.training=training
-      this.teams=[team(p1,0,assists),team(p2,1,assists)]
-      if(training)this.teams.forEach(t=>t.meter=5)
-      this.clock=99*60
+      const meter=training?5:startingMeter
+      this.teams=[team(p1,0,assists,meter),team(p2,1,assists,meter)]
+      // A stopped clock remains distinct from time up (0). Untimed
+      // matches still have normal damage, meter, knockouts and scoring.
+      this.clock=seconds===0?-1:seconds*60
       this.frame=0;this.tick=0;this.intro=skip||training?0:102
       this.freeze=0;this.cinema=null;this.ko=0;this.winner=null;this.done=false
       this.shots=[];this.fx=[];this.sounds=[];this.clinch=null
@@ -2806,7 +2808,7 @@ globalThis.Riot = {}
       c.restore()
       const align=side?'right':'left'
       this.big(f.def.name,x(75),14.3,15.8,cream,align,3)
-      this.text(tag,x(237),15,9,col,side?'left':'right','Tech',0,2.5)
+      this.text(tag,x(237),15,9,col,side?'left':'right','Tech',0,2.5,108)
       for(let i=1;i<=2;i++){
         const u=t.units[i],l=69+(i-1)*102
         this.label(u.hp?u.def.name:'K.O.',x(l+28),49.2,8.5,u.hp?cream:'#d68086',align)
@@ -2834,8 +2836,8 @@ globalThis.Riot = {}
       this.sideHUD(g,g.teams[0],labels[0]);this.sideHUD(g,g.teams[1],labels[1])
       this.poly([284,12,356,12,347,42,320,54,293,42],ink)
       this.bar(293,10,53,2,gold,1)
-      if(g.training)this.text('∞',320,25,38,cream,'center','Arial',.07)
-      else this.big(String(Math.ceil(g.clock/60)).padStart(2,'0'),320,27,28,g.clock<600?pink:cream,'center',2)
+      if(g.training||g.clock<0)this.text('∞',320,25,38,cream,'center','Arial',.07)
+      else this.big(String(Math.ceil(g.clock/60)).padStart(2,'0'),320,27,28,g.clock<600?pink:cream,'center',2,46)
       this.label(g.training?'LAB':'TIME',320,46,7.8,gold,'center')
     }
     lettering(word,col){
@@ -4852,7 +4854,9 @@ globalThis.Riot = {}
       const w=this.w,{floor:f}=w,m=this.m,p=this.pass
       this.pass=2
       this.m=transform(new Array(12),0,origin,f.left-w.ox,f.y-w.oy,0,f.zoom,f.zoom,f.zoom,0,0,0)
-      fn(this)
+      // The deck is the only rig whose basis includes the fight zoom.
+      // Tag it separately from water and streets in the same render pass.
+      this.bone(-1,0,fn)
       this.m=m;this.pass=p
     }
     group(x,y,z,fn,rx=0,ry=0,rz=0,sx=1,sy=sx,sz=sx){
@@ -5806,6 +5810,9 @@ globalThis.Riot = {}
       gl_Position=clear?vec4(2.,2.,2.,1.):vec4(keySpace(location),1.);
       #else
       world=location;tex=st;local=sc*q;
+      // Keep the pitch of planks, deck panels and grates in model units.
+      // The camera is part of a deck instance's scale, not its material.
+      if(data.z<-.5)local/=floorLine.z;
       N=normalize(basis*(n/max(sc*sc,vec3(.000001)))+vec3(0.,0.,-1e-10));
       float z=1.+location.z/580.;
       vec2 p=(location.xy-lens)+(lens+cam.zw-vec2(320.,180.))*z;
@@ -5935,7 +5942,9 @@ globalThis.Riot = {}
       vec3 weights=abs(normal);
       vec2 plane=weights.y>.64?local.xz:(weights.x>.69?local.zy:local.xy);
       float id=custom.x;
-      float size=1.+world.z/580.;
+      bool deck=custom.z<-.5;
+      float materialZ=deck?world.z/floorLine.z:world.z;
+      float size=1.+materialZ/580.;
       float detailScale=sat(1.4-.14*size);
       float ndv=sat(dot(v,normal)),rim=sq(1.-ndv);
       vec3 light=normalize(key);
@@ -6744,23 +6753,27 @@ globalThis.Riot = {}
         col+=(.19*rim+metal*.11)*mix(vec3(1.,.16,.45),vec3(.08,.88,1.),flick)*(1.-illumination.z);
       }
       // The visible plane has its own roughness, streaks and edge glints.
-      if(windowPx.w>.5&&(world.z<150.||district==2&&kind==8)&&world.y>floorLine.y-10.&&normal.y<-.64){
+      if(windowPx.w>.5&&(materialZ<150.||district==2&&kind==8)&&world.y>floorLine.y-cam.w-10.*(deck?floorLine.z:1.)&&normal.y<-.64){
         float y=p.y-floorLine.y;
-        vec2 warp=vec2(n2(world.xz*.14)-.5,fbm(world.xz*.07)-.5);
+        // Undo the appropriate camera transform for each surface. A puddle
+        // stays on its slab while the reflected lights move across it.
+        float materialX=deck?320.+(world.x-floorLine.x+cam.z)/floorLine.z:world.x+.83*cam.x;
+        vec2 surface=vec2(materialX,materialZ);
+        vec2 warp=vec2(n2(surface*.14)-.5,fbm(surface*.07)-.5);
         float clear=illumination.w;
         vec3 ref=reflection(vec2(p.x,249.-5.4*abs(y+27.))+warp*vec2(5.,18.),1.65);
         if(district==2){
-          float puddle=f3(world.xz*vec2(.018,.13));
+          float puddle=f3(surface*vec2(.018,.13));
           vec2 point=vec2(p.x,203.-1.18*(y+94.))+warp*vec2(6.,28.)+vec2(0.,12.)*puddle;
           ref=reflection(point,.56+1.49*puddle);
           ref+=.17*reflection(point+vec2(0.,31.),2.42);
-          clear*=(.49+.49*puddle)*mix(.98,.5,smoothstep(190.,920.,world.z));
+          clear*=(.49+.49*puddle)*mix(.98,.5,smoothstep(190.,920.,materialZ));
         }
         col=mix(col,ref,sat(clear*(.48+warp.y*.28+.22*rim)));
         col+=clear*vec3(.24,.17,.27)*bell((y+22.)*.18);
         col+=clear*vec3(.24,.67,.9)*sq(bell((p.x-source.x)*.014))*(.66+warp.x*.51)*(1.-illumination.z)*(district==2?.29:1.);
         #ifdef CINEMA
-        if(world.z<145.)col=floorLight(col,world,p,warp,clear);
+        if(deck&&materialZ<145.)col=floorLight(col,world,p,warp,clear);
         #endif
       }
       if(district==2&&kind!=19)col*=1.-.52*mix(illumination.z,wardOutage(world),smoothstep(160.,410.,world.z));
@@ -12806,7 +12819,7 @@ globalThis.Riot = {}
     }
   }
   function clock(g){
-    const seconds=g.training?-1:max(0,min(99,ceil(g.clock/60)))
+    const seconds=g.training||g.clock<0?-1:ceil(g.clock/60)
     if(clocks[seconds])return clocks[seconds]
     const b=bitmap(34,22)
     const rim=[silver,'#7f7cec',steel,'#422f88','#293580']
@@ -12824,8 +12837,9 @@ globalThis.Riot = {}
       }
     }else{
       const label=String(seconds).padStart(2,'0')
-      type(b,label,9,6,['#8e274b'],true)
-      type(b,label,8,4,seconds<10?molten:warm,true)
+      const x=label.length===3?4:8
+      type(b,label,x+1,6,['#8e274b'],true)
+      type(b,label,x,4,seconds<10?molten:warm,true)
     }
     b.box(9,17,16,1,'#4357ce');b.box(12,18,10,1,'#5b94ff')
     b.box(15,18,4,1,gold);b.box(16,19,2,1,lemon)
@@ -13149,11 +13163,20 @@ globalThis.Riot = {}
       if((t%90)<70)b.text('ON AIR',x,109/s,dark,2/s,.5)
     }
     hud(g,t){
-      const timer=String(Math.ceil(g.clock/60)).padStart(2,'0')
+      const timer=g.training||g.clock<0?null:String(Math.ceil(g.clock/60)).padStart(2,'0')
       const b=this.image
       if(this.style===0)R.superHUD(b,g,t,this.paint.img)
       else if(this.style===1)print(b,g,timer)
       else handheld(b,g,timer)
+    }
+  }
+  function timerBadge(b,timer,x,y,fg,bg,compact=false){
+    if(timer){
+      const s=timer.length===3&&compact?1:2
+      b.text(timer,x,y+(s===1?3:0),fg,s,.5)
+    }else for(const d of [-1,1]){
+      b.oval(x+d*3,y+5,4,3,fg)
+      b.oval(x+d*3,y+5,2,1,bg)
     }
   }
   function print(b,g,timer){
@@ -13186,7 +13209,7 @@ globalThis.Riot = {}
     }
     b.poly(ink,139,2,181,2,184,10,160,27,136,10)
     b.poly(blood,143,3,177,3,180,10,160,24,140,10)
-    b.text(timer,160,5,ivory,2,.5)
+    timerBadge(b,timer,160,5,ivory,blood)
     b.box(145,133,30,9,blood);b.text('ON AIR',160,135,ivory,1,.5)
   }
   function handheld(b,g,timer){
@@ -13210,7 +13233,7 @@ globalThis.Riot = {}
         b.text(team.combo+' HIT',x(4),18,paper,1,side)
       }
     }
-    b.box(71,1,18,14,black);b.text(timer,80,3,paper,2,.5)
+    b.box(71,1,18,14,black);timerBadge(b,timer,80,3,paper,black,true)
     b.box(68,65,24,7,black);b.text('LIVE',80,66,paper,1,.5)
   }
   // Sightseeing and stage previews have no competitors. Show a short local
@@ -13850,8 +13873,13 @@ globalThis.Riot = {}
     w.params.illumination[1]=level
     blocks(s,w);wires(s,w)
     for(let d of [-1,1])for(let i=0;i<4;i++)market(s,w,d,i)
-    s.plane(()=>{
-      s.box(0,2,1800,5136,4,3320,0x101429,MAT.TILE)
+    // The side street belongs to the shops and traffic. At the walls the
+    // fight camera corrects X as it widens, which would drag the entire
+    // intersection across the stationary storefronts. Use the same lens
+    // and ground height as the car wheels, still in the reflection pass.
+    s.layer(2,()=>s.at(320,road(0),0,()=>{
+      // Extend under the curb even at the widest framing (175 * 2/3).
+      s.box(0,2,1800,5136,4,3424,0x101429,MAT.TILE)
       for(let d of [-1,1]){
         s.box(213*d,-.42,1632,12,1.06,2721,0x928391,GRATE)
         for(let j=0;j<33;j++){
@@ -13868,7 +13896,7 @@ globalThis.Riot = {}
         const k=mod(t*2.24+hash(i),1),x=hash(i+331)*1129-571
         s.light(x,-2,527*hash(i*73)-85,k*14,3*k,ice,.55*(1-k),0,6)
       }
-    })
+    }))
     traffic(s,w)
     if(alarm>.01){
       for(let d of [-1,1]){
@@ -18478,13 +18506,45 @@ globalThis.Riot = {}
     }
     if(s===5)for(let n=-3;n<=3;n++)p.poly([x,-16,x+56*n+34,276,x+56*n-24,276],'#8dddff16')
   }
+  // Use the same perspective divide as the solid shader. A linear tangent
+  // at the centre of a long road misses its near end by over 70 pixels.
+  function ground(w,x,y,z){
+    const k=focal/(focal+z)
+    return [320+(x-320)*k+w.ox,axis+(y-axis)*k+w.oy]
+  }
   function floor(c,p,w){
     const {left,y,zoom}=w.floor
-    const end=axis+(y-axis)/(1+139*zoom/focal)
+    const at=(x,z)=>ground(w,left-w.ox+x*zoom,y-w.oy,z*zoom)
+    const end=at(0,139)[1]
     const col=[0x6b475a,0x342346,0x35234c,0x646147,0x164258,0x263253,0x483768,0x393354][w.s]
     p.rect(0,end,640,167,p.grad(0,end,0,360,color(shade(col,1.23)),color(col),color(shade(col,.64))))
-    for(let i=-12;i<=12;i++)p.poly([left+i*51*zoom,end,left+i*75*zoom,y+77],'#10102487',.68)
-    for(let z of [138,98,33,-35,-95])p.rect(0,axis+(y-axis)/(1+z*zoom/focal),640,.78,'#13153083')
+    for(let i=-12;i<=12;i++)p.poly([...at(i*63,139),...at(i*63,-240)],'#10102487',.68)
+    for(let z of [138,98,33,-35,-95])p.rect(0,at(0,z)[1],640,.78,'#13153083')
+  }
+  function road(p,w,a,j,css){
+    const x=a[j+3],y=a[j+7]-a[j+5]*.5,z=a[j+11],dx=a[j]*.5,dz=a[j+10]*.5
+    const at=(u,v)=>ground(w,x+u,y,z+v)
+    const far=at(-dx,dz),near=at(-dx,-dz)
+    if(a[j+15]===MAT.TILE){
+      const fade=1-.83*w.params.illumination[2]
+      const paint=c=>color(shade(c,fade))
+      p.rect(0,far[1],640,near[1]-far[1],p.grad(0,far[1],0,near[1],
+        paint(0x153860),paint(0x164372),paint(0x1b2850),paint(0x391e49)))
+      for(let i=-13;i<=13;i++)p.poly([...at(i*47,dz),...at(i*47,-dz)],'#080e2c69',.57)
+      for(let i=3;i<53;i++)p.rect(0,at(0,i*32-z)[1],640,.63,'#5089bc41')
+    }else p.poly([...far,...at(dx,dz),...at(dx,-dz),...near],css)
+  }
+  // Stop the underground part of each storefront and the distant rail
+  // supports at the pavement. The street spans many painter depths.
+  function streetProp(c,p,w,item){
+    const {b,j,z}=item,a=b.data,h=w.floor.y-w.oy
+    const r=(abs(a[j+4])+abs(a[j+5])+abs(a[j+6]))*.5
+    if(a[j+7]-r>=h)return
+    if(a[j+7]+r<=h)return draw(p,c,w,item)
+    c.save()
+    c.beginPath();c.rect(0,0,640,ground(w,0,h,z)[1]);c.clip()
+    draw(p,c,w,item)
+    c.restore()
   }
   const linear=new Set(['bar','drum','hub','tip','bell','taper','flutedColumn','sponge','funnel','seabedVent','guideRoller'])
   const boxes=new Set(['cut','box','pod','cloth','fall'])
@@ -18650,6 +18710,8 @@ globalThis.Riot = {}
     if(w.s===2)base=shade(base,1-w.params.illumination[2]*.78)
     if(!lit.has(k)&&z>180)base=tint(base,hue(w.params.haze,0),min(.62,z*w.params.haze[3]*.47))
     let css=color(base)
+    if(w.s===2&&b.pass===2&&n==='box'&&a[j+18]>=0&&
+      (k===MAT.TILE||k===MAT.PAINT||k===MAT.GRATE))return road(p,w,a,j,css)
     if(w.s===3){
       if(courses[n]||hand.has(n)||n==='jewel'&&sx>7)return titanRelief(c,item,w,base)
       if(n==='pod'&&sx>17){
@@ -18844,7 +18906,9 @@ globalThis.Riot = {}
       for(let i=0;i<b.count;i++){
         const j=S.stride*i,a=b.data,z=a[j+11]
         if(z< -444)continue
-        if(b.pass===2&&b.model.name==='box'&&a[j]>740&&a[j+10]>187&&a[j+15]!==MAT.SEA&&a[j+15]!==MAT.LAGOON)continue
+        // Only the fighting deck gets a replacement grid. Keep the road
+        // behind it, and test dimensions before the fight zoom is applied.
+        if(a[j+18]<0&&b.model.name==='box'&&a[j]>740*w.z&&a[j+10]>187*w.z)continue
         const curve=b.model.curve
         if(curve){
           // A long arm can pass behind the head, curl toward camera and
@@ -18861,6 +18925,7 @@ globalThis.Riot = {}
         }else{
           const item=list[items.length]||(list[items.length]={})
           item.b=b;item.j=j;item.z=z;item.depth=z;item.start=0;item.end=-1
+          if(w.s===2&&b.pass===2&&a[j+15]===MAT.TILE&&a[j+18]>=0)item.depth=z+a[j+10]*.5
           if(w.s===3&&!titanOrder(item))continue
           // Each turning ring passes both in front of and behind the
           // stone it carries. Split where the ring crosses its centre depth.
@@ -18889,7 +18954,8 @@ globalThis.Riot = {}
     c.lineCap='round'
     for(const item of items){
       if(!painted&&item.depth<=141*w.z){floor(c,p,w);painted=true}
-      draw(p,c,w,item)
+      if(w.s===2&&item.b.pass===0)streetProp(c,p,w,item)
+      else draw(p,c,w,item)
     }
     if(!painted)floor(c,p,w)
   }

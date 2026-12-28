@@ -2,9 +2,8 @@
 ;((R)=>{
   const gameID='76125f27-84c6-4e25-8e77-3793cf0f4066'
   const publicGame='https://davi-maciel.github.io/rift-riot/'
-  const version=2 // Shared draft, motion commands and the expanded move catalog
+  const version=3 // Signed personal invitations, shared rules and consensual pause.
   const now=()=>performance.now()
-  const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
   function parseInvite(hash){
     const parts=/^#join=([a-zA-Z0-9_-]{4,40})\.([0-9a-f]{32})$/.exec(hash)
     return parts?{code:parts[1],password:parts[2]}:null
@@ -15,9 +14,11 @@
     return publicGame+'#join='+code+'.'+password
   }
   function joinError(code){
+    if(['already-hosting','offline-host','unsupported','invalid','storage'].includes(code))return code
     if(code==='lobby-is-full')return 'full'
     if(code==='invalid-password')return 'invalid'
-    return 'expired'
+    if(code==='lobby-not-found')return 'offline-host'
+    return 'network'
   }
   function routes(server){
     // The same relay accepts TLS on 443. Keep its ephemeral credentials
@@ -27,12 +28,13 @@
     return {...server,urls:[udp,'turns:turn.cloudflare.com:443']}
   }
 
-  // One network per invitation. No discovery list, accounts, microphones
+  // One live network per host. No accounts, usernames in listings
   // or WebRTC sockets in offline modes. Netlib obtains its own short-lived
   // TURN credentials and negotiates a relay if a direct route fails.
   class RoomLink{
     constructor(client,invite){
       this.client=client;this.invite=invite;this.closed=false
+      this.door=client.door
       this.deadline=now()+18000
       this.nextHello=0;this.retryAt=Infinity;this.retried=false
     }
@@ -47,6 +49,7 @@
         // out during that short interval, close as soon as one is assigned.
         net.on('ready',()=>this.closed?net.close():this.enter())
         on('connecting',p=>{
+          if(this.invite&&p.id!==this.door.creator){p.close();return}
           try{
             const config=p.config
             p.conn.setConfiguration({...config,iceServers:config.iceServers.map(routes)})
@@ -55,6 +58,7 @@
           if(!this.paired)this.client.status='linking'
         })
         on('connected',peer=>{
+          if(this.invite&&peer.id!==this.door.creator){peer.close();return}
           if(this.peer&&this.peer!==peer){peer.close();return}
           this.peer=peer
           this.deadline=now()+9000
@@ -78,24 +82,31 @@
     async enter(){
       try{
         if(this.invite){
-          const room=await this.net.join(this.invite.code,this.invite.password)
-          // The service can keep an empty lobby briefly after the host
-          // closes the tab. Joining it would leave the guest there alone.
-          if(!room||room.public||!room.hasPassword||room.maxPlayers!==2||room.playerCount!==2)return this.fail('expired')
+          if(this.invite.code.length!==32)return this.fail('expired')
+          await this.door.join(this.net,this.invite)
           if(this.closed||this.paired)return
           this.deadline=now()+20000
           if(!this.retried)this.retryAt=now()+7500
           this.client.status='linking'
         }else{
-          const password=token()
-          const code=await this.net.create({maxPlayers:2,public:false,password,canUpdateBy:'none'})
+          const {code,password}=await this.door.create(this.net)
           if(this.closed)return
-          const url=inviteURL(code,password)
-          if(!code||!parseInvite(new URL(url).hash))return this.fail('network')
-          this.client.waiting(url)
+          this.url=inviteURL(code,password)
+          if(!code||!parseInvite(new URL(this.url).hash))return this.fail('network')
+          this.client.waiting(this.url)
           this.deadline=Infinity
         }
-      }catch(e){this.fail(this.invite&&e.type==='server-error'?joinError(e.code):'network')}
+      }catch(e){this.fail(joinError(e.code))}
+    }
+    releaseSeat(){
+      if(this.invite||this.closed||!this.url||!this.net?.currentLobby)return false
+      const peer=this.peer
+      this.peer=null;this.paired=false;this.interrupted=false
+      this.deadline=Infinity
+      // A peer can send a deliberate leave immediately before the socket
+      // goes away. Forget its identity before any late events arrive.
+      peer?.close()
+      return true
     }
     async retry(){
       // Re-negotiate once, only from the guest, without opening another
@@ -146,9 +157,21 @@
     close(){
       if(this.closed)return
       this.closed=true
+      // Stop the data channels and their latency probe immediately. In
+      // WebKit a pending ping can otherwise fire on a peer that has already
+      // gone away while the signaling service acknowledges our departure.
+      this.peer?.close()
+      this.peer=null
+      if(!this.invite)this.door?.release()
       if(this.net){
-        if(this.net.currentLobby)this.net.leave().catch(()=>{})
-        this.net.close()
+        // Starting a leave request and closing its socket in the same task
+        // can cut off the reply on WebKit. Bound cleanup if the server is
+        // offline. Netlib also closes the network directly on pagehide.
+        const net=this.net
+        if(!net.currentLobby){net.close();return}
+        const timer=setTimeout(()=>net.close(),1000)
+        const close=()=>{clearTimeout(timer);net.close()}
+        net.leave().then(close,close)
       }
     }
   }

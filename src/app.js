@@ -103,7 +103,7 @@
     guide(page){
       this.lastScreen=this.screen;this.lastIndex=this.index;this.page=page
       this.guideId=this.screen==='select'?this.index:this.screen==='room'?(this.picks[this.side][0]??0):
-        this.screen==='home'?0:this.game.point(0).id
+        this.screen==='home'?0:this.game.point(this.online?.side??0).id
       this.guideRow=1
       this.go('guide')
     }
@@ -111,7 +111,7 @@
       // Include the actual partners if the guide was opened from a fight or
       // a half-completed draft. Never borrow the live match or its input log.
       const ids=this.lastScreen==='select'||this.lastScreen==='room'?this.picks[this.side]:
-        this.lastScreen==='home'?[]:this.game.teams[0].units.map(f=>f.id)
+        this.lastScreen==='home'?[]:this.game.teams[this.online?.side??0].units.map(f=>f.id)
       this.guideRow=wrap(row,R.guideMoves[this.guideId].length)
       this.preview=new R.MovePreview(this.guideId,this.guideRow,ids,heavy)
       this.sound.cut()
@@ -194,13 +194,14 @@
         else document.documentElement.requestFullscreen?.().catch(()=>{})
         return
       }
+      if(this.online?.leaving){this.online.confirmLeave(key);return}
       if(this.screen==='select'){
         if(this.selection){this.selection.command(key,index,seat);return}
         if(R.Draft.route(this,this.side,key,index,()=>this.pick()))return
         if(key==='pick'&&(!Number.isInteger(index)||!R.fighters[index]))return
       }
       if((key==='online'||key==='station')&&R.broadcastStyles&&
-        (this.screen==='room'?this.arena===2:['tour','stage'].includes(this.screen)&&this.index===2)){
+        (this.screen==='room'?this.arena===2&&!this.online?.editing:['tour','stage'].includes(this.screen)&&this.index===2)){
         R.broadcastStyle=wrap(R.broadcastStyle+1,R.broadcastStyles.length)
         try{localStorage.setItem('rift-broadcast',R.broadcastStyle)}catch{}
         this.sound.play('cursor')

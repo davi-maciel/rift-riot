@@ -31,6 +31,7 @@ function install({fights,frames}){
   const events=window.events=[],closing=fights.at(-1).finish
   const wipes=[65,173,231,343,422,...fights.map(ch=>ch.start),closing,closing+127]
   const n=a.online={side:0,other:1,ready:[false,false],wins:[0,0],status:'waiting',ping:fights[0].game.pings[0],
+    rules:{seconds:99,meter:1,target:0},ruleRow:0,
     resultItems:()=>['Rematch','Back to room','Leave room']}
   let next=0
   a.mode=5;a.watching=false;a.side=0

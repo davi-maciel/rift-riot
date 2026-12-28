@@ -13,7 +13,7 @@ canvas{display:block;width:100%;height:100%;outline:none}
 #loader i{height:100%;display:block;background:#ffcf21;width:0}
 #touch{display:none}
 @media (pointer:coarse){
-  body.fighting #touch{
+  body.fighting:not(.leaving) #touch{
     --size:min(6.9vw,13dvh,76px);--gap:min(.78vw,1.25dvh,9px);
     --deck:calc(3 * var(--size) + 2 * var(--gap));--base:max(10.4dvh,env(safe-area-inset-bottom));
     --left:max(1.8vw,env(safe-area-inset-left));--right:max(1.8vw,env(safe-area-inset-right));
@@ -52,3 +52,29 @@ canvas{display:block;width:100%;height:100%;outline:none}
 #invite h2{margin:0;font:italic 29px ImpactFace,sans-serif;text-transform:uppercase}
 #invite input{font:16px Tech,sans-serif;background:#080821;color:#49edff;padding:12px;width:100%;border:1px solid #a7bdff;user-select:all;-webkit-user-select:all;touch-action:auto}
 #invite button{margin-top:20px;padding:7px 30px;background:#ffce29;border:0;color:#080821;font:italic 19px ImpactFace,sans-serif;text-transform:uppercase;cursor:pointer}
+#nickname{width:min(91vw,464px);border:2px solid #49edff;background:linear-gradient(125deg,#11103a,#19174d);color:#fffaec;padding:clamp(14px,3.5dvh,26px);box-shadow:-6px 6px #ff4862;overflow:auto;touch-action:pan-y}
+#nickname::backdrop{background:#040420db}
+#nickname h2{margin:0;font:italic 29px ImpactFace,sans-serif;text-transform:uppercase}
+#nickname p{margin:6px 0 12px;font:17px Condensed,sans-serif}
+#nickname label{position:relative;display:block}
+#nickname input{font:20px Tech,sans-serif;background:#07061c;color:#49edff;padding:10px 76px 10px 12px;width:100%;border:1px solid #505790;user-select:text;-webkit-user-select:text;touch-action:auto}
+#nickname input:focus{outline:2px solid #49edff}
+#nickname output{position:absolute;top:50%;transform:translateY(-50%);right:12px;color:#a4aedc;font:14px Tech,sans-serif}
+.name-actions{margin-top:18px;display:flex;gap:10px}
+#nickname button{border:0;color:#fff7dd;background:#29285a;font:italic 17px ImpactFace,sans-serif;text-transform:uppercase;min-height:36px;padding:5px 16px;cursor:pointer}
+.name-actions button:first-child{flex:1}
+#nickname button[value=save]:enabled{background:#ffce29;color:#080821}
+#nickname button:disabled{opacity:.5}
+#nickname button:focus-visible{outline:2px solid #49edff;outline-offset:2px}
+#letters:not([hidden]){margin-top:13px;display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+#letters:not([hidden])+.name-actions{margin-top:10px}
+#letters button{padding:2px 0;font:15px Tech,sans-serif;min-height:28px}
+#letters button.on{background:#ffce29;color:#080821}
+#letters small{grid-column:1/-1;margin-top:2px;font:14px Condensed,sans-serif}
+@media(max-height:410px){
+  #nickname h2{font-size:20px}
+  #nickname p{display:none}
+  #nickname label{margin-top:8px}
+  #nickname input{padding:6px 76px 6px 12px}
+  #letters button{min-height:21px}
+}

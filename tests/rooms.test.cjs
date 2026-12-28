@@ -1,7 +1,7 @@
 'use strict'
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-for(const file of ['data','engine','rollback','rooms','online'])require('../src/'+file+'.js')
+for(const file of ['data','engine','rollback','rooms','intermission','online'])require('../src/'+file+'.js')
 const {Online,RoomLink,parseInvite,inviteURL,validTeam,fighters}=Riot
 
 test('a share link goes to the public game, with no key in the request path or query',()=>{
@@ -33,15 +33,30 @@ test('invitation handshakes reject wrong roles and incompatible versions before 
   link.receive('reliable','bad data')
   link.receive('reliable','null')
   link.receive('reliable','["hello",100,1]')
-  link.receive('reliable','["hello",2,0]')
-  link.receive('reliable','["hello",1,1]')
+  link.receive('reliable','["hello",3,0]')
   link.receive('reliable','["hello",2,1]')
-  link.receive('reliable','["hello",2,1]')
+  link.receive('reliable','["hello",3,1]')
+  link.receive('reliable','["hello",3,1]')
   link.receive('unreliable',new ArrayBuffer(10000))
   link.receive('unreliable',new ArrayBuffer(16))
   assert.deepEqual(results,['version','version','version','ok','input'])
 })
 
+const rules=[0,99,1,0]
+test('closing a room stops the peer before awaiting directory cleanup and closes each connection once',async()=>{
+  const steps=[]
+  const link=new RoomLink({door:{release:()=>steps.push('release')}},null)
+  link.peer={close(){assert.ok(link.closed);steps.push('peer')}}
+  let finish
+  link.net={currentLobby:'active',leave(){steps.push('leave');return new Promise(done=>{finish=done})},
+    close(){steps.push('socket')}}
+  link.close();link.close()
+  assert.deepEqual(steps,['peer','release','leave'])
+  assert.equal(link.peer,null)
+  finish()
+  await Promise.resolve()
+  assert.deepEqual(steps,['peer','release','leave','socket'])
+})
 // Explicit ordered queues allow both browsers to click before a single
 // message is delivered. No sockets are used by npm test.
 function lobby(){
@@ -109,8 +124,8 @@ test('room controls cannot edit assists and only the host can choose the arena',
   assert.equal(h.a.assists[1][4],'fang')
   assert.equal(h.a.assists[0][4],'fang')
   const selected=h.choices()
-  for(const m of [['team',0,false,2,[[3,1],[3,0],[1,1]],true],['team',1,false,2,[],true],
-    ['team',0,false,2,[[1,1]],true],['start'],['accept'],['room',0],['offer',1,0,0,selected,false]]){
+  for(const m of [['team',0,false,2,[[3,1],[3,0],[1,1]],true,rules],['team',1,false,2,[],true,rules],
+    ['team',0,false,2,[[1,1]],true,rules],['start'],['accept'],['room',0],['offer',1,0,0,selected,false]]){
     h.message(m);g.message(m)
     assert.equal(h.choices(),selected)
     assert.equal(g.choices(),selected)
@@ -151,7 +166,9 @@ test('a TLS alternative is offered only on the same relay hostname',()=>{
   }
 })
 test('one unanswered negotiation can retry without changing room credentials',async()=>{
-  const invite={code:'room',password:'test'},client={}
+  const invite={code:'a'.repeat(32),password:'b'.repeat(32)},client={door:{
+    join:(net,{code,password})=>net.join(code,password)
+  }}
   const link=new RoomLink(client,invite)
   let leaves=0,joins=0
   link.net={leave:async()=>{leaves++},join:async(code,password)=>{
@@ -229,4 +246,120 @@ test('one-frame SP and HYP taps keep their own meanings in Arcade even between n
     input.reset()
     assert.equal(input.input(0),0)
   }
+})
+
+test('a host can cycle each invite rule before serving a guest, using menus or the arrow targets',()=>{
+  const {pair:[h,g],flush}=lobby()
+  h.status='waiting';h.a.screen='lobby';h.ruleRow=0
+  assert.deepEqual(h.ruleStamp,rules)
+  for(const row of Riot.roomOptions){
+    const seen=new Set()
+    for(let i=0;i<row.values.length;i++){
+      seen.add(h.rules[row.key])
+      h.command('right')
+    }
+    assert.deepEqual(seen,new Set(row.values))
+    h.command('down')
+  }
+  h.command('more',0);h.command('less',1);h.command('less',2)
+  assert.deepEqual(h.ruleStamp.slice(1),[120,0,10])
+  assert.deepEqual(g.ruleStamp,rules)
+  h.status='paired';h.a.screen='room'
+  h.publish();flush()
+  assert.equal(h.choices(),g.choices())
+  g.command('rules')
+  assert.ok(!g.editing)
+  g.applyRules({seconds:0,meter:5,target:1})
+  assert.equal(h.choices(),g.choices())
+  h.toggle();flush()
+  h.command('rules')
+  assert.ok(!h.editing)
+  h.applyRules({seconds:0,meter:5,target:1})
+  assert.deepEqual(h.ruleStamp.slice(1),[120,0,10])
+})
+test('browsing settings can be cancelled and unchanged settings keep a ready vote and a score',()=>{
+  const {pair,flush}=lobby(),[h,g]=pair
+  for(const n of pair)n.wins=[1,2]
+  g.toggle();flush()
+  h.command('rules');h.command('up');h.command('right')
+  assert.equal(h.editing.target,1)
+  assert.equal(h.rules.target,0)
+  h.command('back')
+  h.command('rules');h.command('ok')
+  flush()
+  for(const n of pair){
+    assert.deepEqual(n.ruleStamp,rules)
+    assert.deepEqual(n.wins,[1,2])
+    assert.deepEqual(n.ready,[false,true])
+    assert.ok(!n.editing)
+  }
+  h.command('rules');h.command('more',0);h.command('ok')
+  flush()
+  for(const n of pair){
+    assert.deepEqual(n.ruleStamp,[1,120,1,0])
+    assert.deepEqual(n.wins,[0,0])
+    assert.deepEqual(n.ready,[false,false])
+  }
+})
+test('an old ready vote cannot start a match across a rule change, even if options are restored',()=>{
+  for(const restored of [false,true]){
+    const {pair,flush}=lobby(),[h,g]=pair
+    g.toggle()
+    h.applyRules({seconds:0,meter:5,target:3})
+    if(restored)h.applyRules({seconds:99,meter:1,target:0})
+    h.command('ok');flush()
+    for(const n of pair){
+      assert.equal(n.a.screen,'room')
+      assert.deepEqual(n.ready,[true,false])
+      assert.equal(n.rules.revision,restored?2:1)
+    }
+    g.command('ok');flush()
+    assert.equal(h.choices(),g.choices())
+    for(const n of pair)for(const sim of [n.net.game,n.net.confirmed]){
+      assert.equal(sim.clock,restored?5940:-1)
+      assert.deepEqual(sim.teams.map(t=>t.meter),restored?[1,1]:[5,5])
+    }
+  }
+})
+test('malformed rule sets, forged host settings, and stale votes cannot change the chosen stage or team',()=>{
+  const {pair:[h,g]}=lobby(),selected=h.choices()
+  for(const bad of [undefined,{},[1,0,1],[1,99,1,0,2],[-1,99,1,0],[1.5,99,1,0],[1,3600,1,0],
+    [0,60,1,0],[1,'60',1,0],[1,60,-1,0],[1,60,6,0],[1,60,0,4],[1,0,0,1.5]]){
+    g.message(['team',0,false,7,[[2,1],[4,0],[1,0]],true,bad])
+    assert.equal(g.choices(),selected)
+    assert.deepEqual(g.ready,[false,false])
+  }
+  h.message(['team',0,false,0,[[2,1],[4,0],[1,0]],true,[1,60,2,0]])
+  assert.equal(h.choices(),selected)
+  assert.deepEqual(h.ready,[false,false])
+  g.ready.fill(true)
+  g.message(['offer',1,455,2,JSON.stringify([...JSON.parse(selected).slice(0,3),[1,0,1,0]]),false])
+  assert.ok(!g.offered)
+})
+test('custom clocks count active frames, untimed games can still KO, and training keeps its original settings',()=>{
+  const m=new Riot.Match({seconds:30,startingMeter:0,skip:true})
+  assert.deepEqual(m.teams.map(t=>t.meter),[0,0])
+  m.point(1).hp-=60
+  for(let i=1;i<1800;i++)m.step()
+  assert.equal(m.clock,1)
+  assert.equal(m.winner,null)
+  m.step()
+  assert.equal(m.clock,0)
+  assert.equal(m.winner,0)
+  assert.ok(m.sounds.some(s=>s.type==='ko'&&s.time))
+  const endless=new Riot.Match({seconds:0,startingMeter:3,skip:true})
+  for(let i=0;i<6100;i++)endless.step()
+  assert.equal(endless.clock,-1)
+  assert.equal(endless.winner,null)
+  for(const f of endless.teams[0].units)f.hp=0
+  endless.step()
+  assert.equal(endless.winner,1)
+  assert.ok(endless.sounds.some(s=>s.type==='ko'&&!s.time))
+  const training=new Riot.Match({training:true})
+  training.step()
+  assert.equal(training.clock,99*60)
+  assert.ok(training.teams.every(t=>t.meter===5))
+  const long=new Riot.Match({seconds:300})
+  while(long.intro)long.step()
+  assert.equal(long.clock,18000)
 })

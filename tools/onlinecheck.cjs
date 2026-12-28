@@ -7,9 +7,12 @@ const {pathToFileURL}=require('node:url')
 const {chromium,firefox,webkit}=require('playwright')
 const serve=require('./serve.cjs')
 const opt=name=>process.argv.includes('--'+name)
+const custom=opt('rules')||opt('untimed')
+const seconds=opt('untimed')?0:30
 const out=resolve(process.env.SHOTS||'build/online')
 const publicURL='https://davi-maciel.github.io/rift-riot/'
 const errors=[]
+const shutdown=[]
 const snap=(p,name)=>p.screenshot({path:resolve(out,name+'.png')})
 const key=async(p,...keys)=>{for(const k of keys)await p.keyboard.press(k)}
 async function tap(p,action,index){
@@ -19,7 +22,7 @@ async function tap(p,action,index){
     const box=document.getElementById('arena').getBoundingClientRect()
     return [box.left+(z.x+z.w/2)*box.width/640,box.top+(z.y+z.h/2)*box.height/360]
   },[action,index])
-  if(await p.evaluate(()=>navigator.maxTouchPoints))await p.touchscreen.tap(x,y)
+  if(await p.evaluate(()=>navigator.maxTouchPoints||matchMedia('(pointer:coarse)').matches))await p.touchscreen.tap(x,y)
   else await p.mouse.click(x,y)
 }
 function screen(p,s){
@@ -48,13 +51,52 @@ async function pad(p,...keys){
     await p.waitForFunction(()=>!game.input.padOld[0])
   }
 }
+async function profile(p,name,host=false){
+  const controller=host&&opt('padhost')
+  if(controller)await pad(p,3)
+  else await tap(p,'profile')
+  await p.waitForFunction(()=>game.online.profile)
+  if(controller&&name){
+    await pad(p,0)
+    await p.waitForFunction(()=>document.querySelector('#nickname').open)
+    // The first controller letter replaces the selected default name.
+    await pad(p,0,15,0,2)
+    assert.equal(await p.locator('#nickname input').inputValue(),'A')
+    await snap(p,'controller-typing')
+    await pad(p,9)
+    await p.waitForFunction(()=>game.online.card.name==='A')
+  }
+  if(name){
+    await tap(p,'card',0)
+    const input=p.locator('#nickname input')
+    await input.fill(name)
+    await p.locator('#nickname button[value="save"]').click()
+    assert.equal(await p.evaluate(()=>game.online.card.name),name)
+  }
+  await snap(p,name?(host?'host-profile':'guest-profile'):'history')
+  await tap(p,'card',1)
+  await p.waitForFunction(()=>!game.online.profile)
+}
 async function page(browser,guest=false){
   const touch=guest&&opt('touch')
   const p=await browser.newPage({viewport:touch?{width:844,height:390}:{width:1280,height:720},hasTouch:touch})
   p.setDefaultTimeout(30000)
+  // WebKit occasionally reports POSIX 57 *after* a successful session has
+  // called WebSocket.close(). Correlate that exact diagnostic with the
+  // browser's error event on a socket already closed by the test client.
+  // A warning on a live connection or any other console error still fails.
+  const log={warnings:0,closed:0}
+  shutdown.push(log)
+  await p.exposeFunction('observedClosedSocket',()=>{log.closed++})
   p.on('pageerror',e=>errors.push(e.message))
   p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+new URL(r.url()).pathname)})
-  p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  p.on('console',m=>{
+    if(m.type()!=='error')return
+    const msg=m.text()
+    if(guest&&opt('webkit')&&msg.startsWith("WebSocket connection to 'wss://netlib.poki.io/v0/signaling'")&&
+      msg.endsWith('Socket is not connected'))log.warnings++
+    else errors.push(msg)
+  })
   await p.addInitScript(({gamepad,share})=>{
     if(gamepad){
       window.controller={id:'DualShock 4',connected:true,axes:[0,0],buttons:Array.from({length:17},()=>({pressed:false}))}
@@ -73,9 +115,13 @@ async function page(browser,guest=false){
         super(...args)
         connections.push(new URL(this.url).host)
         window.matchSocket=this
+        this.addEventListener('error',()=>{
+          if(this.closingLocally&&this.url==='wss://netlib.poki.io/v0/signaling')window.observedClosedSocket()
+        })
       }
+      close(...args){this.closingLocally=this.readyState===WebSocket.OPEN;super.close(...args)}
     }
-  },{gamepad:guest&&!touch,share:!guest&&opt('full')})
+  },{gamepad:guest?!touch:opt('padhost'),share:!guest&&opt('full')})
   return p
 }
 async function configure(p){
@@ -182,6 +228,7 @@ async function tape(p,destination){
   const record=await p.evaluate(()=>{
     const {game:g,online:n}=game
     return {stage:g.stage,p1:game.picks[0],p2:game.picks[1],assists:game.assists,seed:g.seed,
+      seconds:n.rules.seconds,startingMeter:n.rules.meter,
       frames:g.tick,inputs:[n.net.local.slice(1,1+g.tick),n.net.remote.slice(1,1+g.tick)],
       pings:window.pings,score:n.wins,checksum:Riot.checksum(g)}
   })
@@ -193,6 +240,7 @@ async function series(pair){
   const [a,b]=pair
   const both=fn=>Promise.all(pair.map(fn)),see=s=>both(p=>screen(p,s))
   await tape(a,resolve(out,'arena-5.json'))
+  let expected=await a.evaluate(()=>game.online.record)
   for(const [stage,left,right] of [
     [1,[5,1,7],[6,2,3]],[4,[7,2,3],[1,4,0]],[2,[3,0,4],[5,7,6]],
     [0,[1,4,2],[0,6,5]],[3,[4,5,0],[3,6,1]],[6,[2,1,7],[4,5,0]],[7,[6,7,3],[2,0,1]]
@@ -217,16 +265,21 @@ async function series(pair){
     await see('result')
     const hashes=await both(p=>p.evaluate(()=>Riot.checksum(game.game)))
     assert.equal(hashes[0],hashes[1])
+    const winner=await a.evaluate(()=>game.game.winner)
+    expected[winner<0?2:winner]++
+    assert.deepEqual(await both(p=>p.evaluate(()=>game.online.record)),[expected,expected])
+    if(expected.reduce((a,b)=>a+b,0)===5)await snap(a,'five-fights')
     await tape(a,resolve(out,'arena-'+stage+'.json'))
     console.log('Stage',stage,'confirmed on both players.',JSON.stringify(await status(a)))
   }
+  return expected
 }
 async function status(p){
   return p.evaluate(()=>{
     const a=window.game,g=a?.game,n=a?.online,r=n?.net
     return {screen:a?.screen,status:n?.status,error:n?.error,side:a?.side,ms:n?.ping,tick:g?.tick,
       received:r?.received,confirmed:r?.confirmed.tick,rewinds:r?.rewinds,winner:g?.winner,wins:n?.wins,
-      health:g?.teams.map(t=>t.units.map(f=>f.hp))}
+      clock:g?.clock,health:g?.teams.map(t=>t.units.map(f=>f.hp))}
   })
 }
 async function run(){
@@ -247,6 +300,12 @@ async function run(){
     assert.deepEqual(await a.evaluate(()=>connections),[])
     await tap(a,'choice',5)
     await a.waitForFunction(()=>game.online?.status==='waiting')
+    if(opt('profile'))await profile(a,'Emerald',true)
+    if(custom){
+      if(opt('padhost'))await pad(a,15,13,15,15,13,15,15)
+      else await key(a,'d','s','d','d','s','d','d')
+      assert.deepEqual(await a.evaluate(()=>game.online.ruleStamp.slice(1)),[120,3,2])
+    }
     await snap(a,'invite')
     await tap(a,'ok')
     await a.waitForFunction(()=>!!window.copied)
@@ -270,9 +329,15 @@ async function run(){
     await screen(b,'lobby')
     await configure(b)
     assert.deepEqual(await b.evaluate(()=>connections),[])
+    if(opt('profile'))await profile(b,'Crimson')
     await snap(b,'join')
     await tap(b,'ok')
     await see('select')
+    await both(p=>p.waitForFunction(()=>game.online.rival))
+    const names=await both(p=>p.evaluate(()=>game.online.names))
+    assert.deepEqual(names[0],names[1])
+    if(opt('profile'))assert.deepEqual(names[0],['Emerald','Crimson'])
+    if(custom)await both(p=>p.waitForFunction(()=>game.online.ruleStamp.slice(1).join()==='120,3,2'))
     const routes=await both(route)
     if(opt('relay')||opt('tls'))assert.ok(routes.flat().every(s=>s==='relay'))
     if(opt('tls'))for(const p of pair)assert.deepEqual(await p.evaluate(()=>
@@ -326,6 +391,27 @@ async function run(){
     }else for(const id of [4,5,6])await pick(b,id,id===4?0:undefined)
     await see('room')
     await both(p=>p.waitForFunction(()=>game.picks.every(t=>t.length===3)))
+    if(custom){
+      await key(b,'r')
+      assert.ok(await b.evaluate(()=>!game.online.editing&&!game.paint.zones.some(z=>z.action==='rules')))
+      await tap(b,'choice',0)
+      await a.waitForFunction(()=>game.online.ready[1])
+      if(opt('padhost'))await pad(a,3,15)
+      else await key(a,'r','d')
+      await a.waitForFunction(()=>game.online.editing?.seconds===180)
+      await snap(a,'rule-editor')
+      if(opt('padhost'))await pad(a,1)
+      else await key(a,'Escape')
+      assert.ok(await a.evaluate(()=>!game.online.editing&&game.online.ready[1]&&game.online.rules.seconds===120))
+      await tap(a,'rules')
+      for(let j=0;j<(seconds?4:3);j++)await tap(a,'more',0)
+      await tap(a,'less',2)
+      await tap(a,'ok')
+      await both(p=>p.waitForFunction(t=>!game.online.ready.some(Boolean)&&
+        game.online.ruleStamp.slice(1).join()===t+',3,1',seconds))
+      await snap(b,'rules-received')
+      console.log('Both peers confirmed the updated room rules and cleared the old vote.')
+    }
     await tap(b,'choice',0)
     await a.waitForFunction(()=>game.online.ready[1])
     await tap(a,'choice',1)
@@ -366,6 +452,15 @@ async function run(){
     await both(inputs)
     await key(a,'Enter')
     await see('versus')
+    const checkRules=async()=>{
+      for(const p of pair){
+        const init=await p.evaluate(()=>[game.online.net.game,game.online.net.confirmed].map(g=>
+          [g.clock,...g.teams.map(t=>t.meter)]))
+        const expected=custom?[seconds?seconds*60:-1,3,3]:[99*60,1,1]
+        assert.deepEqual(init,[expected,expected])
+      }
+    }
+    await checkRules()
     await see('fight')
     const checkMoves=async()=>{
       for(const p of pair){
@@ -388,6 +483,47 @@ async function run(){
     await a.keyboard.up('d')
     await b.waitForFunction(()=>game.online.net.confirmed.teams[0].inputLog.some(e=>e.b&Riot.B.lp))
     await snap(b,'fight')
+    if(opt('pause')){
+      await key(a,'p')
+      await b.waitForFunction(()=>game.online.pause.state==='asked')
+      await snap(b,'request')
+      await key(b,'Escape')
+      await both(p=>p.waitForFunction(()=>!game.online.pause.state))
+      await a.waitForFunction(()=>performance.now()>game.online.pause.cooldown||!game.online.pause.cooldown)
+      await b.waitForFunction(()=>performance.now()>game.online.pause.cooldown)
+      if(opt('touch'))await b.locator('[data-id="pause"]').tap()
+      else await pad(b,9)
+      await a.waitForFunction(()=>game.online.pause.state==='asked')
+      if(opt('padhost'))await pad(a,9)
+      else await key(a,'p')
+      await see('pause')
+      await snap(a,'paused')
+      const frozen=p=>p.evaluate(()=>[game.game.tick,game.game.clock,game.online.net.confirmed.tick,Riot.checksum(game.game)])
+      const [ab,bb]=await both(frozen)
+      assert.deepEqual(ab,bb)
+      assert.equal(ab[0],ab[2])
+      await tap(a,'choice',1)
+      await tap(b,'choice',3)
+      await see('guide')
+      assert.deepEqual(await both(p=>p.evaluate(()=>[game.page,game.guideId])),[[0,0],[2,4]])
+      if(opt('touch'))assert.equal(await b.evaluate(()=>game.input.method),'touch')
+      await snap(a,'controls');await snap(b,'combos')
+      await tap(b,'page',1);await tap(b,'preview',3)
+      await screen(b,'preview')
+      await key(a,'Escape')
+      await tap(a,'choice',4);await screen(a,'prompts')
+      await key(a,'Escape');await screen(a,'pause')
+      await tap(a,'choice',0)
+      await b.waitForFunction(()=>game.online.pause.ready[0])
+      await key(b,'Escape','Escape')
+      await screen(b,'pause')
+      assert.deepEqual(await both(frozen),[ab,bb])
+      await tap(b,'choice',0)
+      await both(p=>p.waitForFunction(()=>game.online.pause.state==='countdown'))
+      await snap(a,'countdown')
+      await see('fight')
+      console.log('Pause, independent guides, preview, controller map and mutual resume passed at tick',ab[0])
+    }
     await both(spar)
     if(opt('reconnect'))await reconnect(b)
     await both(p=>p.waitForFunction(()=>game.screen==='result'||game.online?.error,null,{timeout:210000}))
@@ -398,20 +534,46 @@ async function run(){
     const hashes=await both(p=>p.evaluate(()=>Riot.checksum(game.game)))
     assert.equal(hashes[0],hashes[1])
     assert.deepEqual(results[0].wins,results[1].wins)
-    assert.ok(results.every(r=>r.tick===r.confirmed&&r.tick>200&&r.health.flat().some(h=>h===0)))
+    let ledger=[...results[0].wins,Number(results[0].winner<0)]
+    assert.deepEqual(await both(p=>p.evaluate(()=>game.online.record)),[ledger,ledger])
+    assert.ok(results.every(r=>r.tick===r.confirmed&&r.tick>200&&(r.clock===0||r.health.flat().some(h=>h===0))))
+    if(custom){
+      assert.ok(results.every(r=>seconds?r.clock===0:r.clock===-1))
+      if(results[0].winner>=0)for(const p of pair)
+        assert.equal(await p.evaluate(()=>game.resultItems()[0]),'New set')
+    }
     if(opt('lag'))assert.ok(results.every(r=>r.rewinds>0))
     if(process.env.TAPE)await tape(a,process.env.TAPE)
-    if(opt('series'))await series(pair)
+    if(opt('series'))ledger=await series(pair)
     await key(a,'Enter')
     await b.waitForFunction(()=>game.online.ready[0])
     await tap(b,'choice',0)
+    await see('versus')
+    await checkRules()
+    if(custom)assert.deepEqual(await both(p=>p.evaluate(()=>game.online.wins)),[[0,0],[0,0]])
     await see('fight')
     assert.deepEqual(await both(p=>p.evaluate(()=>game.online.bout)),opt('series')?[9,9]:[2,2])
     if(!opt('series'))await checkMoves()
     await a.waitForFunction(()=>game.game.tick>=135)
-    await key(a,'Escape')
-    assert.ok(await a.evaluate(()=>game.online.leaving&&game.screen==='fight'))
-    await key(a,'Escape')
+    await key(a,'p','p','Escape','Escape')
+    assert.ok(await a.evaluate(()=>!game.online.leaving&&game.screen==='fight'))
+    await key(a,'Backspace')
+    await snap(a,'leave-check')
+    await key(a,'Enter')
+    assert.ok(await a.evaluate(()=>!game.online.leaving&&game.screen==='fight'))
+    await key(b,'Backspace','ArrowRight','Enter')
+    await screen(b,'home');await screen(a,'lobby')
+    await a.waitForFunction(()=>game.online.status==='waiting')
+    assert.ok(await a.evaluate(()=>game.online.invitation===window.copied))
+    await snap(a,'still-open')
+    if(opt('profile'))await profile(a,null,true)
+    await b.goto(invite)
+    await screen(b,'lobby')
+    await tap(b,'ok');await see('select')
+    await both(p=>p.waitForFunction(()=>game.online.rival))
+    assert.deepEqual(await both(p=>p.evaluate(()=>game.online.names)),names)
+    assert.deepEqual(await both(p=>p.evaluate(()=>game.online.record)),[ledger,ledger])
+    await key(a,'Escape','ArrowRight','Enter')
     await screen(a,'home');await screen(b,'lobby')
     assert.equal(await b.evaluate(()=>game.online.error),'left')
     await key(b,'Escape');await screen(b,'home')
@@ -419,11 +581,67 @@ async function run(){
       await b.goto(invite)
       await screen(b,'lobby')
       await tap(b,'ok')
-      await b.waitForFunction(()=>game.online.error==='expired',null,{timeout:10000})
-      await snap(b,'expired')
+      await b.waitForFunction(()=>game.online.error==='offline-host',null,{timeout:15000})
+      await snap(b,'offline-host')
+      await a.reload();await screen(a,'home')
+      await tap(a,'choice',5)
+      await a.waitForFunction(()=>game.online.status==='waiting')
+      assert.ok(await a.evaluate(url=>game.online.invitation===url,link))
+      await tap(b,'ok')
+      await see('select')
+      await both(p=>p.waitForFunction(()=>game.online.rival))
+      assert.deepEqual(await both(p=>p.evaluate(()=>game.online.names)),names)
+      assert.deepEqual(await both(p=>p.evaluate(()=>game.online.record)),[ledger,ledger])
+      await key(a,'Escape','ArrowRight','Enter')
+      await screen(a,'home');await screen(b,'lobby')
+      if(opt('profile')){
+        await tap(a,'choice',5)
+        await a.waitForFunction(()=>game.online.status==='waiting')
+        await tap(a,'profile');await tap(a,'card',2)
+        await snap(a,'replace-link')
+        await key(a,'Enter')
+        assert.ok(await a.evaluate(url=>!game.online.renew&&game.online.invitation===url,link))
+        await tap(a,'card',2);await tap(a,'replace')
+        await a.waitForFunction(url=>game.online?.status==='waiting'&&game.online.invitation!==url,link)
+        await tap(b,'ok')
+        await b.waitForFunction(()=>game.online.error==='offline-host')
+        await key(a,'Escape')
+        await screen(a,'home')
+        console.log('Replacing a personal invite required confirmation and invalidated the old link.')
+        // Switch who hosts. The actual rival must follow their player ID
+        // through a rename, a new room and a reversal of the score display.
+        await key(b,'Escape')
+        await screen(b,'home')
+        await tap(b,'choice',5)
+        await b.waitForFunction(()=>game.online?.status==='waiting')
+        await profile(b,'Scarlet')
+        const reversed=await b.evaluate(()=>game.online.invitation)
+        // The host's own URL, even after reloading the entire document,
+        // must return them to P1 instead of offering to join themselves.
+        await b.goto(base+new URL(reversed).hash)
+        await b.reload()
+        await b.waitForFunction(url=>window.game?.online?.status==='waiting'&&game.online.invitation===url,reversed)
+        await a.goto(host+new URL(reversed).hash)
+        await screen(a,'lobby')
+        await tap(a,'ok')
+        await see('select')
+        await both(p=>p.waitForFunction(()=>game.online.rival))
+        assert.deepEqual(await both(p=>p.evaluate(()=>game.side)),[1,0])
+        const score=[ledger[1],ledger[0],ledger[2]]
+        assert.deepEqual(await both(p=>p.evaluate(()=>game.online.record)),[score,score])
+        assert.deepEqual(await both(p=>p.evaluate(()=>game.online.names)),Array(2).fill(['Scarlet','Emerald']))
+        await key(a,'Escape','ArrowRight','Enter')
+        await screen(a,'home');await screen(b,'lobby')
+        await key(b,'Escape');await screen(b,'home')
+        console.log('Host refresh, name change and seat reversal preserved the head-to-head record.')
+      }
+    }
+    for(const {warnings,closed} of shutdown)if(warnings){
+      assert.ok(warnings<=closed,'WebKit reported a signaling error on an active socket')
+      console.warn('WebKit warnings after deliberate socket closure:',warnings)
     }
     assert.deepEqual(errors,[])
-    console.log('Rematch, deliberate exit and cleanup passed.')
+    console.log('Rematch, safe exit, same-link rejoin, records and cleanup passed.')
   }catch(e){
     console.error('Last state',JSON.stringify(await both(status)),errors.slice(0,4))
     console.error('RTC events',JSON.stringify(await both(p=>p.evaluate(()=>window.rtc))))

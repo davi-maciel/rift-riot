@@ -73,7 +73,9 @@
       this.rect(0,332,640,28,ink)
       if(a.online){
         const pick=a.pending[a.side]
-        this.footer(pick?[['WASD','Type'],['Enter','Confirm','ok'],['Esc','Back','back']]:
+        if(this.scheme==='touch')this.touchFooter(pick?[['Confirm type','ok'],['Back','back']]:
+          [['Pick','ok'],['Undo','back'],['Auto pick','random'],[d.moves[a.side]?'Close':'Moves','guide']])
+        else this.footer(pick?[['WASD','Type'],['Enter','Confirm','ok'],['Esc','Back','back']]:
           [['WASD','Move'],['Enter','Pick','ok'],['Esc','Undo','back'],['R','Auto pick','random'],['C',d.moves[a.side]?'Close':'Moves','guide']])
       }else for(const s of [0,1])this.teamControls(a,s)
     },
@@ -83,6 +85,7 @@
       const locked=d.full(s),active=!a.online||a.side===s,denied=a.tick-d.denied[s]<42
       if(!a.online)this.zone(x,0,192,267,'focus',s)
       const role=(a.online?(active?'You   /   ':'Rival   /   '):'')+roles[list.length]
+      if(a.online?.names)this.big(a.online.names[s],mid,12,13,col,'center',3,141)
       const width=(a.online?124:90)
       this.bar(mid-width/2-3,22,width,20,ink+'d4',6)
       this.bar(mid-width/2-3,22,29,20,col,6)

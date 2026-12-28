@@ -190,7 +190,6 @@
       }
       if(key!=='hover'){
         this.leaveAt=0
-        if(a.online)a.online.leaveUntil=0
       }
       if(key==='focus'){
         if(!a.online)this.pointer=side

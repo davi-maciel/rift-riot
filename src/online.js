@@ -5,6 +5,19 @@
   const uint=(n,max=0xffffffff)=>Number.isInteger(n)&&n>=0&&n<=max
   const now=()=>performance.now()
   const nextBout=n=>n%65535+1
+  const roomOptions=[
+    {key:'seconds',label:'Match time',values:[30,45,60,90,99,120,180,300,0],text:v=>v?v+' sec':'Unlimited'},
+    {key:'meter',label:'Starting meter',values:[0,1,2,3,4,5],text:v=>v===1?'1 bar':v+' bars'},
+    {key:'target',label:'Set length',values:[0,1,2,3,5,10],text:v=>v?'First to '+v:'Free play'}
+  ]
+  const defaultRules=Object.freeze({revision:0,seconds:99,meter:1,target:0})
+  const sameRules=(a,b)=>roomOptions.every(o=>a[o.key]===b[o.key])
+  function readRules(packet){
+    if(!Array.isArray(packet)||packet.length!==4||!uint(packet[0]))return null
+    const [revision,seconds,meter,target]=packet
+    const rules={revision,seconds,meter,target}
+    return roomOptions.every(o=>o.values.includes(rules[o.key]))?rules:null
+  }
   function validTeam(team){
     const seen=new Set()
     if(!Array.isArray(team)||team.length>3)return false
@@ -26,20 +39,36 @@
       this.invite=R.parseInvite(hash)
       this.side=this.invite?1:0
       this.other=1-this.side
+      this.card=new R.PlayerCard()
+      this.door=new R.Door()
+      this.names=['Player 1','Player 2']
+      this.names[this.side]=this.card.name
       this.status=this.invite?'invited':'opening'
       this.wins=[0,0];this.bout=0
       this.ready=[false,false]
-      this.copiedUntil=this.leaveUntil=0
+      this.ruleRow=0
+      this.copiedUntil=0
       this.canShare=!!navigator.share
       a.mode=5;a.watching=false;a.demo=null;a.round=0;a.game=null
       a.online=this
       a.go('lobby')
-      if(!this.invite){
+      if(this.invite){
+        // Reloading your own URL should open the host seat again. An
+        // ordinary guest preview stays offline until Join is pressed.
+        this.door.owns(this.invite).then(own=>{
+          if(!own||a.online!==this||this.status!=='invited')return
+          this.side=0;this.other=1;this.invite=null
+          this.names=[this.card.name,'Player 2']
+          this.open()
+        }).catch(()=>{})
+      }else{
         if(hash.startsWith('#join'))this.fail('invalid')
         else{setHash('#online');this.open()}
       }
     }
     open(){
+      this.closeDialog()
+      this.profile=null;this.renew=null
       this.error=null;this.status='opening';this.invitation=null
       this.link=new RoomLink(this,this.invite)
       this.link.open()
@@ -74,19 +103,34 @@
       }
     }
     closeDialog(){
-      const dialog=document.querySelector('#invite')
-      if(dialog?.open)dialog.close()
+      for(const id of ['#invite','#nickname']){
+        const dialog=globalThis.document?.querySelector(id)
+        if(dialog?.open)dialog.close()
+      }
     }
-    fail(reason){
-      this.closeDialog()
-      this.link?.close()
-      this.leaveUntil=0
-      this.status='error';this.error=reason;this.offered=null
-      this.net=null;this.invitation=null
-      this.a.game=null
+    resetSession(){
+      this.closeDialog();this.closeLeave()
+      if(!this.side&&this.rival)this.previous=this.setComplete?null:
+        {id:this.rival.id,wins:this.wins.slice(),revision:this.rules.revision}
+      if(this.side)this.currentRules=null
+      this.profile=null;this.renew=null;this.editing=null;this.pause=null
+      this.net=null;this.offered=null;this.bout=0
+      this.ready.fill(false);this.wins.fill(0)
+      this.a.game=null;this.a.preview=null;this.a.selection=null
+      this.a.promptReturn=null
       this.a.sound.cut()
       this.a.sound.music('title')
       this.a.go('lobby')
+    }
+    fail(reason){
+      this.resetSession()
+      if(!this.side&&reason==='left'&&this.link?.releaseSeat()){
+        this.copiedUntil=0
+        this.waiting(this.link.url)
+        return
+      }
+      this.link?.close()
+      this.status='error';this.error=reason;this.invitation=null
     }
     exit(){
       this.closeDialog()
@@ -98,12 +142,55 @@
       this.a.menu()
     }
     get ping(){return this.link?.ping||0}
-    get leaving(){return this.leaveUntil>now()}
+    get leaving(){return !!this.exitDialog}
     get copied(){return this.copiedUntil>now()}
-    get retry(){return !['left','full','invalid','expired','version','unsupported','desync'].includes(this.error)}
+    get canProfile(){return this.a.screen==='lobby'&&['invited','waiting','error'].includes(this.status)}
+    get record(){return this.rival?this.card.score(this.rival.id,this.side):[0,0,0]}
+    get rules(){return this.currentRules||defaultRules}
+    get ruleStamp(){
+      const {revision,seconds,meter,target}=this.rules
+      return [revision,seconds,meter,target]
+    }
+    get setComplete(){return this.rules.target>0&&this.wins.some(n=>n>=this.rules.target)}
+    get canEdit(){
+      return !this.side&&!this.offered&&(this.status==='waiting'&&this.a.screen==='lobby'||
+        this.status==='paired'&&this.a.screen==='room'&&!this.ready[0])
+    }
+    // Editing the invite updates the room immediately. Once paired, keep a
+    // local draft until Apply, so browsing never withdraws a rival's vote.
+    applyRules(next){
+      if(!this.canEdit||sameRules(this.rules,next))return
+      const allowed=readRules([this.rules.revision+1,next.seconds,next.meter,next.target])
+      if(!allowed)return
+      this.currentRules=allowed
+      this.ready.fill(false)
+      this.wins.fill(0)
+      if(this.status==='paired')this.publish()
+    }
+    adjustRule(key,index,dx,dy){
+      if(!this.canEdit)return
+      if(dy)this.ruleRow=wrap(this.ruleRow+dy,roomOptions.length)
+      if(key==='less'||key==='more'){
+        if(!uint(index,roomOptions.length-1))return
+        this.ruleRow=index
+        dx=key==='less'?-1:1
+      }
+      if(dx){
+        const row=roomOptions[this.ruleRow],values=row.values
+        const next={...(this.editing||this.rules)}
+        next[row.key]=values[wrap(values.indexOf(next[row.key])+dx,values.length)]
+        if(this.editing)this.editing=next
+        else this.applyRules(next)
+      }
+      if(dx||dy)this.a.sound.play('cursor')
+    }
+    get retry(){return !['invalid','expired','version','unsupported'].includes(this.error)}
     connected(){
       this.closeDialog()
-      this.status='paired';this.invitation=null
+      this.profile=null;this.renew=null;this.replaced=false;this.status='paired';this.invitation=null
+      this.names[this.other]='Player '+(this.other+1)
+      this.rival=null
+      this.link.send(['profile',this.card.id,this.card.name])
       this.a.draft(this.side)
       this.publish()
     }
@@ -111,11 +198,11 @@
       const a=this.a
       return a.picks[side].map(id=>[id,fighters[id].assists.indexOf(a.assists[side][id])])
     }
-    // Both players commit to the same ordered fighters, assists and arena.
-    choices(){return JSON.stringify([this.a.arena,this.team(0),this.team(1)])}
+    // Both players commit to the same fighters, assists, arena and rules.
+    choices(){return JSON.stringify([this.a.arena,this.team(0),this.team(1),this.ruleStamp])}
     get rematch(){return this.a.screen==='result'}
     publish(){
-      const data=['team',this.bout,this.rematch,this.a.arena,this.team(this.side),this.ready[this.side]]
+      const data=['team',this.bout,this.rematch,this.a.arena,this.team(this.side),this.ready[this.side],this.ruleStamp]
       if(this.a.screen==='select'){
         // A tentative move belongs to the cursor, never to the committed
         // lineup. Clients that only know the cursor still see the fighter.
@@ -141,16 +228,45 @@
       this.offered={n,seed,delay,at:now()}
       this.link.send(['offer',n,seed,delay,this.choices(),this.rematch])
     }
-    message([type,n,x,y,z,w,cursor,slot]){
+    message([type,n,x,y,z,w,stamp,cursor,slot]){
       const a=this.a,r=this.other
-      if(type==='cursor'&&n===this.bout&&a.screen==='select'){
+      if(type==='profile'&&this.status==='paired'&&this.bout===0&&!this.rival){
+        const rival=R.PlayerCard.rival(n,x)
+        if(!rival)return
+        this.rival=rival;this.names[r]=rival.name
+        this.card.refresh()
+        if(!this.side){
+          if(this.previous?.id===rival.id&&this.previous.revision===this.rules.revision)
+            this.wins=this.previous.wins.slice()
+          this.link.send(['score',...this.wins])
+        }
+      }else if(type==='score'&&this.side&&this.bout===0&&a.screen==='select'&&uint(n)&&uint(x)&&
+        (!this.rules.target||Math.max(n,x)<this.rules.target)){
+        this.wins=[n,x]
+      }else if(type==='break'){
+        this.pause?.receive(n,x,y,z)
+      }else if(type==='cursor'&&n===this.bout&&a.screen==='select'){
         if(uint(x,fighters.length-1)&&!a.pending[r]&&!a.selection.full(r))a.selection.aim(r,x,false)
       }else if(type==='team'&&n===this.bout&&x===this.rematch&&!this.playing){
         if(!uint(y,stages.length-1)||!validTeam(z)||typeof w!=='boolean'||w&&z.length!==3)return
+        const rules=readRules(stamp)
+        if(!rules)return
+        const current=rules.revision===this.rules.revision&&sameRules(rules,this.rules)
+        if(!this.side&&!current&&rules.revision>=this.rules.revision)return
         if(cursor!==undefined&&!uint(cursor,fighters.length-1))return
         if(slot!==undefined&&(x||w||!uint(slot,2)||cursor===undefined||z.length===3||
           z.some(([id])=>id===cursor)))return
-        if(this.rematch&&(a.arena!==y||JSON.stringify(z)!==JSON.stringify(this.team(r))))return
+        if(this.rematch&&(!current||a.arena!==y||JSON.stringify(z)!==JSON.stringify(this.team(r))))return
+        // Only P1 authors changes. An older guest packet can still carry a
+        // legitimate team pick, but its ready vote belongs to the old rules.
+        if(this.side&&!current){
+          if(this.offered||rules.revision<=this.rules.revision)return
+          this.currentRules=rules
+          this.ready.fill(false)
+          this.wins.fill(0)
+          this.rulesNoticeUntil=now()+3600
+          if(a.screen==='room')a.sound.play('cursor')
+        }
         const before=a.picks[r].length
         if(this.side&&a.arena!==y){
           a.arena=y
@@ -162,14 +278,15 @@
           a.assists[r][id]=fighters[id].assists[move]
           return id
         })
-        this.ready[r]=w&&y===a.arena
+        this.ready[r]=w&&y===a.arena&&(current||this.side===1)
         if(a.selection&&!this.rematch){
           // Edit team returns both seats to the roster. The waiting
           // player keeps all their picks and can undo independently.
           const reopen=z.length<3&&a.screen!=='select'
           if(reopen){
             this.ready.fill(false)
-            this.leaveUntil=0
+            this.editing=null
+            this.closeLeave()
             this.offered=null
             if(a.screen==='preview'){a.sound.cut();a.preview=null}
             a.selection.open()
@@ -205,14 +322,17 @@
         }
       }
     }
-    get playing(){return this.a.screen==='fight'||this.a.screen==='versus'}
+    get playing(){return this.a.screen==='fight'||this.a.screen==='versus'||!!this.pause?.active}
     play(){
       const a=this.a,{n,seed,delay}=this.offered
+      if(this.setComplete)this.wins.fill(0)
       this.bout=n;this.offered=null
-      this.leaveUntil=0;this.ready=[false,false]
+      this.closeLeave();this.ready=[false,false]
+      this.pause=new R.Intermission(this)
       this.mine=new Map();this.theirs=new Map()
       this.finished=false;this.endAgreed=false;this.desync=false
-      const opts={p1:a.picks[0],p2:a.picks[1],stage:a.arena,assists:a.assists,seed}
+      const opts={p1:a.picks[0],p2:a.picks[1],stage:a.arena,assists:a.assists,seed,
+        seconds:this.rules.seconds,startingMeter:this.rules.meter}
       this.net=new Rollback(opts,this.side,n,delay,g=>{
         a.discover(g)
         a.input.haptics.fight(g.sounds,a.lowFX)
@@ -254,7 +374,7 @@
       if(this.net.receive(packet)&&this.net.received>before)this.progressAt=now()
     }
     get stalled(){
-      return this.link?.interrupted||this.a.screen==='fight'&&now()-this.progressAt>440
+      return this.link?.interrupted||this.a.screen==='fight'&&!this.pause?.syncing&&now()-this.progressAt>440
     }
     update(){
       this.link?.update()
@@ -265,6 +385,7 @@
         if(now()<this.startAt)return true
         a.go('fight')
       }
+      if(this.pause?.update())return a.screen!=='preview'
       p.reconcile()
       // The ahead browser occasionally waits a tick. An unfocused tab or
       // a slower GPU cannot let one player run a whole move ahead.
@@ -272,7 +393,7 @@
         p.lead-=1
         this.yieldAt=a.tick+6
       }else if(!p.blocked){
-        p.advance(a.input.input(0))
+        p.advance(this.leaving?0:a.input.input(0))
         this.link.send(p.packet(),true)
       }else if(!(a.tick%5))this.link.send(p.packet(),true)
       a.game=p.game
@@ -285,8 +406,9 @@
     finish(){
       if(!this.playing||this.desync||!this.finished||!this.endAgreed||!this.net.confirmed.done)return
       const a=this.a,g=a.game=this.net.confirmed
-      this.leaveUntil=0
+      this.closeLeave();this.pause=null
       if(g.winner>=0)this.wins[g.winner]++
+      if(this.rival)this.card.finish(this.rival,this.side,g.winner)
       this.ready=[false,false]
       a.go('result')
       const win=g.winner===this.side
@@ -295,6 +417,8 @@
         id:g.winner<0?undefined:g.point(g.winner).id,side:g.winner})
     }
     returnToRoom(){
+      if(this.setComplete)this.wins.fill(0)
+      this.closeLeave()
       this.offered=null;this.ready=[false,false];this.net=null
       this.a.game=null;this.a.sound.cut()
       this.a.sound.music('menu')
@@ -302,7 +426,7 @@
     }
     select(){
       this.ready.fill(false)
-      this.leaveUntil=0
+      this.closeLeave()
       this.a.selection.edit(this.side)
     }
     toggle(){
@@ -313,34 +437,74 @@
       this.publish()
     }
     requestLeave(){
-      if(this.leaving)this.exit()
-      else{this.leaveUntil=now()+3000;this.a.sound.play('deny')}
+      if(this.leaving||this.offered||this.pause?.syncing||this.pause?.state==='countdown')return
+      if(this.pause?.pending)this.pause.dismiss()
+      this.exitDialog={leave:false}
+      globalThis.document?.body.classList.add('leaving')
+      this.a.input?.reset()
+      this.a.sound.play('deny')
+    }
+    closeLeave(){
+      if(!this.leaving)return
+      this.exitDialog=null
+      globalThis.document?.body.classList.remove('leaving')
+      this.a.input?.reset()
+    }
+    confirmLeave(key){
+      if(!this.leaving)return
+      if(key==='left'||key==='right'||key==='up'||key==='down'){
+        this.exitDialog.leave=key==='right'||key==='down'
+        this.a.sound.play('cursor')
+      }else if(key==='quit'||key==='ok'&&this.exitDialog.leave){
+        this.closeLeave()
+        this.exit()
+      }else if(['stay','ok','back','pause','leave'].includes(key)){
+        this.closeLeave()
+        this.a.sound.play('back')
+      }
     }
     get lobbyAction(){
       if(this.status==='waiting')return this.copied?'Link copied!':'Copy invite link'
       if(this.status==='invited')return 'Join fight'
-      if(this.status==='error')return this.retry?'Try again':'Main menu'
+      if(this.status==='error')return this.retry?(this.invite?'Rejoin room':'Try again'):'Main menu'
       return null
     }
     resultItems(){
-      return [this.ready[this.side]?'Cancel rematch':'Rematch','Back to room','Leave room']
+      const action=this.setComplete?'New set':'Rematch'
+      return [this.ready[this.side]?'Cancel '+action.toLowerCase():action,'Back to room','Leave room']
     }
     command(key,index){
       const a=this.a,s=this.side,list=a.picks?.[s]
       const dx=key==='left'?-1:key==='right'?1:0,dy=key==='up'?-1:key==='down'?1:0
       const back=key==='back',ok=key==='ok'||key==='choice'
       if(a.screen==='lobby'){
+        if(this.playerMenu?.(key,index,dx,dy))return true
         if(back||ok&&this.status==='error'&&!this.retry)this.exit()
         else if((ok||key==='share')&&this.status==='waiting')this.copy(key==='share')
+        else if(this.status==='waiting')this.adjustRule(key,index,dx,dy)
         else if(ok&&(this.status==='invited'||this.status==='error'))this.open()
         return true
       }
-      if(this.playing){
-        if(back||key==='pause')this.requestLeave()
-        return true
-      }
+      if(this.leaving){this.confirmLeave(key);return true}
+      if(this.playing)return this.pause?.command(key,index)??true
       if(this.offered)return true
       if(a.screen==='guide'||a.screen==='preview')return false
+      if(a.screen==='room'&&this.canEdit){
+        if(this.editing){
+          if(ok||back){
+            if(ok)this.applyRules(this.editing)
+            this.editing=null
+            a.sound.play(ok?'select':'back')
+          }else this.adjustRule(key,index,dx,dy)
+          return true
+        }
+        if(key==='rules'){
+          this.closeLeave()
+          this.ruleRow=0;this.editing={...this.rules}
+          a.sound.play('select')
+          return true
+        }
+      }
       if(key==='choice'){
         if(!uint(index,this.rematch?2:1))return true
         a.index=index
@@ -351,7 +515,7 @@
         else if(back||ok&&a.index===1){
           this.link.send(['room',this.bout])
           this.returnToRoom()
-        }else if(ok&&a.index===2)this.exit()
+        }else if(ok&&a.index===2)this.requestLeave()
         return true
       }
       if(a.screen==='room'){
@@ -360,7 +524,7 @@
           return true
         }
         if(back){this.requestLeave();return true}
-        this.leaveUntil=0
+        this.closeLeave()
         if(key==='guide'){a.guide(0);return true}
         if(dx&&!s){
           a.arena=wrap(a.arena+dx,stages.length)
@@ -376,5 +540,5 @@
       return true
     }
   }
-  Object.assign(R,{Online,validTeam})
+  Object.assign(R,{Online,validTeam,roomOptions})
 })(globalThis.Riot)

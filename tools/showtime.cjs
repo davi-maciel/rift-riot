@@ -58,6 +58,7 @@ function install({fights,frames}){
   const {online,start:live}=fights[0],{draft,ready,face,tape:rec}=online
   const last=fights.at(-1).finish
   const n={side:0,other:1,ready:[false,false],wins:[0,0],status:'paired',ping:rec.pings[0],hover(){},publish(){}}
+  n.rules={seconds:99,meter:1,target:0}
   const cuts=[draft,ready,face,live,...fights.slice(1).map(ch=>ch.start),fights[0].shots[0].start,
     fights.find(ch=>ch.stage===6).shots[0].start,last]
   let next=0,v

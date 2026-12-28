@@ -237,11 +237,20 @@
       if((t%90)<70)b.text('ON AIR',x,109/s,dark,2/s,.5)
     }
     hud(g,t){
-      const timer=String(Math.ceil(g.clock/60)).padStart(2,'0')
+      const timer=g.training||g.clock<0?null:String(Math.ceil(g.clock/60)).padStart(2,'0')
       const b=this.image
       if(this.style===0)R.superHUD(b,g,t,this.paint.img)
       else if(this.style===1)print(b,g,timer)
       else handheld(b,g,timer)
+    }
+  }
+  function timerBadge(b,timer,x,y,fg,bg,compact=false){
+    if(timer){
+      const s=timer.length===3&&compact?1:2
+      b.text(timer,x,y+(s===1?3:0),fg,s,.5)
+    }else for(const d of [-1,1]){
+      b.oval(x+d*3,y+5,4,3,fg)
+      b.oval(x+d*3,y+5,2,1,bg)
     }
   }
   function print(b,g,timer){
@@ -274,7 +283,7 @@
     }
     b.poly(ink,139,2,181,2,184,10,160,27,136,10)
     b.poly(blood,143,3,177,3,180,10,160,24,140,10)
-    b.text(timer,160,5,ivory,2,.5)
+    timerBadge(b,timer,160,5,ivory,blood)
     b.box(145,133,30,9,blood);b.text('ON AIR',160,135,ivory,1,.5)
   }
   function handheld(b,g,timer){
@@ -298,7 +307,7 @@
         b.text(team.combo+' HIT',x(4),18,paper,1,side)
       }
     }
-    b.box(71,1,18,14,black);b.text(timer,80,3,paper,2,.5)
+    b.box(71,1,18,14,black);timerBadge(b,timer,80,3,paper,black,true)
     b.box(68,65,24,7,black);b.text('LIVE',80,66,paper,1,.5)
   }
   // Sightseeing and stage previews have no competitors. Show a short local

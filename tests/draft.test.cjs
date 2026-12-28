@@ -1,7 +1,7 @@
 'use strict'
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-for(const file of ['data','engine','rollback','rooms','online','draft'])require('../src/'+file+'.js')
+for(const file of ['data','engine','rollback','rooms','intermission','online','draft'])require('../src/'+file+'.js')
 const {fighters,Online,RoomLink,TeamSelect}=Riot
 
 function draft(side=0){
@@ -192,6 +192,7 @@ test('an empty seat cannot erase a partner’s picks with an accidental Back',()
   assert.equal(a.screen,'home')
 })
 
+const rules=[0,99,1,0]
 // Use the live reliable message serializer, validator and room handshake.
 // Queue both players’ choices before delivery to simulate crossing packets.
 function pair(){
@@ -234,7 +235,7 @@ test('online assist previews can cross, change and cancel without occupying a co
   for(const n of [h,g]){
     assert.deepEqual(n.a.pending,[{id:0,slot:0},{id:2,slot:1}])
     assert.deepEqual(n.a.selection.cursor,[0,2])
-    assert.equal(n.choices(),'[0,[],[]]')
+    assert.equal(n.choices(),'[0,[],[],[0,99,1,0]]')
     assert.deepEqual(n.ready,[false,false])
   }
   l.command('ok')
@@ -255,13 +256,13 @@ test('malformed online previews cannot change the arena, move a pending cursor, 
   h.a.selection.command('ok')
   flush()
   for(const bad of [-1,3,1.5,'2',null,false]){
-    g.message(['team',0,false,1,[],false,3,bad])
+    g.message(['team',0,false,1,[],false,rules,3,bad])
   }
   for(const data of [
-    ['team',0,false,1,[],false,undefined,1],
-    ['team',0,false,1,[[3,0]],false,3,0],
-    ['team',0,false,1,[[3,0],[2,1],[4,2]],false,6,1],
-    ['team',0,false,1,[[3,0],[2,1],[4,2]],true,6,0],
+    ['team',0,false,1,[],false,rules,undefined,1],
+    ['team',0,false,1,[[3,0]],false,rules,3,0],
+    ['team',0,false,1,[[3,0],[2,1],[4,2]],false,rules,6,1],
+    ['team',0,false,1,[[3,0],[2,1],[4,2]],true,rules,6,0],
     ['cursor',0,3]
   ])g.message(data)
   assert.equal(g.choices(),h.choices())
@@ -320,20 +321,20 @@ test('late or malformed cursor and lineup messages cannot change either seat',()
   const before=h.choices()
   for(const cursor of [-1,8,1.2,'0',null,false]){
     h.message(['cursor',0,cursor])
-    h.message(['team',0,false,1,[[6,1]],false,cursor])
+    h.message(['team',0,false,1,[[6,1]],false,rules,cursor])
   }
   for(const data of [
-    ['cursor',1,3],['team',1,false,0,[],false,1],
-    ['team',0,true,0,[],false,1],['team',0,false,0,[[7,0]],true,1],
-    ['team',0,false,0,[[2,0],[2,1]],false,1],['team',0,false,0,[[2,4]],false,1]
+    ['cursor',1,3],['team',1,false,0,[],false,rules,1],
+    ['team',0,true,0,[],false,rules,1],['team',0,false,0,[[7,0]],true,rules,1],
+    ['team',0,false,0,[[2,0],[2,1]],false,rules,1],['team',0,false,0,[[2,4]],false,rules,1]
   ])h.message(data)
   assert.equal(h.choices(),before)
   assert.deepEqual(h.a.selection.cursor,[1,5])
   assert.equal(flush(),0)
   // Snapshots without a cursor can still restore every slot.
-  h.message(['team',0,false,0,[[4,0],[5,0]],false])
+  h.message(['team',0,false,0,[[4,0],[5,0]],false,rules])
   assert.deepEqual(h.a.selection.cursor,[1,6])
-  h.message(['team',0,false,0,[[4,0],[5,0],[0,2]],false])
+  h.message(['team',0,false,0,[[4,0],[5,0],[0,2]],false,rules])
   h.message(['cursor',0,2])
   assert.deepEqual(h.a.selection.cursor,[1,0])
   assert.equal(h.a.assists[1][0],fighters[0].assists[2])
@@ -451,7 +452,7 @@ test('ready and rematch preserve identical ordered teams, assists and stage acro
       assert.deepEqual(n.wins,[bout,0])
     }
     assert.deepEqual(h.a.game,g.a.game)
-    g.message(['team',bout,true,1,[[3,0],[1,0],[2,0]],true,0])
+    g.message(['team',bout,true,1,[[3,0],[1,0],[2,0]],true,rules,0])
     assert.equal(g.choices(),lineup)
     assert.deepEqual(g.ready,[false,false])
   }
@@ -462,7 +463,7 @@ test('ready and rematch preserve identical ordered teams, assists and stage acro
   flush()
   for(const n of peers){
     n.message(['cursor',1,7])
-    n.message(['team',1,false,1,[],false,7])
+    n.message(['team',1,false,1,[],false,rules,7])
     assert.equal(n.a.screen,'select')
     assert.deepEqual(n.a.picks,[[0,1],[4,5,6]])
     assert.deepEqual(n.a.selection.cursor,[2,6])
@@ -532,7 +533,7 @@ test('a peer cannot force a win or a rematch before local confirmation or after 
   flush()
   function premature(n){
     n.message(['room',1])
-    n.message(['team',1,true,0,n.team(n.other),true])
+    n.message(['team',1,true,0,n.team(n.other),true,rules])
     assert.equal(n.a.screen,'fight')
     assert.deepEqual(n.wins,[0,0])
     assert.deepEqual(n.ready,[false,false])
@@ -543,5 +544,40 @@ test('a peer cannot force a win or a rematch before local confirmation or after 
     assert.ok(n.desync)
     assert.equal(n.endAgreed,false)
     premature(n)
+  }
+})
+
+test('first-to sets count wins, keep draws neutral and start the next set with the same rules',()=>{
+  for(const returnToRoom of [false,true]){
+    const {peers,flush}=pair(),[h,g]=peers
+    fill(peers,flush)
+    for(const n of peers)advance(n.a,36)
+    h.applyRules({seconds:0,meter:5,target:2});flush()
+    const choices=h.choices()
+    for(const [winner,wins] of [[1,[0,1]],[-1,[0,1]],[0,[1,1]],[1,[1,2]]]){
+      for(const n of peers)n.command('ok')
+      flush()
+      for(const n of peers){
+        assert.equal(n.a.screen,'versus')
+        assert.equal(n.a.game.clock,-1)
+        assert.equal(n.a.game.teams[1].meter,5)
+        knockout(n,winner)
+      }
+      flush()
+      for(const n of peers){
+        assert.deepEqual(n.wins,wins)
+        assert.equal(n.resultItems()[0],wins[1]===2?'New set':'Rematch')
+      }
+    }
+    h.command('ok')
+    assert.equal(h.resultItems()[0],'Cancel new set')
+    g.command(returnToRoom?'back':'ok')
+    flush()
+    for(const n of peers){
+      assert.equal(n.a.screen,returnToRoom?'room':'versus')
+      assert.deepEqual(n.wins,[0,0])
+      assert.equal(n.setComplete,false)
+      assert.equal(n.choices(),choices)
+    }
   }
 })

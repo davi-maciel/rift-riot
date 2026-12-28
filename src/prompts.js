@@ -132,6 +132,15 @@
       })
       return x
     }
+    touchFooter(items){
+      this.rect(0,332,640,28,'#07071bf7')
+      const w=640/items.length
+      items.forEach(([text,action,index],i)=>{
+        if(i)this.rect(i*w,338,1,16,'#3c3b72')
+        this.label(text,w*(i+.5),346,10.6,aqua,'center',w-12)
+        this.zone(w*i,332,w,28,action,index)
+      })
+    }
     footer(items){
       this.rect(0,332,640,28,'#07071bf7')
       const c=this.c

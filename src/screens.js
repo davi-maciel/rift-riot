@@ -259,6 +259,7 @@
         }
         c.restore()
         this.big(t.units[0].def.name,side?618+dx:22-dx,254,39,cream,side?'right':'left',5,215)
+        if(a.online?.names)this.label(a.online.names[side],side?617+dx:23-dx,280,11.6,teams[side],side?'right':'left',196)
       }
       this.big(a.mode===1?'Circuit    '+(a.round+1)+'  /  '+stages.length+'     '+stages[g.stage].name:stages[g.stage].name,320,19,16.2,cream,'center',3)
       const size=this.lowFX?72:72+21*(1-fade((a.elapsed-13)/7))
@@ -362,8 +363,9 @@
           if(a.cleared[key])this.label('Clear!',590,y,10,aqua,'right')
         })
         this.text('Press the next attack on impact. For a relay, switch while your first hyper is hitting.',31,300,11.8,cream,'left','Condensed')
-        this.label(method==='keyboard'?'Training     /     T   Next combo       G   Watch demo       R   Reset positions':
-          'Pause in training to choose a combo, watch the demo or reset positions.',31,317,10,aqua)
+        this.label(a.online?'Reverse directions when facing left. Watch individual attacks on the Moves page.':
+          method==='keyboard'?'Training     /     T   Next combo       G   Watch demo       R   Reset positions':
+          'Pause in training to choose a combo, watch the demo or reset positions.',31,317,10,aqua,'left',574)
       }else if(i===4){
         this.bar(24,89,579,87,ink+'ce')
         this.face(u.id,32,92,79,79)
@@ -416,7 +418,8 @@
         })
         this.label('Use the Style page for air options, medium strikes, direct tags and guard counters.',30,311,10,aqua)
       }
-      this.footer([['A D','Page'],...(i===1||i===2||i===4?[['W S','Fighter']]:[]),
+      if(this.scheme==='touch')this.touchFooter([['Back','back'],...(i===1?[['Watch move','preview']]:[]),['Next page','ok']])
+      else this.footer([['A D','Page'],...(i===1||i===2||i===4?[['W S','Fighter']]:[]),
         ...(i===1?[['R','Watch move','preview']]:[]),['Enter','Next page','ok'],['Esc','Return','back']])
     }
     preview(a){
@@ -451,7 +454,9 @@
       this.label(team?v.team.map(id=>fighters[id].name).join(' + '):effects[move.id]||category,109,321,10.5,cream,'left',216)
       this.label(t.best+(t.best===1?' hit':' hits')+'      '+v.damage+' dmg',462,321,11,gold,'right')
       this.label('Frame   '+String(g.tick).padStart(3,'0'),623,321,11,cream,'right')
-      this.footer([['A D','Move'],['W S','Fighter'],['Enter',v.paused?'Play':'Pause','ok'],
+      if(this.scheme==='touch')this.touchFooter([['Back','back'],['Prev','left'],['Next','right'],[v.paused?'Play':'Pause','ok'],
+        ...(strength?[[v.heavy?'Light':'Heavy','strength']]:[]),['Replay','random']])
+      else this.footer([['A D','Move'],['W S','Fighter'],['Enter',v.paused?'Play':'Pause','ok'],
         ['C','Step','guide'],...(strength?[['V',v.heavy?'Light':'Heavy','strength']]:[]),['R','Replay','random'],['Esc','Back','back']])
     }
     training(a){
@@ -528,13 +533,14 @@
         this.big(t.units[0].def.name,14,264,37,cream,'left',5)
         for(let j=1;j<=2;j++)this.face(t.units[j].id,18+(j-1)*84,288,80,42)
       }
-      const title=w<0?'Draw':a.watching||a.mode===2?'Player '+(w+1)+' wins':won?(a.mode===1&&a.round===stages.length-1?'Circuit clear!':'Victory!'):'Defeat'
+      const title=w<0?'Draw':a.online?.setComplete?(won?'Set won!':'Set lost'):a.watching||a.mode===2?'Player '+(w+1)+' wins':won?(a.mode===1&&a.round===stages.length-1?'Circuit clear!':'Victory!'):'Defeat'
       this.big(title,464,70,42,won||a.mode===2?gold:cream,'center',4,271)
       this.label(stages[g.stage].name+'    /    '+(a.mode===1?'Bout '+(a.round+1)+' of '+stages.length:modes[a.mode]),461,109,10.6,aqua,'center')
       this.label('P1 best   '+g.teams[0].best+' hits      •      P2 best   '+g.teams[1].best+' hits',460,137,11,cream,'center')
       a.resultItems().forEach((name,i)=>this.option(name,363-i*5,171+i*32,181,i===a.index,i))
       if(a.online)this.setScore(a)
-      this.footer([['W S','Move'],['Enter','Select','ok'],['Esc',a.online?'Room':'Main menu','back']])
+      if(this.scheme==='touch')this.touchFooter([[a.online?'Room':'Main menu','back'],['Select','ok']])
+      else this.footer([['W S','Move'],['Enter','Select','ok'],['Esc',a.online?'Room':'Main menu','back']])
     }
     discovery(a){
       const g=a.game,at=g.scene.discoveredAt
@@ -583,9 +589,13 @@
       this.debug=a.mode===3&&a.hitboxes
       this.lowFX=a.lowFX
       if(a.screen==='fight'||a.screen==='pause'){
-        this.fight(a.game,a.online?(a.side?['1P','YOU']:['YOU','2P']):a.watching?['CPU 1','CPU 2']:['1P',a.mode===2?'2P':a.mode===3?'LAB':'CPU'])
+        const tags=a.online?.names?.map((name,s)=>(s===a.side?'YOU  /  ':'')+name.toUpperCase())
+        this.fight(a.game,tags||(a.online?(a.side?['1P','YOU']:['YOU','2P']):a.watching?['CPU 1','CPU 2']:['1P',a.mode===2?'2P':a.mode===3?'LAB':'CPU']))
         if(a.mode===3)this.training(a)
-        if(a.screen==='pause')this.pause(a)
+        if(a.screen==='pause'){
+          if(a.online)this.onlinePause(a)
+          else this.pause(a)
+        }
         else{
           this.zone(296,6,48,48,'pause')
           if(!a.game.cinema&&!this.discovery(a)&&a.mode!==3){

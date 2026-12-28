@@ -92,10 +92,10 @@
       flash:0,inv:0,walk:0,stride:0,planted:true,stepAt:-60,crouch:false,jumps:0,superJump:false,wallSpring:false,rose:false,ice:0,airdash:0,dash:0,enter:0,flight:null,invThrow:0,
       shadow:[],hurt:0,lock:0,bounce:false,exit:0,home:0}
   }
-  function team(ids,side,assists){
+  function team(ids,side,assists,meter){
     const units=ids.map(id=>member(id,side,side?606:354,assists?.[side]?.[id]))
     units[0].role='point'
-    return {units,side,meter:1,buttons:0,old:0,queue:[],history:[],combo:0,airHits:0,damage:0,best:0,
+    return {units,side,meter,buttons:0,old:0,queue:[],history:[],combo:0,airHits:0,damage:0,best:0,
       recent:0,readout:0,comboTime:0,call:'',callTime:0,tagLock:0,assistLock:0,
       lastMove:null,route:[],lead:ids[0],up:0,downAt:-100,high:false,inputLog:[],throwAt:-100,resetUsed:false,launched:false,
       backSince:null,lowSince:null,backCharge:-1,lowCharge:-1,pair:null}
@@ -229,13 +229,15 @@
     }
   }
   class Match{
-    constructor({p1=[0,1,2],p2=[4,3,5],stage=0,training=false,skip=false,seed=1234,assists}={}){
+    constructor({p1=[0,1,2],p2=[4,3,5],stage=0,training=false,skip=false,seed=1234,assists,seconds=99,startingMeter=1}={}){
       this.stage=stage;this.scene=new Scene(stage)
       this.seed=seed>>>0
       this.training=training
-      this.teams=[team(p1,0,assists),team(p2,1,assists)]
-      if(training)this.teams.forEach(t=>t.meter=5)
-      this.clock=99*60
+      const meter=training?5:startingMeter
+      this.teams=[team(p1,0,assists,meter),team(p2,1,assists,meter)]
+      // A stopped clock remains distinct from time up (0). Untimed
+      // matches still have normal damage, meter, knockouts and scoring.
+      this.clock=seconds===0?-1:seconds*60
       this.frame=0;this.tick=0;this.intro=skip||training?0:102
       this.freeze=0;this.cinema=null;this.ko=0;this.winner=null;this.done=false
       this.shots=[];this.fx=[];this.sounds=[];this.clinch=null

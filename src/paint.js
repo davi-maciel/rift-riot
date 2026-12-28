@@ -176,7 +176,7 @@
       c.restore()
       const align=side?'right':'left'
       this.big(f.def.name,x(75),14.3,15.8,cream,align,3)
-      this.text(tag,x(237),15,9,col,side?'left':'right','Tech',0,2.5)
+      this.text(tag,x(237),15,9,col,side?'left':'right','Tech',0,2.5,108)
       for(let i=1;i<=2;i++){
         const u=t.units[i],l=69+(i-1)*102
         this.label(u.hp?u.def.name:'K.O.',x(l+28),49.2,8.5,u.hp?cream:'#d68086',align)
@@ -204,8 +204,8 @@
       this.sideHUD(g,g.teams[0],labels[0]);this.sideHUD(g,g.teams[1],labels[1])
       this.poly([284,12,356,12,347,42,320,54,293,42],ink)
       this.bar(293,10,53,2,gold,1)
-      if(g.training)this.text('∞',320,25,38,cream,'center','Arial',.07)
-      else this.big(String(Math.ceil(g.clock/60)).padStart(2,'0'),320,27,28,g.clock<600?pink:cream,'center',2)
+      if(g.training||g.clock<0)this.text('∞',320,25,38,cream,'center','Arial',.07)
+      else this.big(String(Math.ceil(g.clock/60)).padStart(2,'0'),320,27,28,g.clock<600?pink:cream,'center',2,46)
       this.label(g.training?'LAB':'TIME',320,46,7.8,gold,'center')
     }
     lettering(word,col){

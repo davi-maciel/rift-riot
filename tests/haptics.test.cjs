@@ -1,7 +1,7 @@
 'use strict'
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-for(const f of ['data','engine','rollback','online','haptics','input'])require('../src/'+f+'.js')
+for(const f of ['data','engine','rollback','intermission','online','haptics','input'])require('../src/'+f+'.js')
 const {B,Haptics,Input,Online,Rollback,fighters}=Riot
 
 function pad(index=0){

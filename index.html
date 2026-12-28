@@ -27,6 +27,21 @@
     <button>Done</button>
   </form>
 </dialog>
+<dialog id="nickname" aria-labelledby="nickname-title">
+  <form method="dialog">
+    <h2 id="nickname-title">Your name</h2>
+    <p>Choose the name your rivals will see.</p>
+    <label>
+      <input type="text" maxlength="28" aria-label="Player name" aria-describedby="name-length" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done">
+      <output id="name-length"></output>
+    </label>
+    <div id="letters" hidden aria-label="Controller keyboard"></div>
+    <div class="name-actions">
+      <button value="save">Save name</button>
+      <button type="button" value="cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
 <script src="src/data.js"></script>
 <script src="src/engine.js"></script>
 <script src="src/trials.js"></script>
@@ -83,9 +98,14 @@
 <script src="src/studio.js"></script>
 <script src="src/netlib.js"></script>
 <script src="src/rollback.js"></script>
+<script src="src/door.js"></script>
+<script src="src/rivals.js"></script>
 <script src="src/rooms.js"></script>
+<script src="src/intermission.js"></script>
 <script src="src/online.js"></script>
 <script src="src/lobby.js"></script>
+<script src="src/playercard.js"></script>
+<script src="src/fightroom.js"></script>
 <script src="src/app.js"></script>
 </body>
 </html>

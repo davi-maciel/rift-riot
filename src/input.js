@@ -75,8 +75,14 @@
           return
         }
         const drafting=a.screen==='select'&&a.selection
-        let cmd=(a.screen==='fight'?gameKeys:menuKeys)[code]
+        let cmd=(a.screen==='fight'&&!a.online?.leaving?gameKeys:menuKeys)[code]
+        if(a.online?.leaving&&code==='KeyP')cmd='back'
+        else if(a.online&&a.screen==='fight'){
+          if(code==='Backspace')cmd='leave'
+          if(code==='Escape'&&a.online.pause?.pending)cmd='decline'
+        }
         if(code==='KeyG'&&a.screen!=='fight')cmd=menuG[a.screen]
+        if(code==='KeyR'&&a.screen==='room')cmd='rules'
         if(drafting&&code==='Digit4')cmd='guide'
         if(drafting&&code==='Digit5')cmd='random'
         if(!cmd&&!keyBit[0][code]&&!keyBit[1][code])return
@@ -243,10 +249,10 @@
       const update=e=>{
         e.preventDefault()
         const el=document.elementFromPoint(e.clientX,e.clientY)
-        if(el?.dataset.id==='pause'&&e.type==='pointerdown')return this.a.command('pause')
         const id=e.pointerId
         if(e.type==='pointerdown'){
           this.last='touch'
+          if(el?.dataset.id==='pause')return this.a.command('pause')
           if(stick.contains(el))this.moving.add(id)
           if(root.hasPointerCapture(id)===false&&e.isTrusted)root.setPointerCapture(id)
         }else if(!(id in this.touch))return
@@ -346,11 +352,19 @@
         }
         if(!press||a.online&&i)return
         a.unlock()
+        if(a.screen==='lobby'&&document.querySelector('#nickname')?.open){
+          a.online.namePad?.(press)
+          return
+        }
         if(a.screen==='lobby'&&document.querySelector('#invite')?.open){
           if(press&(B.lk|B.hk|32768))a.online.closeDialog()
           return
         }
-        if(a.screen==='select'&&a.selection){
+        if(a.online?.leaving){
+          if(press&(B.hk|32768|65536))a.command('stay')
+          else if(press&B.lk)a.command('ok')
+          else for(const k of ['up','down','left','right'])if(press&B[k]){a.command(k);break}
+        }else if(a.screen==='select'&&a.selection){
           const seat=a.online?a.side:side
           for(const k of ['up','down','left','right'])if(press&B[k]){a.command(k,undefined,seat);break}
           if(press&B.hk)a.command('back',undefined,seat)
@@ -360,7 +374,7 @@
           else if(press&B.grab)a.command('mute')
         }else if(a.screen==='fight'){
           if(press&32768)a.command('pause')
-          if(press&65536)a.command('reset')
+          if(press&65536)a.command(a.online?.pause?.state==='asked'?'decline':a.online?'leave':'reset')
         }else{
           if(press&B.dash&&['home','pause','prompts'].includes(a.screen))a.command('prompts')
           else if(press&65536)a.command('studio')
@@ -374,7 +388,7 @@
           else if(press&B.skill)a.command('tour')
           else if(press&B.lp)a.command(a.screen==='stage'?'rival':'guide')
           else if(press&B.hyper&&['home','stage','tour','room'].includes(a.screen))a.command('online')
-          else if(press&B.hp&&a.screen!=='stage'&&a.screen!=='room')a.command('random')
+          else if(press&B.hp&&a.screen!=='stage')a.command(a.screen==='room'?'rules':'random')
           else for(const k of ['up','down','left','right'])if(press&B[k]){a.command(k);break}
         }
       })
