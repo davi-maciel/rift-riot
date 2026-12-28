@@ -609,8 +609,13 @@
     w.params.illumination[1]=level
     blocks(s,w);wires(s,w)
     for(let d of [-1,1])for(let i=0;i<4;i++)market(s,w,d,i)
-    s.plane(()=>{
-      s.box(0,2,1800,5136,4,3320,0x101429,MAT.TILE)
+    // The side street belongs to the shops and traffic. At the walls the
+    // fight camera corrects X as it widens, which would drag the entire
+    // intersection across the stationary storefronts. Use the same lens
+    // and ground height as the car wheels, still in the reflection pass.
+    s.layer(2,()=>s.at(320,road(0),0,()=>{
+      // Extend under the curb even at the widest framing (175 * 2/3).
+      s.box(0,2,1800,5136,4,3424,0x101429,MAT.TILE)
       for(let d of [-1,1]){
         s.box(213*d,-.42,1632,12,1.06,2721,0x928391,GRATE)
         for(let j=0;j<33;j++){
@@ -627,7 +632,7 @@
         const k=mod(t*2.24+hash(i),1),x=hash(i+331)*1129-571
         s.light(x,-2,527*hash(i*73)-85,k*14,3*k,ice,.55*(1-k),0,6)
       }
-    })
+    }))
     traffic(s,w)
     if(alarm>.01){
       for(let d of [-1,1]){

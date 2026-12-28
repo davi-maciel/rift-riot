@@ -184,6 +184,9 @@
       gl_Position=clear?vec4(2.,2.,2.,1.):vec4(keySpace(location),1.);
       #else
       world=location;tex=st;local=sc*q;
+      // Keep the pitch of planks, deck panels and grates in model units.
+      // The camera is part of a deck instance's scale, not its material.
+      if(data.z<-.5)local/=floorLine.z;
       N=normalize(basis*(n/max(sc*sc,vec3(.000001)))+vec3(0.,0.,-1e-10));
       float z=1.+location.z/580.;
       vec2 p=(location.xy-lens)+(lens+cam.zw-vec2(320.,180.))*z;
@@ -313,7 +316,9 @@
       vec3 weights=abs(normal);
       vec2 plane=weights.y>.64?local.xz:(weights.x>.69?local.zy:local.xy);
       float id=custom.x;
-      float size=1.+world.z/580.;
+      bool deck=custom.z<-.5;
+      float materialZ=deck?world.z/floorLine.z:world.z;
+      float size=1.+materialZ/580.;
       float detailScale=sat(1.4-.14*size);
       float ndv=sat(dot(v,normal)),rim=sq(1.-ndv);
       vec3 light=normalize(key);
@@ -1122,23 +1127,27 @@
         col+=(.19*rim+metal*.11)*mix(vec3(1.,.16,.45),vec3(.08,.88,1.),flick)*(1.-illumination.z);
       }
       // The visible plane has its own roughness, streaks and edge glints.
-      if(windowPx.w>.5&&(world.z<150.||district==2&&kind==8)&&world.y>floorLine.y-10.&&normal.y<-.64){
+      if(windowPx.w>.5&&(materialZ<150.||district==2&&kind==8)&&world.y>floorLine.y-cam.w-10.*(deck?floorLine.z:1.)&&normal.y<-.64){
         float y=p.y-floorLine.y;
-        vec2 warp=vec2(n2(world.xz*.14)-.5,fbm(world.xz*.07)-.5);
+        // Undo the appropriate camera transform for each surface. A puddle
+        // stays on its slab while the reflected lights move across it.
+        float materialX=deck?320.+(world.x-floorLine.x+cam.z)/floorLine.z:world.x+.83*cam.x;
+        vec2 surface=vec2(materialX,materialZ);
+        vec2 warp=vec2(n2(surface*.14)-.5,fbm(surface*.07)-.5);
         float clear=illumination.w;
         vec3 ref=reflection(vec2(p.x,249.-5.4*abs(y+27.))+warp*vec2(5.,18.),1.65);
         if(district==2){
-          float puddle=f3(world.xz*vec2(.018,.13));
+          float puddle=f3(surface*vec2(.018,.13));
           vec2 point=vec2(p.x,203.-1.18*(y+94.))+warp*vec2(6.,28.)+vec2(0.,12.)*puddle;
           ref=reflection(point,.56+1.49*puddle);
           ref+=.17*reflection(point+vec2(0.,31.),2.42);
-          clear*=(.49+.49*puddle)*mix(.98,.5,smoothstep(190.,920.,world.z));
+          clear*=(.49+.49*puddle)*mix(.98,.5,smoothstep(190.,920.,materialZ));
         }
         col=mix(col,ref,sat(clear*(.48+warp.y*.28+.22*rim)));
         col+=clear*vec3(.24,.17,.27)*bell((y+22.)*.18);
         col+=clear*vec3(.24,.67,.9)*sq(bell((p.x-source.x)*.014))*(.66+warp.x*.51)*(1.-illumination.z)*(district==2?.29:1.);
         #ifdef CINEMA
-        if(world.z<145.)col=floorLight(col,world,p,warp,clear);
+        if(deck&&materialZ<145.)col=floorLight(col,world,p,warp,clear);
         #endif
       }
       if(district==2&&kind!=19)col*=1.-.52*mix(illumination.z,wardOutage(world),smoothstep(160.,410.,world.z));

@@ -119,13 +119,45 @@
     }
     if(s===5)for(let n=-3;n<=3;n++)p.poly([x,-16,x+56*n+34,276,x+56*n-24,276],'#8dddff16')
   }
+  // Use the same perspective divide as the solid shader. A linear tangent
+  // at the centre of a long road misses its near end by over 70 pixels.
+  function ground(w,x,y,z){
+    const k=focal/(focal+z)
+    return [320+(x-320)*k+w.ox,axis+(y-axis)*k+w.oy]
+  }
   function floor(c,p,w){
     const {left,y,zoom}=w.floor
-    const end=axis+(y-axis)/(1+139*zoom/focal)
+    const at=(x,z)=>ground(w,left-w.ox+x*zoom,y-w.oy,z*zoom)
+    const end=at(0,139)[1]
     const col=[0x6b475a,0x342346,0x35234c,0x646147,0x164258,0x263253,0x483768,0x393354][w.s]
     p.rect(0,end,640,167,p.grad(0,end,0,360,color(shade(col,1.23)),color(col),color(shade(col,.64))))
-    for(let i=-12;i<=12;i++)p.poly([left+i*51*zoom,end,left+i*75*zoom,y+77],'#10102487',.68)
-    for(let z of [138,98,33,-35,-95])p.rect(0,axis+(y-axis)/(1+z*zoom/focal),640,.78,'#13153083')
+    for(let i=-12;i<=12;i++)p.poly([...at(i*63,139),...at(i*63,-240)],'#10102487',.68)
+    for(let z of [138,98,33,-35,-95])p.rect(0,at(0,z)[1],640,.78,'#13153083')
+  }
+  function road(p,w,a,j,css){
+    const x=a[j+3],y=a[j+7]-a[j+5]*.5,z=a[j+11],dx=a[j]*.5,dz=a[j+10]*.5
+    const at=(u,v)=>ground(w,x+u,y,z+v)
+    const far=at(-dx,dz),near=at(-dx,-dz)
+    if(a[j+15]===MAT.TILE){
+      const fade=1-.83*w.params.illumination[2]
+      const paint=c=>color(shade(c,fade))
+      p.rect(0,far[1],640,near[1]-far[1],p.grad(0,far[1],0,near[1],
+        paint(0x153860),paint(0x164372),paint(0x1b2850),paint(0x391e49)))
+      for(let i=-13;i<=13;i++)p.poly([...at(i*47,dz),...at(i*47,-dz)],'#080e2c69',.57)
+      for(let i=3;i<53;i++)p.rect(0,at(0,i*32-z)[1],640,.63,'#5089bc41')
+    }else p.poly([...far,...at(dx,dz),...at(dx,-dz),...near],css)
+  }
+  // Stop the underground part of each storefront and the distant rail
+  // supports at the pavement. The street spans many painter depths.
+  function streetProp(c,p,w,item){
+    const {b,j,z}=item,a=b.data,h=w.floor.y-w.oy
+    const r=(abs(a[j+4])+abs(a[j+5])+abs(a[j+6]))*.5
+    if(a[j+7]-r>=h)return
+    if(a[j+7]+r<=h)return draw(p,c,w,item)
+    c.save()
+    c.beginPath();c.rect(0,0,640,ground(w,0,h,z)[1]);c.clip()
+    draw(p,c,w,item)
+    c.restore()
   }
   const linear=new Set(['bar','drum','hub','tip','bell','taper','flutedColumn','sponge','funnel','seabedVent','guideRoller'])
   const boxes=new Set(['cut','box','pod','cloth','fall'])
@@ -291,6 +323,8 @@
     if(w.s===2)base=shade(base,1-w.params.illumination[2]*.78)
     if(!lit.has(k)&&z>180)base=tint(base,hue(w.params.haze,0),min(.62,z*w.params.haze[3]*.47))
     let css=color(base)
+    if(w.s===2&&b.pass===2&&n==='box'&&a[j+18]>=0&&
+      (k===MAT.TILE||k===MAT.PAINT||k===MAT.GRATE))return road(p,w,a,j,css)
     if(w.s===3){
       if(courses[n]||hand.has(n)||n==='jewel'&&sx>7)return titanRelief(c,item,w,base)
       if(n==='pod'&&sx>17){
@@ -485,7 +519,9 @@
       for(let i=0;i<b.count;i++){
         const j=S.stride*i,a=b.data,z=a[j+11]
         if(z< -444)continue
-        if(b.pass===2&&b.model.name==='box'&&a[j]>740&&a[j+10]>187&&a[j+15]!==MAT.SEA&&a[j+15]!==MAT.LAGOON)continue
+        // Only the fighting deck gets a replacement grid. Keep the road
+        // behind it, and test dimensions before the fight zoom is applied.
+        if(a[j+18]<0&&b.model.name==='box'&&a[j]>740*w.z&&a[j+10]>187*w.z)continue
         const curve=b.model.curve
         if(curve){
           // A long arm can pass behind the head, curl toward camera and
@@ -502,6 +538,7 @@
         }else{
           const item=list[items.length]||(list[items.length]={})
           item.b=b;item.j=j;item.z=z;item.depth=z;item.start=0;item.end=-1
+          if(w.s===2&&b.pass===2&&a[j+15]===MAT.TILE&&a[j+18]>=0)item.depth=z+a[j+10]*.5
           if(w.s===3&&!titanOrder(item))continue
           // Each turning ring passes both in front of and behind the
           // stone it carries. Split where the ring crosses its centre depth.
@@ -530,7 +567,8 @@
     c.lineCap='round'
     for(const item of items){
       if(!painted&&item.depth<=141*w.z){floor(c,p,w);painted=true}
-      draw(p,c,w,item)
+      if(w.s===2&&item.b.pass===0)streetProp(c,p,w,item)
+      else draw(p,c,w,item)
     }
     if(!painted)floor(c,p,w)
   }

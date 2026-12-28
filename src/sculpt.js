@@ -295,7 +295,9 @@
       const w=this.w,{floor:f}=w,m=this.m,p=this.pass
       this.pass=2
       this.m=transform(new Array(12),0,origin,f.left-w.ox,f.y-w.oy,0,f.zoom,f.zoom,f.zoom,0,0,0)
-      fn(this)
+      // The deck is the only rig whose basis includes the fight zoom.
+      // Tag it separately from water and streets in the same render pass.
+      this.bone(-1,0,fn)
       this.m=m;this.pass=p
     }
     group(x,y,z,fn,rx=0,ry=0,rz=0,sx=1,sy=sx,sz=sx){
