@@ -2,7 +2,7 @@
 // wrecks and a field of vents. All marine life moves on the combat clock.
 'use strict'
 ;((S)=>{
-  const {MAT,hash,smooth,mix,mod,tau,tint,shade,loft}=S
+  const {MAT,hash,smooth,glide,mix,mod,tau,tint,shade,loft}=S
   const {sin,cos,abs,PI,min,max}=Math
   const {METAL,GOLD,GLASS,LAMP,WOOD,ROCK,LEAF,SKIN,ICE,GEM,SCALE,GRATE,PLANK,DECK}=MAT
   const blue=0x124379,navy=0x051635,dark=0x090e24,teal=0x1083aa
@@ -316,23 +316,91 @@
     [2.6,-.67,4.4,2.44],[4.32,.06,2.9,1.66],[5.61,.08,1.51,.98],[7,.39,.41,.36]],10)
   foil('banner',[[-1,0,4,.37],[-5,-.35,2.42,.48],[-7,-1.77,1.37,.28],[-9,-5,.54,.2],[-9.4,-8,.04,.04]],true,6,1)
   foil('tailFan',[[-4,-4,.01,.01],[-2,-2.42,1.34,.26],[0,-.58,2.22,.68],[2,-2.43,1.34,.26],[4,-4,.01,.01]],true,8,2)
-  function school(s,w,x,y,z,dir,size,count){
-    const {t}=w
-    s.at(x,y,z,()=>s.group(0,0,0,()=>{
-      for(let i=0;i<count;i++){
-        const off=hash(i+120)*132,u=hash(i+4),c=i%3===1?0xe5fff3:0xffac0e
-        const d=t*(7.82+1.6*u)+i*7
-        s.group(-off+7*sin(.92*t+u*11),(hash(i+91)-.5)*(off*.65+15)+7*sin(i+t*3.2),23*sin(i),()=>{
-          s.put('butterflyFish',0,0,0,1,1,1,c,MAT.REEF)
-          s.put('tailFan',-6,0,0,1,1,1,0xf6712f,MAT.MEMBRANE,0,.69*cos(d),0,6)
-          s.put('banner',-.62,0,0,1,1,.77,c,MAT.MEMBRANE,0,.15*cos(d))
-          s.put('oval',-1.5,2.7,0,3.7,1.6,.7,c,0,0,0,-.35)
-          s.put('bead',3.8,-1,-1.8,1.06,1.02,.71,dark)
-          s.dot(4,-1.21,-2.28,.34,ivory,LAMP)
-          s.put('wing',-.4,1.38,-2.51,3.8,2.1,.42,coral,MAT.MEMBRANE,0,.43*sin(d),-.57,4)
-        },.08*cos(d*.32),.19*sin(d),.13*sin(d*.57),.84+.49*u)
-      }
-    },0,0,0,dir,1,1),size,0,0,0,.94,.7)
+  // Keep the actions in the animal's own clock. Holds are intentional:
+  // the cat searches, a hunting fish stations itself and the rays glide.
+  // The inspection camera calls these same tracks to follow each animal.
+  const pulse=(a,b,t,r=.36)=>smooth(a,a+(b-a)*r,t)*smooth(b,b-(b-a)*r,t)
+  function sharkPath(t,leg=0){
+    const ascend=glide(.12,.85,leg)
+    const drive=glide(.18,3.08,t),turn=glide(2.9,8.9,t),coast=glide(7.7,11.51,t)
+    const bank=pulse(2.4,7.2,t,.49)-.57*pulse(7,11.4,t)
+    return {
+      x:-32+50*t+61*drive+22*turn+69*coast+134*ascend,
+      y:147-50*glide(.63,4.6,t)-9*glide(4.4,6,t)+53*glide(5.65,9.87,t)-
+        12*glide(8.55,11.9,t)-374*ascend,
+      z:621-146*bank,scale:1.091+.073*bank,
+      pitch:-.22*pulse(.23,4.61,t)+.24*pulse(5.55,9.66,t)-.5*pulse(.12,.85,leg),
+      roll:.21+.37*bank,yaw:.25*bank-.13,
+      cycles:.343*t+.59*drive+.79*coast+.71*ascend
+    }
+  }
+  function anglerPath(travel,late=0){
+    const u=mod(travel,23),flee=glide(.17,3.95,late,.4)
+    const stalk=glide(5.18,7.42,u,.29),strike=glide(7.48,8.68,u,.39)
+    const hunt=pulse(5.21,8.56,u),snap=pulse(7.25,8.41,u,.48)
+    return {
+      x:1040-52*u-254*glide(0,4.93,u)-111*glide(4.14,6.71,u)+68*stalk-
+        88*strike-145*glide(9.74,12.6,u)-228*flee,
+      y:94+50*glide(2.28,5.25,u)+16*glide(5.31,7.17,u)-44*glide(7.32,8.42,u)+
+        81*glide(8.73,11.24,u)-378*flee,
+      pitch:-.127*pulse(1.9,5,u)+.275*pulse(7,8.65,u)-.264*pulse(8.49,11.4,u)+.64*pulse(.17,3.95,late),
+      roll:.092+.19*hunt,yaw:.043+.27*hunt-.18*snap,
+      drive:3.4*strike+.8*stalk+2.37*flee,hunt,snap,flee
+    }
+  }
+  function rayPath(t,i=0){
+    const clock=t/[17.4,14.7,21.4][i]+i*.332,u=mod(clock,1),pass=Math.floor(clock)
+    const arc=glide(.15,.49,u,.31),kick=glide(.68,.86,u,.36)
+    const reach=pulse(.12,.56,u),dive=pulse(.65,.88,u,.45)
+    const bend=i===1?-1:1,amplitude=46+23*hash(57+11*pass+i)
+    const bank=bend*(reach-.82*dive)
+    const phase=t*(2.16+i*.32)+arc*6.4+kick*5.6+3*i
+    return {
+      x:897-1042*(.89*u+.085*arc+.025*kick),
+      y:[125,113,206][i]+bend*(-amplitude*arc+.82*amplitude*kick)+2.4*cos(phase-.41),
+      z:926+i*211-181*bank,scale:.68+.084*bank+.04*i,
+      pitch:bank*.24+.047*sin(phase-1.86),roll:.52+bank*.49,yaw:.29*bank-.19,phase,bank
+    }
+  }
+  function shoalPath(t,near=true,reveal=0,predator){
+    // The nearer shoal splits around the reef; schools further back
+    // dart out of the angler's way, then close ranks in its wake.
+    const course=near?421+87*t:423+43.8*t,span=near?1320:1250
+    const pass=Math.floor(course/span),distance=mod(course,span)
+    const dir=near?-1:1,turn=hash(177+pass+dir*5)-.5
+    const x=near?858-distance-67*glide(675,786,distance)+67*glide(837,1145,distance):
+      distance-230+64*glide(449,518,distance)-64*glide(527,722,distance)
+    const hazard=predator?smooth(218,16,abs(predator.x-84-x))*predator.hunt:0
+    const bend=near?glide(302,622,distance)-1.82*glide(719,941,distance):
+      glide(292,475,distance)-1.44*glide(704,871,distance)
+    const y=near?193+34*bend+22*reveal+turn*27:142-49*bend+turn*34
+    return {x,y,dir,distance,hazard,turn}
+  }
+  function school(s,w,near,predator){
+    const {t,reveal:b}=w,{x,y,dir,distance,hazard,turn}=shoalPath(t,near,b,predator)
+    const z=near?314+795*b:924,size=near?.99:.68,count=near?10:16
+    for(let i=0;i<count;i++){
+      const off=hash(i+120)*132,u=hash(i+4),c=i%3===1?0xe5fff3:0xffac0e
+      const h=hash(i+91)-.5,side=h<0?-1:1
+      const a=distance-off*.63+u*19+turn*23,split=near?pulse(611,879,a):hazard
+      const dart=near?glide(613,701,a):glide(412,514,a)
+      const d=t*(6.71+u*2.73)+i*7+4.83*dart
+      const dx=-off+7*sin(.92*t+u*11)-12*split*u
+      const dy=h*(off*.56+17)+side*(19+24*u)*split+4*cos(t*1.12+i)
+      const lean=near?.14*pulse(281,608,a)-.26*pulse(732,927,a):-.28*pulse(300,472,a)+.21*pulse(698,856,a)
+      const steer=near?pulse(597,719,a)-pulse(764,884,a):hazard
+      // Project each fish at its own depth so a pan fans out the shoal.
+      s.at(x+dir*dx*size,y+dy*size,z+46*sin(i)+49*side*split,()=>s.group(0,0,0,()=>{
+        s.put('butterflyFish',0,0,0,1,1,1,c,MAT.REEF)
+        s.put('tailFan',-6,0,0,1,1,1,0xf6712f,MAT.MEMBRANE,0,.69*cos(d),0,6)
+        s.put('banner',-.62,0,0,1,1,.77,c,MAT.MEMBRANE,0,.15*cos(d))
+        s.put('oval',-1.5,2.7,0,3.7,1.6,.7,c,0,0,0,-.35)
+        s.put('bead',3.8,-1,-1.8,1.06,1.02,.71,dark)
+        s.dot(4,-1.21,-2.28,.34,ivory,LAMP)
+        s.put('wing',-.4,1.38,-2.51,3.8,2.1,.42,coral,MAT.MEMBRANE,0,.43*sin(d),-.57,4)
+      },0,0,0,dir,1,1),size*(.84+.49*u),.19*side*split+.08*cos(d*.32),
+        dir*(.23*side*split+.16*sin(d)),dir*(lean+.31*side*steer+.054*sin(d*.57)),.94,.7)
+    }
   }
   const ray=new S.Model('ray')
   ray.grid(48,28,(u,v)=>{
@@ -344,8 +412,7 @@
   })
   ray.outline=[[-21,0],[-12,-5],[11,-6],[22,-1],[11,5],[-14,3]]
   sweep('cephalicFin',[[11,-.42,7,3.8],[18,.35,7.5,3],[23,1.3,7.4,2.3],[26,.27,5.8,1.57],[27,-1.4,6,.16]],10,3)
-  function manta(s,t,j){
-    const phase=t*3.13
+  function manta(s,{phase,bank},j){
     s.bone(5,phase,()=>s.put('ray',0,0,0,1,1,1,0x10316e,MAT.RAY))
     for(const d of [-1,1]){
       s.put('cephalicFin',0,0,0,1,1,d,0x4b98ae,ICE)
@@ -354,8 +421,8 @@
       for(let i=0;i<4;i++)s.ball(2.5+i*2.7,3.41,d*5,.5,.67,3.2,dark,0,.3)
     }
     s.put('fin',-15,-3,0,11,8,2,navy,0,0,PI)
-    s.tube('whip'+j,[[-15,0,0,1.51],[-28,1.4,0,.97],[-45,1+2.5*sin(t*2.6),1,.66],
-      [-58,2-4*cos(t*2.6),4,.46],[-71,4+5*cos(t*2.6-1),8,.04]],navy,0,6,4)
+    s.tube('whip'+j,[[-15,0,0,1.51],[-28,1.4,0,.97],[-45,1+2.5*sin(phase-1.1),1,.66],
+      [-58,2+4*sin(phase-1.95),4+4*bank,.46],[-71,4+5*sin(phase-2.9),8+12*bank,.04]],navy,0,6,4)
   }
   const medusa=new S.Model('bellJelly')
   medusa.grid(40,13,(u,v)=>{
@@ -384,8 +451,21 @@
     })
   }
   fringe.outline=[[-13,-2],[-8,32],[-6,24],[-3,46],[2,30],[5,44],[8,27],[11,37],[13,-2]]
-  function jelly(s,t,col){
-    const a=3.62*t,k=1+.132*sin(a)
+  function jellyPath(t,i=6){
+    // Expel water while the bell contracts, coast as it fills. Integrate
+    // whole pulses as well as this stroke so slow and fast bells never
+    // fall back down at the boundary of an animation cycle.
+    const r=hash(i+77),hz=.39+.24*hash(i+46)
+    const cycle=hz*t+hash(i+27),stroke=mod(cycle,1),phase=tau*stroke+PI*.5
+    const push=glide(.071,.57,stroke,.36)-stroke
+    const distance=(21+r*22)*(t+.68*push/hz)
+    const y=mod(36+i*161-distance,587)-123
+    const drift=hash(23+i)*2-1,bend=glide(364,123,y)-.52*glide(179,-26,y)
+    const x=mod(160+hash(i+404)*825,825)-93+drift*(41*bend-19)+4*push
+    return {x,y,r,phase,pitch:drift*(.29*pulse(113,339,y)-.15*pulse(-22,133,y))+.057*cos(phase)}
+  }
+  function jelly(s,a,col){
+    const k=1+.132*sin(a)
     s.bone(6,a,()=>{
       s.put('bellJelly',0,0,0,1,1,1,col,MAT.MEDUSA)
       s.put('fringe',0,0,0,1,1,1,col,MAT.MEDUSA)
@@ -401,10 +481,22 @@
   S.lathe('shaftGuard',[[-3.2,17.5],[-3.2,18.1],[3.2,18.1],[3.2,17.5],[-3.2,17.5]],20)
   sweep('subPipe',[[-47,3,8,1.5],[-37,12,14,1.48],[-19,17,15,1.47],[4,20,18,1.47],[22,18,14,1.33],[28,12,11,1.34]],10,3)
   S.lathe('subBrace',[[-2,1],[-1.2,1.08],[.2,1.08],[2.2,1],[2.2,.87],[0,.86],[-2,.9],[-2,1]],24)
+  function subPath(e){
+    // Coast into a ballast stop. Dip the bow for a scan, spool up the
+    // impeller and clear the wreck before easing back on course.
+    const stop=glide(4.28,6.37,e,.4),escape=glide(7.15,10.3,e,.34)
+    const x=-256+118*e-148*stop+80*escape
+    const y=170-66*glide(.8,3.47,e)+56*glide(3.52,5.58,e)+
+      8*glide(5.49,6.43,e)-96*glide(6.38,8.93,e)+52*glide(9.4,11.6,e)
+    const pitch=-.16*pulse(.5,3.34,e)+.21*pulse(3.22,5.7,e)-
+      .29*pulse(6.08,9.14,e)+.16*pulse(9.38,11.62,e)
+    const scan=pulse(3.83,6.76,e),beam=.09+.66*glide(4,5.39,e)-.88*glide(5.44,6.52,e)+.46*escape
+    return {x,y,pitch,scan,beam}
+  }
   function sub(s,w){
     const {egg:e,t}=w
     if(e<0||e>12)return
-    const x=83*e-140-34*smooth(1.32,0,e),y=139+sin(e*1.56)*23+44*cos(e*.9)
+    const {x,y,pitch,scan,beam:a}=subPath(e)
     s.at(x,y,227,()=>{
       s.put('bathyscaphe',0,0,0,1,1,1,sun,MAT.HULL,0,0,0,11)
       // A rounded glass bow, protective ribs and a watertight hatch.
@@ -420,7 +512,7 @@
         s.rod([-3,0,0],[8,0,0],3.86,sun,GOLD,'drum')
         s.disc(8,0,0,4.6,2.5,trim,METAL,0,PI/2)
         s.ball(9.3,0,0,1.83,3.4,3.4,light,GLASS)
-      },0,.42+.55*sin(t*1.8))
+      },0,.27+.78*scan+.12*sin(t*1.8))
       s.rod([-32,-10,0],[-34,-36,0],1.16,trim,METAL,'taper')
       s.dot(-34,-36,0,1.82,coral,LAMP)
       s.glow(-34,-36,0,9,coral,.42+.39*cos(8*t))
@@ -454,22 +546,25 @@
         s.ring(-58+i*3,0,0,17.7,1.33,bronze,GOLD,0,PI/2)
         s.rod([-45,6*i,0],[-54,17.7*i,0],1.34,trim,METAL)
       }
-      S.fan(s,e*17,-58,0,0,16.7,sun,5,0,PI/2)
-      const a=.22+.31*sin(t*2.)
+      S.fan(s,e*6.3+(x+256)*.085,-58,0,0,16.7,sun,5,0,PI/2)
       s.group(42,8,-12,()=>{
         s.put('orb',0,0,0,7,6.8,6.7,trim,METAL)
         s.disc(4,0,0,5.7,4,bronze,GOLD,0,PI/2)
         s.put('oval',6,0,0,2.7,5.3,5.3,ivory,LAMP)
       },0,0,a)
-      s.light(46+106*cos(a),8+106*sin(a),-12,68,107,0xfff077,.62,a-PI*.5,2)
-      s.flare(46,8,-18,27,0xffbb42,.82)
+      s.light(42+113*cos(a),8+113*sin(a),-12,68,107,0xfff077,.62,a-PI*.5,2)
+      s.flare(42+7*cos(a),8+7*sin(a),-18,27,0xffbb42,.82)
       s.illuminate(46,8,-21,152,0xffcc4c,1.26,.66)
       s.illuminate(42+139*cos(a),8+139*sin(a),-31,113,0xffeeb2,.52,.21)
-      for(let i=0;i<18;i++){
-        const k=mod(e*1.7+hash(i),1),r=1.71+3.68*hash(i+88)
-        s.light(-63-k*74,-k*k*42+sin(i+e*5)*6,0,r,r,light,.78,0,1)
-      }
-    },1.12,.07,.17+.044*sin(t),.077*cos(e*1.2))
+    },1.12,.07-.14*scan,.16+.19*scan,pitch)
+    // Leave a trail where the propeller was. Old bubbles neither turn
+    // with the boat nor freeze beside the hull on a ballast stop.
+    for(let i=0;i<(w.low?9:18);i++){
+      const k=mod(e*1.38+hash(i),1),r=1.71+3.68*hash(i+88)
+      const a=subPath(e-k/1.38),x=a.x-69*cos(a.pitch)-33*k
+      const y=a.y-69*sin(a.pitch)-k*k*48+sin(i+e*5)*6
+      s.at(x,y,227,()=>s.light(0,0,0,r,r,light,.78*smooth(1,.64,k),0,1))
+    }
   }
 
   S.lathe('seabedVent',[[-.5,1],[-.27,.79],[-.22,.88],[-.1,.61],[.14,.51],
@@ -492,6 +587,50 @@
   }
   S.lathe('guideRoller',[[-.56,.2],[-.5,.84],[-.36,1],[-.19,.77],[.19,.77],
     [.36,1],[.5,.84],[.56,.2]],14)
+  // The old lift ran past a 25 m marker every 104 units at 85 units/s.
+  // Keep the first 75 m plate as our datum. Camera motion, the accelerated
+  // route after a KO, and reduced background motion cannot move the gauge.
+  S.hadalDepth=seconds=>75+max(0,seconds)*85*25/104
+  const segments=[0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f]
+  function sounder(s,w,d){
+    const depth=S.hadalDepth(w.sec),digits=String(Math.floor(depth))
+    // Clamped to each guide above the head of a standing fighter, with
+    // two inward-facing repeats so one always stays in the combat camera.
+    s.cut(0,-74,-9,24,32,16,trim,METAL)
+    for(const h of [-1,1]){
+      s.cut(0,-74+14*h,-11,23,3,14,bronze,MAT.ALLOY)
+      s.rod([0,-74+24*h,-8],[-d*34,-74+8*h,-13],2.3,trim,METAL)
+      s.rod([0,-74+24*h,-8],[-d*11,-74+19*h,-10],1.4,bronze,MAT.ALLOY)
+    }
+    s.group(-d*28,-74,-19,()=>{
+      s.cut(0,0,0,68,26,8,trim,METAL)
+      s.cut(0,0,-3,65,23,5,bronze,MAT.ALLOY)
+      s.cut(0,0,-5,62,20,3,0x031126,METAL)
+      for(const h of [-1,1]){
+        s.box(h*29,0,-6.5,1,14,1,teal,METAL)
+        for(const v of [-1,1])s.disc(h*31,v*9,-5.6,.91,.73,navy,METAL)
+      }
+      // The down chevrons chase with each ten metres of cable paid out.
+      for(let i=0;i<3;i++){
+        const y=-6+i*4,lit=.44+.89*smooth(.35,0,abs(mod(depth*.1-i/3+.5,1)-.5))
+        for(const h of [-1,1])s.box(-23+h*1.77,y,-6.91,4.3,1.66,.54,brass,LAMP,-h*.54,0,0,lit)
+      }
+      // Backlit seven-segment numerals. Keep the decimal places aligned
+      // and fit long training runs without wrapping the display.
+      const step=min(8.4,34/digits.length)
+      for(let i=0;i<digits.length;i++){
+        const bits=segments[digits[i]],x=16-step*(digits.length-i-.5)
+        for(let j=0;j<7;j++){
+          if(!(bits&(1<<j)))continue
+          const bar=j%3===0
+          const dx=bar?0:j<3?.33:-.33,dy=j===6?0:j===0?-2:j===3?2:j===1||j===5?-1:1
+          s.box(x+step*dx,dy*2.63,-6.94,step*(bar?.65:.17),bar?1.49:4.92,.46,0xa7fffa,LAMP)
+        }
+      }
+      s.line([[18,6,-7],[18,.7,-7],[20,-.13,-7],[21.5,.71,-7],[21.5,6,-7]],.81,light,LAMP)
+      s.line([[21.5,.71,-7],[23,-.13,-7],[25,.71,-7],[25,6,-7]],.81,light,LAMP)
+    })
+  }
   function cables(s,w){
     const {t,low}=w
     for(let d of [-1,1]){
@@ -513,6 +652,7 @@
           s.box(0,y,-11,16,5,3,0xffa13f,MAT.STRIPE)
           for(const side of [-1,1])s.cut(side*9.71,y,-10,3.32,9,4,bronze,METAL)
         }
+        sounder(s,w,d)
         // Both bearings enclose the moving rail. The floodlight shares
         // its hinge with the cone of scattered light in the water.
         s.cut(0,91,-9,32,32,17,trim,METAL)
@@ -542,6 +682,7 @@
       s.at(x,y,121+hash(11+i)*1717,()=>s.light(0,0,0,r,r,light,.76,0,1))
     }
   }
+  S.hadalPaths={shark:sharkPath,angler:anglerPath,ray:rayPath,shoal:shoalPath,jelly:jellyPath,sub:subPath}
   S.scenes[5]=(s,w)=>{
     const {change:q,t,age,travel,reveal:b}=w
     const deep=smooth(.19,.83,q),fog=sin(PI*q)**2
@@ -555,31 +696,26 @@
       s.at(x,104,622+132*i,()=>s.light(0,0,0,36+hash(i)*63,211,light,(1-q)*(.29+.064*sin(t*1.6+i)),.24+.19*sin(i+t*.19),11,i))
     }
     for(let i=0;i<3;i++){
-      const x=897-mod(t*.058+i*.315,1)*1063,y=77+i*62+18*cos(t*1.28+i*3.12)
-      s.at(x,y,926+i*211,()=>s.group(0,0,0,()=>manta(s,t+i,i),0,0,0,-1,1,1),.71,.64+.36*sin(t*.77+i),.23*cos(t+i*2),.14*sin(t*1.7))
+      const a=rayPath(t,i)
+      s.at(a.x,a.y,a.z,()=>s.group(0,0,0,()=>manta(s,a,i),0,0,0,-1,1,1),a.scale,a.roll,a.yaw,a.pitch)
     }
-    school(s,w,mod(405+t*63,1050)-152,123+sin(t*1.03)*17,924,1,.68,16)
-    if(w.leg<.87){
-      const ascend=S.glide(.12,.85,w.leg)
-      S.swimmer(s,w,2+59*t+109*ascend,104+sin(t*.85)*15-314*ascend,539,1.13,
-        true,t*.49,.13*cos(t*.83)-.49*sin(PI*ascend))
-    }
+    const predator=travel>=0&&w.late<4.1?anglerPath(travel,w.late):null
+    school(s,w,false,predator)
+    if(w.leg<.87)S.swimmer(s,w,lag=>sharkPath(t-lag,w.leg-lag/(12*w.motion)),true)
     ledges(s,w)
     if(q>.08)for(let i=0;i<(w.low?6:14);i++){
-      const r=hash(i+77),y=mod(110+i*161-t*(21+r*22),483)-78
-      const x=mod(160+hash(i+404)*825,825)-93+13*cos(t+i)
-      s.at(x,y,632+(1-r)*831+432*b,()=>jelly(s,t+i,i%3?pink:light),(.34+r*.61)*smooth(.08,.42,q)*(1-b*.42),0,0,.18*cos(t+i))
+      const {x,y,r,phase,pitch}=jellyPath(t,i)
+      s.at(x,y,632+(1-r)*831+432*b,()=>jelly(s,phase,i%3?pink:light),(.34+r*.61)*smooth(.08,.42,q)*(1-b*.42),0,0,pitch)
     }
-    if(travel>=0&&w.late<4.1){
-      const flee=S.glide(.17,3.95,w.late,.4),u=mod(travel,23)
-      const x=1161-u*74-253*smooth(0,5,u)-228*flee,y=149+23*sin(u*1.2)-331*flee
+    if(predator){
+      const {x,y,roll,yaw,pitch,flee}=predator
       if(x> -313&&x<1038)s.radiance(smooth(1,.36,flee),()=>s.at(x,y,383,()=>{
-        s.group(0,0,0,()=>S.angler(s,t),0,0,0,-1,1,1)
-      },1.07,.11,.14,.08*sin(u*1.2)+.64*sin(PI*flee)))
+        s.group(0,0,0,()=>S.angler(s,t,predator),0,0,0,-1,1,1)
+      },1.07,roll,yaw,pitch))
     }
     if(b>0){
       for(let i=0;i<6;i++){
-        const x=28+i*114+13*sin(t*.74+i)
+        const x=28+i*114+24*(hash(i+77)-.5)
         const arrive=S.glide(.075*i,4.22+.13*i,w.late,.32)
         s.radiance(smooth(0,.61,arrive),()=>s.at(x,446-arrive*238+43*sin(i*5),1603,()=>{
           vent(s,t,i)
@@ -587,7 +723,7 @@
       }
       S.leviathan(s,w)
     }
-    school(s,w,754-mod(87*t+318,1172),207+20*sin(t*.65)+22*b,314+795*b,-1,.99,10)
+    school(s,w,true)
     // The searchlight and the bubble trail can cross the edge of the
     // screen a full second before or after the hull itself.
     s.radiance(smooth(0,.84,w.egg)*smooth(12,11.31,w.egg),()=>sub(s,w))

@@ -6,8 +6,9 @@ const path=require('node:path')
 const sharp=require('sharp')
 const {history}=require('./releases.cjs')
 const dir=path.resolve(__dirname,'../demos')
-require('../src/data.js')
-const names=Riot.stages.map(s=>s.name)
+// The opening offsets of v01–v04 belong to the original stage catalog.
+// Changing a stage in the live game must not retime a historical chapter.
+const names=['Sunset Line','Moonfall','Neon Ward','Titan Falls','Cloud Express','Hadal Lift','Furnace Rush','Orbit Break']
 
 function details(release,meta){
   const {name,version}=release
@@ -22,6 +23,7 @@ function details(release,meta){
   const groove=name.startsWith('In the Groove')
   const spectrum=name.startsWith('Full Spectrum')
   const parade=name.startsWith('Pixel Parade')
+  const show=name.startsWith('Showtime')
   const velocity=name.startsWith('Orbital Velocity (Canvas vs WebGL)')
   const compare=velocity||name.startsWith('Orbit Break (Canvas vs WebGL)')
   const initial=version===1&&name.startsWith('Original')
@@ -76,7 +78,7 @@ function details(release,meta){
       return {label:i?part:arena,arena,scene:part,time:+ch.start_time,
         fight:+play.start_time+.1,end:+play.end_time}
     })
-  }else if(parade){
+  }else if(parade||show){
     for(const ch of meta.chapters){
       const [fighter,move,label]=(ch.tags?.title||'').split(' • ')
       if(!label)continue
@@ -86,7 +88,17 @@ function details(release,meta){
       cue.moves.push({move,time:time+(cue.moves.length?0:.12),end})
       cue.end=end
     }
-    if(cues.length!==8||cues.some(cue=>cue.moves.length!==4))throw Error('Incomplete Pixel Parade chapters')
+    if(cues.length!==8||cues.some(cue=>cue.moves.length!==(show?3:4)))throw Error('Incomplete '+name+' chapters')
+    if(show){
+      const entry=label=>{
+        const ch=meta.chapters.find(c=>c.tags.title===label)
+        if(!ch)throw Error('Missing '+label)
+        return {label,time:+ch.start_time+.15,end:+ch.end_time}
+      }
+      const scenes=['Shared team select','Online versus','Midnight Masque'].map(entry)
+      return {title:name,caption:'Shared team select, an online knockout and 24 hypers with PS4 inputs',
+        still:scenes[0].time+3.34,cues,scenes}
+    }
   }else if(spectrum){
     const intros=[114,194,0,0,255,155,0,153]
     cues=meta.chapters.filter(ch=>ch.tags?.title?.includes(' • ')).map((ch,i)=>({
@@ -169,11 +181,17 @@ async function index(){
     const picture=meta.streams.find(stream=>stream.codec_type==='video')
     if(!picture)throw Error('No picture in '+item.path)
     const sound=meta.streams.find(stream=>stream.codec_type==='audio')
-    const {title,caption,still,cues}=details(item,meta)
+    const {title,caption,still,cues,scenes}=details(item,meta)
     const version='v'+String(item.version).padStart(2,'0')
     const poster='posters/'+version+'.webp'
     await stillFrame(item.path,poster,Math.min(still,+meta.format.duration*.95))
     for(const [i,cue] of cues.entries()){
+      if(scenes){
+        cue.poster='posters/'+version+'-'+(i+1)+'.webp'
+        const move=cue.moves[[1,0,2,2,0,0,2,1][i]]
+        await stillFrame(item.path,cue.poster,move.time+(move.end-move.time)*.54,'arena')
+        continue
+      }
       if(title==='Link Up'){
         cue.poster='posters/'+version+'-'+(i+1)+'.webp'
         await stillFrame(item.path,cue.poster,[18.52,26.52,37.52,44.52,54.52,60.52,68.52,82.52][i],'arena')
@@ -211,6 +229,7 @@ async function index(){
       await stillFrame(item.path,cue.poster,cue.time+(end-cue.time)*.53,true)
     }
     const layout=picture.width*9===picture.height*16?{}:{width:picture.width}
+    if(scenes)layout.scenes=scenes
     if(title==='In Transit'&&sound)layout.soundtrack=soundtrack(item.path,version)
     releases.push({version,title,caption,poster,cues,url:encodeURIComponent(path.basename(item.path)),...layout,
       length:+meta.format.duration,sound:sound?(sound.channels===2?'Stereo':'Audio'):'Silent',height:picture.height})

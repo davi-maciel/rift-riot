@@ -2,7 +2,7 @@
 ;((R)=>{
   const gameID='76125f27-84c6-4e25-8e77-3793cf0f4066'
   const publicGame='https://davi-maciel.github.io/rift-riot/'
-  const version=1
+  const version=2 // Shared draft, motion commands and the expanded move catalog
   const now=()=>performance.now()
   const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
   function parseInvite(hash){

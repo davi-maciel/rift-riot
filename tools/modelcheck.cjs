@@ -1,5 +1,5 @@
 // Check the live two-camera desk over file:// and http://. All thumbnail
-// cells are generated here from the v13 viewer, never loaded in the game.
+// cells are generated here from the v16 viewer, never loaded in the game.
 'use strict'
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const {pathToFileURL}=require('node:url'),{once}=require('node:events')
@@ -7,6 +7,7 @@ const open=require('./browser.cjs'),serve=require('./serve.cjs')
 const portable=process.argv.includes('--portable')
 const root=path.resolve(__dirname,'..'),local=pathToFileURL(path.join(root,portable?'Rift Riot - In Focus.html':'demos/models.html')).href
 const update=process.argv.includes('--posters'),shots=process.env.SHOTS
+const docs=path.join(root,'docs/models-v16')
 function pad(){
   const p={mapping:'standard',index:0,axes:[0,0,0,0],buttons:Array.from({length:18},()=>({pressed:false,value:0}))}
   Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[p]})
@@ -47,15 +48,49 @@ async function check(){
     const button=key=>'[data-id="'+key+'"]'
     const selected=()=>page.locator('#subjects [aria-pressed=true]').getAttribute('data-id')
     const layout=()=>page.locator('#stage').getAttribute('class')
-    assert.equal(await selected(),'angler')
+    // Verify the actual CSS images in both documents. A stale sprite can
+    // otherwise pass a button count check while showing the wrong subjects.
+    const atlas=async(selector,columns,w,h,n)=>{
+      const size=await page.locator(selector).first().evaluate(async el=>{
+        const bg=getComputedStyle(el,el.matches('#subjects button')?'::before':null).backgroundImage
+        const image=new Image()
+        image.src=bg.slice(5,-2)
+        await image.decode()
+        return [image.naturalWidth,image.naturalHeight]
+      })
+      assert.deepEqual(size,[columns*w,Math.ceil(n/columns)*h],selector+' thumbnail grid')
+    }
+    assert.equal(await selected(),'pavone')
+    assert.equal(await page.textContent('[data-mode=new]'),'v16')
+    assert.equal(await page.textContent('[data-mode=old]'),'v12')
     assert.equal(await layout(),'both')
     await shot('intro')
     const capture=()=>page.locator('#stage').screenshot({animations:'disabled'})
-    const before=update?await capture():null
-    const all=await page.evaluate(()=>Riot.study.views.flat())
+    const {all,counts,first,teeth,enamel,fan}=await page.evaluate(()=>{
+      const {views,ledger,meshes}=Riot.study
+      // The inventory is built from placed meshes. The camera map must
+      // include the same set on every stage, including shared geometry.
+      const counts=ledger.map((parts,i)=>{
+        const keys=Object.keys(parts)
+        if(!keys.length||keys.length!==Object.keys(meshes[i]).length||keys.some(k=>!Object.hasOwn(meshes[i],k)))
+          throw Error('Camera index differs from the inventory on '+Riot.stages[i].name)
+        return keys.length
+      })
+      const enamel=ledger.filter(parts=>parts.fang?.[2].split(' ').includes('enamel')).length
+      return {all:views.flat(),counts,first:views.map(group=>group[0].id),teeth:ledger[5].fang,enamel,
+        fan:ledger[6].trainVane[1]}
+    })
+    const meshCount=counts.reduce((a,b)=>a+b,0)
+    const partsCount=n=>n+' of '+meshCount+' meshes'
+    const [triangles,fangs]=teeth
     assert.equal(new Set(all.map(v=>v.id)).size,all.length)
-    assert.equal(await page.locator('#stages button').count(),8)
-    const run=await page.evaluate(async all=>{
+    assert.equal(first.length,8)
+    assert.equal(counts.length,first.length)
+    assert.equal(await page.locator('#stages button').count(),first.length)
+    assert.equal(first[6],'canal')
+    assert.equal(await page.locator('#catalog').evaluate(el=>el.style.getPropertyValue('--atlas')),
+      '1600% '+100*Math.ceil(meshCount/16)+'%')
+    const run=await page.evaluate(async ({all,update})=>{
       const $=id=>document.getElementById(id)
       const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
       const w=256,h=144
@@ -84,52 +119,66 @@ async function check(){
         const mean=n=>+(n/(w*h*3)).toFixed(3)
         checks.push({id:v.id,previous:mean(light),current:mean(lit),difference:mean(diff)})
       }
-      return {checks,atlas:ctx.canvas.toDataURL('image/png').split(',')[1]}
-    },all)
+      return {checks,atlas:update?ctx.canvas.toDataURL('image/png').split(',')[1]:null}
+    },{all,update})
     for(const {id,previous,current,difference} of run.checks){
       assert.ok(previous>4&&current>4&&difference>.002,id+' empty or indistinguishable')
     }
     console.log(run.checks.length,'matched shots. Lowest mean RGB delta',Math.min(...run.checks.map(m=>m.difference)))
+    assert.equal((await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--sheet'))).trim(),
+      '800% '+100*Math.ceil(all.length/8)+'%')
     if(update){
       const sharp=require('sharp')
-      assert.equal((await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--sheet'))).trim(),
-        '800% '+100*Math.ceil(all.length/8)+'%')
+      fs.mkdirSync(docs,{recursive:true})
       await sharp(Buffer.from(run.atlas,'base64')).webp({quality:91,effort:5}).toFile(path.join(root,'demos/posters/models.webp'))
       await page.goto('about:blank')
       await page.goto(local)
       await ready()
       await shot('populated')
     }
-    await page.goto(local+'#leviathan');await wait()
-    assert.equal(await selected(),'leviathan')
-    await shot('leviathan')
-    if(update){
-      const sharp=require('sharp'),after=await capture()
-      const {width,height}=await sharp(before).metadata()
+    await atlas('#subjects button',8,256,144,all.length)
+    async function compare(name,a,b){
+      const panels=[]
+      for(const id of [a,b]){
+        await page.goto(local+'#'+id);await wait()
+        assert.equal(await selected(),id)
+        await shot(id)
+        if(update)panels.push(await capture())
+      }
+      if(!update)return
+      const sharp=require('sharp'),{width,height}=await sharp(panels[0]).metadata()
       await sharp({create:{width,height:height*2+4,channels:3,background:'#0a0a21'}})
-        .composite([{input:before,left:0,top:0},{input:after,left:0,top:height+4}])
-        .webp({quality:95,effort:5}).toFile(path.join(root,'docs/hadal-v13.webp'))
+        .composite(panels.map((input,i)=>({input,left:0,top:i*(height+4)})))
+        .webp({quality:95,effort:5}).toFile(path.join(docs,name+'.webp'))
     }
+    await compare('masque','canal','pavone')
+    await compare('hadal','angler','leviathan')
     await page.keyboard.press('/')
     const search=page.locator('#query'),hits=page.locator('#results [data-shot]')
     assert.equal(await hits.count(),all.length)
     // Searching the initial Shots tab for a material should lead to
     // matching meshes, prioritizing the current stage across arenas.
-    await search.fill('enamel')
-    assert.equal(await page.textContent('#count'),'0 shots · 3 meshes')
+    await search.fill('fang enamel')
+    assert.ok(enamel>1)
+    assert.equal(await page.textContent('#count'),'0 shots · '+enamel+' meshes')
     assert.equal(await hits.first().getAttribute('data-shot'),'teeth')
     assert.equal(await hits.first().getAttribute('data-mesh'),'fang')
     await shot('enamel')
     await search.press('Enter');await wait()
     assert.match(page.url(),/#teeth\/fang$/)
-    assert.match(await page.textContent('#part'),/27 copies/)
+    assert.ok((await page.textContent('#part')).startsWith(fangs+' copies'))
     await page.keyboard.press('Escape');await wait()
     await page.keyboard.press('/')
     assert.equal(await hits.count(),all.length)
     await page.click('#components')
-    assert.equal(await hits.count(),512)
+    assert.equal(await hits.count(),meshCount)
+    await atlas('#results .piece',16,192,108,meshCount)
+    for(const [id,count] of counts.entries()){
+      await page.selectOption('#arena',String(id))
+      assert.equal(await hits.count(),count)
+      assert.equal(await page.textContent('#count'),partsCount(count))
+    }
     await page.selectOption('#arena','5')
-    assert.equal(await hits.count(),106)
     await search.fill('leviathan tentacles')
     assert.equal(await hits.count(),8)
     await search.fill('suction cups')
@@ -140,7 +189,7 @@ async function check(){
     await search.fill('fang')
     assert.equal(await hits.count(),1)
     assert.equal(await hits.first().getAttribute('data-mesh'),'fang')
-    assert.match(await hits.first().textContent(),/224 triangles per copy.*Peak 27.*enamel/)
+    assert.match(await hits.first().textContent(),new RegExp(triangles+' triangles per copy.*Peak '+fangs+'.*enamel'))
     await search.fill('kraken arm')
     assert.equal(await hits.count(),8)
     await shot('mesh-list')
@@ -205,32 +254,47 @@ async function check(){
     // Check a visible tooth and its buried root against the actual
     // illuminated pixels. Key controls must restore the exact wipe.
     const canvas=page.locator('#new'),mesh=page.locator('#meshes')
-    const colors=async()=>canvas.evaluate(el=>{
-      // Measure the jaws. The lure in the opposite corner also glows
-      // orange in the original picture and dims in inspection mode.
-      const c=el.getContext('2d'),a=c.getImageData(.31*el.width,.435*el.height,.37*el.width,.36*el.height).data
-      let cyan=0,amber=0
-      for(let j=0;j<a.length;j+=4){
-        if(a[j]<165&&a[j+1]>=200&&a[j+2]>246)cyan++
-        if(a[j]>245&&a[j+1]>120&&a[j+2]<131)amber++
-      }
-      return {cyan,amber}
-    })
     await page.keyboard.press('i');await wait()
     assert.equal(await layout(),'inspect')
-    const base=await colors(),rect=await canvas.boundingBox()
-    await page.mouse.click(rect.x+.4846*rect.width,rect.y+.5683*rect.height)
+    // Both the iris and the lantern glow amber. Compare the highlighted
+    // frame with its own unmarked pose to count only the inspection layer.
+    const original=await canvas.evaluateHandle(el=>el.getContext('2d').getImageData(0,0,el.width,el.height).data)
+    const colors=async (pick=false)=>canvas.evaluate((el,{original,pick})=>{
+      const {width:w,height:h}=el,a=el.getContext('2d').getImageData(0,0,w,h).data
+      const visible=j=>a[j]<165&&a[j+1]>=200&&a[j+2]>246&&original[j+2]<245
+      let cyan=0,amber=0,best=Infinity,target
+      for(let j=0;j<a.length;j+=4){
+        if(visible(j)){
+          cyan++
+          // Aim inside the upper row instead of assuming the swimming
+          // angler's teeth stay at a particular pixel after changes to its pose.
+          if(pick&&visible(j-24)&&visible(j+24)&&visible(j-24*w)&&visible(j+24*w)){
+            const u=(j/4%w+.5)/w,v=(Math.floor(j/4/w)+.5)/h
+            const distance=(u-.46)**2+(v-.51)**2
+            if(distance<best){best=distance;target={u,v}}
+          }
+        }
+        if(a[j]>245&&a[j+1]>120&&a[j+2]<131&&original[j]<245)amber++
+      }
+      return pick?target:{cyan,amber}
+    },{original,pick})
+    await mesh.selectOption('fang');await wait()
+    const target=await colors(true)
+    assert.ok(target,'Fang surfaces are too small to inspect')
+    await page.click('#clear');await wait()
+    const rect=await canvas.boundingBox()
+    await page.mouse.click(rect.x+target.u*rect.width,rect.y+target.v*rect.height)
     await wait()
     assert.equal(await mesh.inputValue(),'fang')
-    assert.match(await page.textContent('#part'),/of 27 · enamel · 224 triangles/)
+    assert.ok((await page.textContent('#part')).endsWith('of '+fangs+' · enamel · '+triangles+' triangles'))
     const one=await colors()
-    assert.ok(one.cyan>base.cyan+300&&one.amber>base.amber+100,JSON.stringify({base,one}))
+    assert.ok(one.cyan>300&&one.amber>100,JSON.stringify(one))
     await shot('mesh')
     const tooth=update?await capture():null
     const inspection=page.waitForEvent('download')
     await page.keyboard.press('p')
     const snapshot=await inspection
-    assert.match(snapshot.suggestedFilename(),/v13 fang - \d+\.png$/)
+    assert.match(snapshot.suggestedFilename(),/v16 fang - \d+\.png$/)
     const sharp=require('sharp')
     const exported=await sharp(await snapshot.path()).removeAlpha().raw().toBuffer()
     const shown=Buffer.from(await canvas.evaluate(el=>el.toDataURL('image/png').split(',')[1]),'base64')
@@ -238,13 +302,17 @@ async function check(){
     assert.ok(exported.equals(displayed),'Inspection PNG differs from selected fang and its buried root')
     await snapshot.delete()
     await page.click('#copies');await wait()
-    assert.match(await page.textContent('#part'),/27 copies/)
+    assert.ok((await page.textContent('#part')).startsWith(fangs+' copies'))
     const many=await colors()
     assert.ok(many.cyan>one.cyan*2&&many.amber>one.amber*2,JSON.stringify({one,many}))
     await page.keyboard.press('i');await wait()
     assert.equal(await layout(),'wipe')
     assert.equal(await split.inputValue(),'38')
-    assert.deepEqual(await colors(),base)
+    assert.ok(await canvas.evaluate((el,original)=>{
+      const data=el.getContext('2d').getImageData(0,0,el.width,el.height).data
+      return data.length===original.length&&data.every((x,i)=>x===original[i])
+    },original),'Exiting inspection must restore the exact unmarked pose')
+    await original.dispose()
     await page.click('#next')
     assert.equal(await page.locator('#scrub').inputValue(),'1')
     await page.click('#play')
@@ -267,9 +335,9 @@ async function check(){
     assert.ok(await page.locator('#catalog').isHidden())
     await page.keyboard.press('Digit6')
     await tap(5)
-    assert.equal(await selected(),'works')
+    assert.equal(await selected(),'canal')
     await tap(13)
-    assert.equal(await selected(),'transport')
+    assert.equal(await selected(),'rower')
     await tap(2)
     assert.equal(await layout(),'old')
     await page.keyboard.press('v')
@@ -284,7 +352,7 @@ async function check(){
     const saving=page.waitForEvent('download')
     await page.click('#photo')
     const saved=await saving
-    assert.match(saved.suggestedFilename(),/Orbital rescue.*v12-v13/)
+    assert.match(saved.suggestedFilename(),/Orbital rescue.*v12-v16/)
     await saved.delete()
     const openMesh=async (id,key)=>{
       await page.goto(local+'#'+id+'/'+key);await wait()
@@ -293,8 +361,11 @@ async function check(){
       assert.equal(await mesh.inputValue(),key)
       assert.equal(await page.textContent('#notice'),'')
     }
+    await openMesh('pavone','trainVane')
+    assert.ok((await page.textContent('#part')).startsWith(fan+' copies'))
+    await shot('vanes')
     await openMesh('teeth','fang')
-    assert.match(await page.textContent('#part'),/27 copies/)
+    assert.ok((await page.textContent('#part')).startsWith(fangs+' copies'))
     await page.click('#clear')
     assert.equal(await mesh.inputValue(),'')
     // A visitor is absent at this time. The menu should take the user
@@ -314,7 +385,7 @@ async function check(){
       const {width:w,height:h}=await sharp(tooth).metadata()
       await sharp({create:{width:2*w+6,height:h,channels:3,background:'#09091f'}})
         .composite([{input:tooth,left:0,top:0},{input:arm,left:w+6,top:0}])
-        .webp({quality:94,effort:5}).toFile(path.join(root,'docs/attachments-v13.webp'))
+        .webp({quality:94,effort:5}).toFile(path.join(docs,'attachments.webp'))
     }
     await mesh.selectOption('sucker');await wait()
     assert.match(await page.textContent('#part'),/256 copies/)
@@ -329,9 +400,9 @@ async function check(){
     await tap(17)
     assert.equal(await layout(),'both')
     await tap(8);await tap(2)
-    assert.match(await page.textContent('#count'),/512 of 512 meshes/)
+    assert.equal(await page.textContent('#count'),partsCount(meshCount))
     await tap(5)
-    assert.match(await page.textContent('#count'),/45 of 512 meshes/)
+    assert.equal(await page.textContent('#count'),partsCount(counts[0]))
     await tap(1)
     await page.goto(local+'#rescue');await wait()
     console.log('Picking, visible and occluded surfaces, undo, deep links, extra poses and gamepad inspection passed.')
@@ -357,7 +428,7 @@ async function check(){
         await page.selectOption('#arena','5')
         if(width===390)await shot('catalog-'+width)
         await page.click('#components')
-        assert.equal(await hits.count(),106)
+        assert.equal(await hits.count(),counts[5])
         assert.ok(await page.locator('#catalog').evaluate(d=>d.scrollWidth<=d.clientWidth+1))
         if(width===390)await shot('parts-'+width)
         await page.locator('#catalog form button').click()
@@ -384,7 +455,7 @@ async function check(){
     await ready()
     assert.equal(await selected(),'fox')
     await page.goto(page.url().split('#')[0]+'#angler/list');await wait()
-    assert.equal(await hits.count(),106)
+    assert.equal(await hits.count(),counts[5])
     await page.keyboard.press('Escape');await wait()
     await page.click('#keys')
     assert.ok(await page.locator('#help').isVisible())

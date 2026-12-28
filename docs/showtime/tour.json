@@ -1,0 +1,262 @@
+{
+  "mode": "gpu",
+  "low": false,
+  "stress": false,
+  "reel": false,
+  "long": false,
+  "width": 512,
+  "height": 288,
+  "browser": "159.0.8154.113",
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+  "fps": 60,
+  "sample": [
+    192,
+    108
+  ],
+  "grid": [
+    12,
+    12
+  ],
+  "results": [
+    {
+      "name": "Sunset Line",
+      "windows": [
+        [
+          15,
+          29
+        ],
+        [
+          46,
+          56
+        ]
+      ],
+      "frames": 1442,
+      "peak": {
+        "value": 4.524,
+        "frame": 1337
+      },
+      "local": {
+        "value": 44.222,
+        "frame": 1380
+      },
+      "spike": {
+        "value": 0.341,
+        "frame": 3351
+      },
+      "localSpike": {
+        "value": 7.505,
+        "frame": 1380
+      }
+    },
+    {
+      "name": "Moonfall",
+      "windows": [
+        [
+          8,
+          24
+        ],
+        [
+          46,
+          56
+        ]
+      ],
+      "frames": 1562,
+      "peak": {
+        "value": 1.787,
+        "frame": 3070
+      },
+      "local": {
+        "value": 46,
+        "frame": 1091
+      },
+      "spike": {
+        "value": 0.136,
+        "frame": 3335
+      },
+      "localSpike": {
+        "value": 3.271,
+        "frame": 878
+      }
+    },
+    {
+      "name": "Neon Ward",
+      "windows": [
+        [
+          11,
+          21
+        ],
+        [
+          46,
+          56
+        ]
+      ],
+      "frames": 1202,
+      "peak": {
+        "value": 3.511,
+        "frame": 3004
+      },
+      "local": {
+        "value": 55.924,
+        "frame": 3004
+      },
+      "spike": {
+        "value": 0.563,
+        "frame": 3084
+      },
+      "localSpike": {
+        "value": 20.813,
+        "frame": 3070
+      }
+    },
+    {
+      "name": "Titan Falls",
+      "windows": [
+        [
+          10,
+          25
+        ],
+        [
+          46,
+          56
+        ]
+      ],
+      "frames": 1502,
+      "peak": {
+        "value": 1.763,
+        "frame": 3066
+      },
+      "local": {
+        "value": 26.949,
+        "frame": 3041
+      },
+      "spike": {
+        "value": 0.058,
+        "frame": 3143
+      },
+      "localSpike": {
+        "value": 4.868,
+        "frame": 3099
+      }
+    },
+    {
+      "name": "Cloud Express",
+      "windows": [
+        [
+          14,
+          27
+        ],
+        [
+          46,
+          56
+        ]
+      ],
+      "frames": 1382,
+      "peak": {
+        "value": 11.11,
+        "frame": 1382
+      },
+      "local": {
+        "value": 58.968,
+        "frame": 1357
+      },
+      "spike": {
+        "value": 1.729,
+        "frame": 1483
+      },
+      "localSpike": {
+        "value": 17.113,
+        "frame": 950
+      }
+    },
+    {
+      "name": "Hadal Lift",
+      "windows": [
+        [
+          13,
+          30
+        ],
+        [
+          46,
+          56
+        ]
+      ],
+      "frames": 1622,
+      "peak": {
+        "value": 6.05,
+        "frame": 2946
+      },
+      "local": {
+        "value": 39.333,
+        "frame": 1668
+      },
+      "spike": {
+        "value": 0.837,
+        "frame": 1157
+      },
+      "localSpike": {
+        "value": 6.801,
+        "frame": 868
+      }
+    },
+    {
+      "name": "Midnight Masque",
+      "windows": [
+        [
+          14,
+          27
+        ],
+        [
+          46,
+          56
+        ]
+      ],
+      "frames": 1382,
+      "peak": {
+        "value": 13.792,
+        "frame": 1113
+      },
+      "local": {
+        "value": 51.407,
+        "frame": 3019
+      },
+      "spike": {
+        "value": 1.29,
+        "frame": 1518
+      },
+      "localSpike": {
+        "value": 31.414,
+        "frame": 937
+      }
+    },
+    {
+      "name": "Orbit Break",
+      "windows": [
+        [
+          13,
+          27
+        ],
+        [
+          46,
+          56
+        ]
+      ],
+      "frames": 1442,
+      "peak": {
+        "value": 11.701,
+        "frame": 1047
+      },
+      "local": {
+        "value": 44.051,
+        "frame": 1071
+      },
+      "spike": {
+        "value": 1.094,
+        "frame": 836
+      },
+      "localSpike": {
+        "value": 7.819,
+        "frame": 1181
+      }
+    }
+  ]
+}

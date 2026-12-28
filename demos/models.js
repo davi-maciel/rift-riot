@@ -106,7 +106,7 @@
   function load(){
     const [id,name]=location.hash.slice(1).split('/')
     const valid=Object.hasOwn(byId,id)
-    choose(valid?byId[id]:byId.angler)
+    choose(valid?byId[id]:byId.pavone)
     if(valid&&name==='list')lookup(false,true)
     else if(valid&&name)locate(name,id)
   }
@@ -165,7 +165,7 @@
       if(changed)project(p,version,shot,delta)
       const world=p.world
       if(world.fallback||world.basic||world.gpu?.lost){
-        warnings.push((i?'v13':'v12')+(world.fallback?' is using the vector fallback.':' is using base lighting.'))
+        warnings.push((i?'v16':'v12')+(world.fallback?' is using the vector fallback.':' is using base lighting.'))
       }
       frameWidth=Math.min(width,2560)
       if(canvas.width!==frameWidth){canvas.width=frameWidth;canvas.height=frameWidth*9/16}
@@ -193,8 +193,8 @@
     if(mode==='old'||mode==='wipe'||mode==='both')c.drawImage(cameras[0].canvas,0,0)
     // Capture the name with the pixels. Encoding is asynchronous and
     // the viewer may already be on another pose when it finishes.
-    const build=mode==='inspect'?'v13 '+($('#meshes').value||'inspection'):
-      mode==='new'?'v13':mode==='old'?'v12':'v12-v13'
+    const build=mode==='inspect'?'v16 '+($('#meshes').value||'inspection'):
+      mode==='new'?'v16':mode==='old'?'v12':'v12-v16'
     const filename='Rift Riot - '+shot.title+' - '+build+' - '+(shot.tick+delta)+'.png'
     result.toBlob(blob=>{
       if(!blob){feedback('Frame export unavailable.');return}
@@ -224,7 +224,8 @@
     if(mesh.startsWith('angler'))return 'anglerfish'
     if(mesh==='sucker')return 'leviathan suckers suction cups'
     if(mesh==='fang')return 'tooth teeth fangs'
-    if(mesh==='firebird')return 'phoenix'
+    if(mesh.startsWith('pavone')||mesh.startsWith('trainVane'))return 'automaton peacock feathers'
+    if(mesh.startsWith('ferro')||mesh.startsWith('oar'))return 'gondola boat rower gondolier'
     return ''
   }
   const parts=meshes.flatMap((index,stage)=>Object.entries(index).map(([mesh,[id,d=0]])=>{

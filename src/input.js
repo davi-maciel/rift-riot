@@ -20,15 +20,19 @@
     return /dual\s*(?:shock|sense)|playstation|\bps[345]\b|\b054c\b|sony.*controller|^wireless controller$/i.test(id)?'ps4':'xbox'
   }
   const codeOf=e=>e.code.replace(/^Numpad(\d)$/,'Digit$1').replace('NumpadEnter','Enter')
+  const seatOf=e=>/^(Arrow|Digit|Numpad|Backspace)/.test(e.code)?1:0
   class Input{
     constructor(a,canvas){
+      this.haptics=new R.Haptics()
       this.a=a;this.canvas=canvas;this.reset()
       this.last=this.fallback=matchMedia('(pointer:coarse)').matches?'touch':'keyboard'
       this.layouts=[]
       this.prompts='auto'
+      this.quick=false
       try{
         const saved=localStorage.getItem('riot.prompts')
         if(promptModes.includes(saved))this.prompts=saved
+        this.quick=localStorage.getItem('riot.controls')==='quick'
       }catch{}
       this.padOld=[];this.pad=[0,0];this.touch={}
       this.touchRoot=document.querySelector('#touch')
@@ -36,23 +40,46 @@
       window.addEventListener('keydown',e=>{
         if(e.altKey||e.metaKey||e.ctrlKey||e.target.closest?.('dialog'))return
         const code=codeOf(e)
-        const cmd=(a.screen==='fight'?gameKeys:menuKeys)[code]
+        if(this.check){
+          const bits=keyBit[0][code]||keyBit[1][code]||(code==='KeyR'?65536:0)
+          if(bits||code==='Escape')e.preventDefault()
+          if(e.repeat)return
+          if(code==='Escape')a.command('check')
+          else if(bits){
+            this.last='keyboard'
+            this.check.keys[e.code]=bits
+          }
+          return
+        }
+        const drafting=a.screen==='select'&&a.selection
+        let cmd=(a.screen==='fight'?gameKeys:menuKeys)[code]
+        if(drafting&&code==='Digit4')cmd='guide'
+        if(drafting&&code==='Digit5')cmd='random'
         if(!cmd&&!keyBit[0][code]&&!keyBit[1][code])return
         e.preventDefault()
         if(e.repeat&&!(a.screen==='studio'&&a.index<5&&(cmd==='left'||cmd==='right')))return
         this.last='keyboard'
         a.unlock()
-        if(cmd)a.command(cmd)
+        if(cmd)a.command(cmd,drafting&&code==='Escape'?'escape':undefined,seatOf(e))
         else for(let p=0;p<2;p++){
           const bit=keyBit[p][code]||0
           this.held[p]|=bit;this.taps[p]|=bit
         }
       })
       window.addEventListener('keyup',e=>{
+        if(this.check)delete this.check.keys[e.code]
         const code=codeOf(e)
         this.held.forEach((_,p)=>this.held[p]&=~(keyBit[p][code]||0))
       })
+      const focus=()=>this.haptics.focus(!document.hidden&&document.hasFocus())
+      focus()
+      window.addEventListener('focus',focus)
+      window.addEventListener('pageshow',focus)
+      window.addEventListener('pagehide',()=>this.haptics.focus(false))
+      window.addEventListener('gamepaddisconnected',e=>this.haptics.unplug(e.gamepad.index))
+      document.addEventListener('visibilitychange',focus)
       window.addEventListener('blur',()=>{
+        this.haptics.focus(false)
         this.reset()
         if(a.screen==='fight'&&!a.watching&&!a.online)a.command('pause')
       })
@@ -76,9 +103,17 @@
         }
       }
       canvas.addEventListener('pointerup',release)
-      canvas.addEventListener('pointercancel',()=>{this.slider=null})
+      canvas.addEventListener('pointercancel',e=>{this.slider=null;this.draftPointers.delete(e.pointerId)})
+      const drafting=()=>a.screen==='select'&&a.selection
+      canvas.addEventListener('contextmenu',e=>{if(drafting())e.preventDefault()})
       canvas.addEventListener('pointermove',e=>{
         if(e.pointerId===this.slider?.id){fader(e,this.slider.zone);return}
+        if(drafting()){
+          const z=zone(e),p=this.draftPointers.get(e.pointerId)
+          if(e.pointerType!=='touch')canvas.style.cursor=z?'pointer':'default'
+          if(z?.action==='pick'&&(p||e.pointerType==='mouse'))a.command('hover',z.index,p?.side)
+          return
+        }
         if(e.pointerType==='touch')return
         const z=zone(e)
         canvas.style.cursor=z?'pointer':'default'
@@ -90,6 +125,18 @@
         e.preventDefault();a.unlock()
         if(e.pointerType==='touch')this.last='touch'
         const z=zone(e)
+        if(drafting()&&z){
+          // Start on a player panel and slide onto a card, or tap a
+          // card for the active seat. Track each finger independently.
+          if(z.action==='pick'||z.action==='focus'){
+            const side=a.online?a.side:z.action==='focus'?z.index:e.button===2?1:a.selection.pointer
+            this.draftPointers.set(e.pointerId,{side})
+            canvas.setPointerCapture(e.pointerId)
+            if(z.action==='focus')a.command('focus',undefined,side)
+            else a.command('hover',z.index,side)
+          }else a.command(z.action,undefined,z.index)
+          return
+        }
         // Most mobile browsers grant clipboard and share permissions on
         // pointerup. Wait for that activation before trying either action.
         if(e.pointerType!=='mouse'&&a.screen==='lobby'&&a.online?.status==='waiting'&&
@@ -107,6 +154,13 @@
         }else if(z)a.command(z.action,z.index)
       })
       canvas.addEventListener('pointerup',e=>{
+        const p=this.draftPointers.get(e.pointerId)
+        if(p){
+          this.draftPointers.delete(e.pointerId)
+          const z=zone(e)
+          if(drafting()&&z?.action==='pick')a.command('pick',z.index,p.side)
+          return
+        }
         if(this.pendingInvite?.pointer!==e.pointerId)return
         const {action}=this.pendingInvite
         this.pendingInvite=null
@@ -120,10 +174,27 @@
       this.prompts=choice
       try{localStorage.setItem('riot.prompts',choice)}catch{}
     }
+    toggleStyle(){
+      this.quick=!this.quick
+      try{localStorage.setItem('riot.controls',this.quick?'quick':'arcade')}catch{}
+    }
+    toggleCheck(){
+      const start=!this.check
+      this.reset()
+      if(start)this.check={keys:{},pad:0,stick:0,tap:0,until:0}
+    }
+    get tested(){
+      const q=this.check
+      if(!q)return 0
+      return Object.values(q.keys).reduce((a,b)=>a|b,q.pad)|(q.until>this.a.tick?q.tap:0)
+    }
     reset(){
+      this.haptics.stop()
+      this.check=null
+      this.draftPointers=new Map()
       this.pendingInvite=null
-      this.slider=null;this.held=[0,0];this.taps=[0,0];this.touch={};this.moving=new Set()
-      this.pad=[0,0];this.blockPad=this.padOld?.slice()||[]
+      this.slider=null;this.held=[0,0];this.taps=[0,0];this.touch={};this.touchTaps=0;this.moving=new Set()
+      this.pad=[0,0];this.blockPad=this.padOld?.slice()||[];this.netPad=null
       if(this.touchRoot)this.light()
     }
     buildTouch(){
@@ -161,7 +232,7 @@
             if(Math.abs(y)>.414*Math.abs(x))bits|=y<0?B.up:B.down
           }
         }else bits=B[el?.dataset.id]||0
-        this.taps[0]|=bits&~this.touch[id]
+        this.touchTaps|=bits&~this.touch[id]
         this.touch[id]=bits
         this.light()
       }
@@ -185,30 +256,62 @@
       if(isPad(this.last)&&!layouts.includes(this.last))this.last=layouts[0]||this.fallback
       this.layouts=layouts
       this.pad=[0,0]
+      const local=a.mode===2||a.mode===3&&a.dummy===5
+      const first=players.length===1&&local?1:0
+      this.haptics.connect(players,a.online?.side??first,local)
+      const check=this.check
+      if(check)check.pad=check.stick=0
+      this.padIds??=[]
       players.forEach((pad,i)=>{
-        const side=players.length===1&&(a.mode===2||a.mode===3&&a.dummy===5)?1:i
+        const side=first+i
         let bits=0
         const down=j=>pad.buttons[j]?.pressed
         standard.forEach((j,k)=>{if(down(j))bits|=1<<k})
+        const buttons=bits
         if(pad.axes[0]<-.48)bits|=B.left
         if(pad.axes[0]>.48)bits|=B.right
         if(pad.axes[1]<-.48)bits|=B.up
         if(pad.axes[1]>.48)bits|=B.down
         if(down(9))bits|=1<<15
         if(down(8))bits|=1<<16
+        // On hot-plug a previously spare pad can move into the first
+        // slot. Don't accept a held button as a fresh press in that seat.
+        if(this.padIds[i]!==undefined&&this.padIds[i]!==pad.index){
+          this.padOld[i]=this.blockPad[i]=bits
+        }
+        this.padIds[i]=pad.index
         const press=bits&~(this.padOld[i]||0)
         this.padOld[i]=bits
         // A held menu confirm must not become a kick on the first fight tick.
         this.blockPad[i]=(this.blockPad[i]||0)&bits
         this.pad[side]=bits&~this.blockPad[i]&16383
-        if(!press)return
+        if(check){
+          // Read raw physical buttons here, before the Arcade shortcut
+          // translation. Even a menu confirm is just a button under test.
+          if(press&&this.check===check){
+            this.last=layouts[i]
+            if(press&32768)a.command('check')
+          }
+          check.pad|=bits&~this.blockPad[i]
+          check.stick|=bits&~buttons&~this.blockPad[i]&15
+          return
+        }
+        if(!press||a.online&&i)return
         if(!side||a.screen!=='fight')this.last=layouts[i]
         a.unlock()
         if(a.screen==='lobby'&&document.querySelector('#invite')?.open){
           if(press&(B.lk|B.hk|32768))a.online.closeDialog()
           return
         }
-        if(a.screen==='fight'){
+        if(a.screen==='select'&&a.selection){
+          const seat=a.online?a.side:side
+          for(const k of ['up','down','left','right'])if(press&B[k]){a.command(k,undefined,seat);break}
+          if(press&B.hk)a.command('back',undefined,seat)
+          else if(press&B.lp)a.command('guide',undefined,seat)
+          else if(press&B.hp)a.command('random',undefined,seat)
+          else if(press&(B.lk|32768))a.command('ok',undefined,seat)
+          else if(press&B.grab)a.command('mute')
+        }else if(a.screen==='fight'){
           if(press&32768)a.command('pause')
           if(press&65536)a.command('reset')
         }else{
@@ -217,27 +320,58 @@
           else if(press&B.grab)a.command('mute')
           else if(press&32768)a.command(a.screen==='pause'?'back':'ok')
           else if(press&B.lk)a.command('ok')
-          else if(press&B.hk)a.command('back')
+          else if(press&B.hk)a.command('back',undefined,side)
           else if(press&B.a2)a.command('renderer')
-          else if(press&B.a1&&(a.screen==='home'||a.screen==='tour'))a.command('watch')
+          else if(press&B.a1&&a.screen==='prompts')a.command('style')
+          else if(press&B.a1&&['home','tour','preview','stage'].includes(a.screen))a.command('watch')
           else if(press&B.skill)a.command('tour')
           else if(press&B.lp)a.command(a.screen==='stage'?'rival':'guide')
-          else if(press&B.hyper&&a.screen==='home')a.command('online')
+          else if(press&B.hyper&&['home','stage','tour','room'].includes(a.screen))a.command('online')
           else if(press&B.hp)a.command(a.screen==='stage'||a.screen==='room'?'assists':'random')
           else for(const k of ['up','down','left','right'])if(press&B[k]){a.command(k);break}
         }
       })
       this.padOld.length=players.length
       this.blockPad.length=players.length
+      this.padIds.length=players.length
+      if(a.online&&a.screen==='fight'&&players.length){
+        // A network pacing wait can skip input() after this poll.
+        // Keep changes in order, including releases. OR-ing them could
+        // turn two successive punches into a simultaneous PP shortcut.
+        const index=this.padIds[0],now=this.pad[0]
+        if(!this.netPad||this.netPad.index!==index)this.netPad={index,last:0,changes:[]}
+        const p=this.netPad
+        if(p.last!==now){
+          p.last=now
+          // Bound the delay after a long stall to three more ticks.
+          if(p.changes.length===4)p.changes.shift()
+          p.changes.push(now)
+        }
+      }else this.netPad=null
     }
     input(side){
-      let b=this.held[side]|this.taps[side]|this.pad[side]
+      const changes=side===0&&this.a.online&&this.netPad?.changes
+      const pad=changes?.length?changes.shift():this.pad[side]
+      let b=this.held[side]|this.taps[side]|pad
       // Online, either local keyboard layout controls the same fighter.
       if(side===0&&this.a.online){
         b|=this.held[1]|this.taps[1]
         this.taps[1]=0
       }
-      if(side===0)for(const value of Object.values(this.touch))b|=value
+      // Shoulder buttons are physical two-button macros in Arcade.
+      // Send ordinary face button bits, so a Quick opponent, replay or
+      // rollback instance never needs access to these local preferences.
+      if(this.quick===false){
+        if(b&B.skill)b=b&~B.skill|B.lp|B.hp
+        if(b&B.hyper)b=b&~B.hyper|B.lk|B.hk
+      }
+      // Touch SP and HYP are dedicated actions. Even a press released
+      // between ticks must bypass the keyboard and shoulder macros.
+      if(side===0){
+        b|=this.touchTaps
+        this.touchTaps=0
+        for(const value of Object.values(this.touch))b|=value
+      }
       this.taps[side]=0
       return b
     }

@@ -2,13 +2,21 @@
 
 A three-on-three arcade fighter with eight voiced fighters, eight evolving arenas and twelve original pieces of jazz, funk, Latin dance music and breakbeat.
 
-**[Invite a friend](https://davi-maciel.github.io/rift-riot/#online)** · **[Play in your browser](https://davi-maciel.github.io/rift-riot/)** · **[Watch Link Up · v15](https://davi-maciel.github.io/rift-riot/demos/#v15)**
+**[Invite a friend](https://davi-maciel.github.io/rift-riot/#online)** · **[Play in your browser](https://davi-maciel.github.io/rift-riot/)** · **[Watch Showtime · v16](https://davi-maciel.github.io/rift-riot/demos/#v16)** · **[Compare Ward TV styles](https://davi-maciel.github.io/rift-riot/demos/ward.html)**
 
 1. Open **Invite a friend**, click **Copy invite link** and send that private link to one friend. Keep the game open. Your friend clicks **Join fight**.
-2. Each of you picks three fighters or uses **Auto pick**. The host chooses the arena. Both players can change their assists.
+2. Both players share one roster. Watch each other browse and pick three fighters in any order. The host chooses the arena. Each player can adjust their own assists.
 3. Both select **Ready up**. After a fight, select **Rematch** together or **Back to room** to change teams and keep the score.
 
-[![Copy the invite link](docs/online-invite.webp)](https://davi-maciel.github.io/rift-riot/#online)
+[![Two simultaneous selections in an online draft](docs/showtime/select.webp)](https://davi-maciel.github.io/rift-riot/#online)
+
+## Showtime
+
+- [Learn the 56 specials and 24 hypers](docs/moves.md). Try **↓↘→ + □** for a light projectile or **↓↘→ + R1** for a one-bar hyper on a DualShock 4. The [interactive replay](https://davi-maciel.github.io/rift-riot/demos/#v16) lets you loop any of the 24 hypers.
+- [See the new title screen](docs/showtime/title.webp). Set **Controls → Style** to Arcade for motions or Quick for the earlier shoulder shortcuts. Choose Full, Light or Off for controller feedback.
+- [Midnight Masque](STAGES.md#midnight-masque) takes the fight from a moonlit canal into an opera house. At midnight, a clockwork peacock rises from the water. The original Furnace Rush footage is still in the archive.
+- [Check the moving scenery](docs/crossings.md), the [Hadal Lift depth gauge](STAGES.md#hadal-lift), [Titan Falls guardian](STAGES.md#titan-falls) and [Moonfall koi](STAGES.md#moonfall). Highlight Neon Ward at stage select and press **R2 / RT / O** to change the live TV style.
+- [Read the defense report](docs/defense.md). Repeating light kick against Master won 859 of 1,152 matches in v15 and zero in the same set with the new combat and CPU rules.
 
 No account, download or server setup needed. Share with someone you trust. A direct connection can reveal your IP address to your opponent. [Controls, connection help and how online play works](ONLINE.md).
 
@@ -22,7 +30,7 @@ No account, download or server setup needed. Share with someone you trust. A dir
 
 [![The angler and the Leviathan on Hadal Lift, with v12 on the left and v13 on the right](docs/hadal-v13.webp)](demos/models.html#angler)
 
-[Compare all eight stages](docs/models-v13/overview.webp) · [See them in a fight](docs/models-v13/fights.webp) · [Stage checklists](MODELS.md) · [Mesh inventory](docs/meshes.md) · [Nine-second preview](docs/below-the-deck-v13.webp) · [Live frame timing](STAGES.md#model-performance)
+[Compare all eight stages](docs/models-v16/overview.webp) · [See them in a fight](docs/models-v16/fights.webp) · [Stage checklists](MODELS.md) · [Mesh inventory](docs/meshes.md) · [Nine-second preview](docs/below-the-deck-v13.webp) · [Live frame timing](STAGES.md#model-performance)
 
 **[Watch In Transit · v12](demos/Rift%20Riot%20v12%20-%20In%20Transit.mp4)** for one continuous trip through each arena. [Preview the jump gate in five seconds](docs/jump-gate-v12.webp) or open the [live comparison](demos/transit.html) from a local copy of the repository. Watch v11 and v12 on the same fight clock. Try the [jump gate](demos/transit.html#orbit-break/jump-gate), the [forge shutters](demos/transit.html#furnace-rush/world-forge) or the [approach to the terminal](demos/transit.html#cloud-express/through-the-clouds). Each chapter link loops at half speed.
 
@@ -38,11 +46,11 @@ Select **Fight view** (**V** or **L3**) to bring back the six fighters, their at
 
 **[Try the historical v09 comparison](demos/orbit.html)** from the extracted repository. Choose **Blind test** to hide the names. Pick A, B or a tie for each scene, then **Reveal**. Drag the divider, switch sides or view a complete frame at up to 2560 × 1440 per side. [Controls and performance](STAGES.md#orbit-break-in-webgl-2).
 
-**[Watch Pixel Parade](demos/Rift%20Riot%20v07%20-%20Pixel%20Parade.mp4)** for all 32 specials with PS4 inputs and slow motion at contact. Open the [lossless move sheet](docs/specials.png) for a closer look or [step through an attack in the game](#watch-a-move).
+**[Watch Pixel Parade](demos/Rift%20Riot%20v07%20-%20Pixel%20Parade.mp4)** for the 32 specials from v07 with PS4 inputs and slow motion at contact. Open the [lossless move sheet](docs/specials.png) for a closer look or [step through an attack in the game](#watch-a-move).
 
 **[Watch Full Spectrum](demos/Rift%20Riot%20v06%20-%20Full%20Spectrum.mp4)** for all eight signature hypers, three different team attacks, incoming assists, the super jump and a side-by-side look at Orbit Break. The game runs at 60 simulation ticks per second. The footage uses the game's music, voices and hit sounds.
 
-**Try it on a PS4 controller.** Press a button after connecting. Click **R3** on the title screen to pick PlayStation prompts. Use **R1** for a special, **R2** for your hyper, or **↓ + R2** for a team hyper. Each available fighter performs their own signature for one bar.
+**Try it on a PS4 controller.** Press a button after connecting. Click **R3** on the title screen to pick PlayStation prompts. Hold **↓ + L1 + L2** to call all surviving fighters for one bar each. Each one performs their own signature.
 
 [![Eight fighters performing their signature hypers](docs/signatures.png)](docs/signatures.png)
 
@@ -58,9 +66,9 @@ For the source, videos and soundtracks, choose **Code → Download ZIP** and ext
 
 **[Get the four new stage themes](Rift%20Riot%20-%20Living%20Arenas.zip)** or **[the eight-track original soundtrack](Rift%20Riot%20-%20Original%20Soundtrack.zip)**. Both FLAC releases include written endings, a playlist and liner notes. CHiAKi (DiffSinger) sings on the original album. [Audio production notes and credits](AUDIO.md) cover the score, synthesized cast, human reactions, sound effects and field recordings.
 
-[![Four stages from departure to the last destination](docs/platforms.webp)](STAGES.md)
-
 ## Explore the arenas
+
+[![Fights across all eight Showtime stages, including Midnight Masque](docs/models-v16/fights.webp)](STAGES.md)
 
 Press **B** at the title screen or arena select to open **Stage Tour**. Use **A/D** to switch arenas, **W/S** to jump among the four chapters, **Enter** to hide or restore the controls and **Esc** to return. On a controller, press R1 or RB to enter. On touchscreens, tap Tour.
 
@@ -82,7 +90,7 @@ At arena select, press **Z** to customize assists. Use W and S to select a fight
 
 - **Quick fight** plays a single match against the CPU.
 - **Arcade** takes the same team through all eight arenas, starting at your chosen stage.
-- **Local versus** lets two players draft teams and share one device.
+- **Local versus** uses two cursors on a shared roster. Both players can choose the same lead. Move, confirm, undo, auto-fill and inspect moves independently. P1 uses WASD, J, K, R and C. P2 uses the arrows, 1, 2, 5 and 4. With a mouse, choose the active seat under the grid. On a touchscreen, drag from each player’s side to a card. Both slots stay editable until the roster is full. Back at arena select reopens the last pick for that player.
 - **Online versus** opens a private room with two seats. Press **O** or **R2** at the title screen. Each player uses their own keyboard, controller or touch screen.
 - **Training** offers regenerating health, refilling meter, input history, hitboxes and ten combo lessons per fighter. Press **T** to cycle challenges and **G** to watch or stop a slow demonstration. Tap the next gold input as the previous move lands. Correct steps light up blue. Press **R** to reset positions or Esc for dummy settings. Watching a demonstration preserves your personal best.
 - **Fighter guide** shows the controls, each character's moves and advanced techniques. Press C in a match to open the current fighter's moves. Use A and D to change pages, W and S to select a fighter on the Moves, Combos and Style pages. The Style page explains each fighter’s movement and tactics.
@@ -90,7 +98,7 @@ At arena select, press **Z** to customize assists. Use W and S to select a fight
 
 ## Watch a move
 
-From the title screen press **□ → Right → △** on a DualShock 4 or **C → D → R** on the keyboard. You can also open **Fighter guide → Moves** and click any row. The seven examples for each fighter cover their command attack, four specials, solo hyper and team hyper.
+From the title screen press **□ → Right → △** on a DualShock 4 or **C → D → R** on the keyboard. You can also open **Fighter guide → Moves** and click any row. Each fighter has twelve examples covering one command attack, seven specials, three solo hypers and the team hyper.
 
 | In the viewer | PlayStation 4 | Keyboard |
 |---|---|---|
@@ -98,10 +106,11 @@ From the title screen press **□ → Right → △** on a DualShock 4 or **C �
 | Change fighter | Up / down | W / S |
 | Pause or play | ✕ | Enter |
 | Step forward one tick | □ | C |
+| Light or heavy special | L1 | V |
 | Replay with sound | △ | R |
 | Back to the move list | ○ | Esc |
 
-Tap a portrait to switch fighters, an arrow to change moves or the middle of the action to pause. Playback runs at fight speed. The automatic loops and single steps stay quiet. **Frame** counts simulation ticks from the start of the example, including the 15 ticks before the input.
+Tap a portrait to switch fighters, an arrow to change moves or the middle of the action to pause. Playback runs at fight speed. The automatic loops and single steps stay quiet. **Frame** counts simulation ticks from the start of the example, including the initial lead-in and any charge time.
 
 Try **Hex → Rift Spike** to watch the eye open above the target, or **Brass → Vice Grip** to follow the catch and throw. For a team preview with your own partners, pause your fight and open **Fighter guide → Moves**. Select **Rift Riot** at the bottom of the list. The example runs in a separate match and leaves your fight, score and progress untouched.
 
@@ -116,13 +125,13 @@ Press **N** at the main menu or while paused. On a gamepad, press **Select**. Yo
 
 ## Controls
 
-| Action | Player 1 | Player 2 | Standard gamepad |
+| Action | Player 1 | Player 2 | Xbox |
 |---|---|---|---|
 | Move, jump, crouch | WASD | Arrow keys | D-pad or left stick |
 | Light punch, kick | J, K | 1, 2 | X, A |
 | Heavy punch, kick | U, I | 4, 5 | Y, B |
-| Special | L | 3 | RB |
-| Hyper | O | 6 | RT |
+| Both punches (Quick special) | L | 3 | RB |
+| Both kicks (Quick hyper) | O | 6 | RT |
 | Teammates 1, 2 | Q, E | 7, 9 | LB, LT |
 | Throw | H | 8 | L3 |
 | Dash | Space | 0 | R3 |
@@ -131,37 +140,40 @@ Press **N** at the main menu or while paused. On a gamepad, press **Select**. Yo
 
 Player 2 can use the number row or a numpad. In local versus a single connected gamepad controls Player 2. Two pads map to Players 1 and 2. In menus use A to confirm, B to go back, X for the guide or rival team, and Y for auto-pick or assist setup. Start opens training options. Select resets positions.
 
-**Button prompts** are on the lower right of the title and pause screens. Press **P**, click the right stick (**R3**) or select the button on screen. Choose **PlayStation 4**, **Xbox**, **Keyboard** or **Automatic**. Automatic follows the last device used. A fixed choice stays visible even when you use another device. The game remembers the setting when browser storage is available.
+**Controls** are on the title and pause screens. Press **P** or click **R3**. The [PlayStation](docs/showtime/ps4.webp), [Xbox](docs/showtime/xbox.webp), [keyboard](docs/showtime/keys.webp) and automatic layouts change the prompts. Press **G** or **L2** to [check live buttons](docs/showtime/live.webp). The game saves the layout, control style and haptic level in this browser.
 
-**DualShock 4** uses the browser's standard gamepad layout. Connect by USB or Bluetooth, focus the game and press a button. Use ✕ to confirm, ○ to go back, □ for the guide and △ to auto-pick. In combat, □ and ✕ are light punch and kick. △ and ○ are heavy punch and kick. Use R1 for specials, R2 for hypers, L1 and L2 for assists, R3 to dash, L3 to throw and Options to pause. Hold down while calling an assist to tag. Share opens Sound Lab on the title and pause screens and resets positions in training.
+- **Style** changes with **V / L1**. Arcade is the default. Finish a direction sequence with a punch or kick for a special. Use both punches or both kicks for a hyper. Quick retains motions and adds the [directional shortcuts](docs/moves.md).
+- **Haptics** changes with **R / △**. Choose Full, Light or Off. Test the controller with **C / □**. Supported devices give separate feedback to each player for hits, guards, throws and hypers. Feedback stops on pause, focus loss or disconnect. A browser can support gamepads without offering vibration.
 
-Touch devices show a virtual controller during combat. Slide your thumb around the direction pad for diagonals and quarter circles. Try holding down with one thumb and tapping A1 with the other to tag. In training you can tap Reset, Next Combo or Watch under the timer. Landscape gives the most room.
+**DualShock 4** uses the browser's standard gamepad layout. Connect by USB or Bluetooth, focus the game and press a button. Use ✕ to confirm, ○ to go back, □ for the guide and △ to auto-pick. In combat, □ and ✕ are light punch and kick. △ and ○ are heavy punch and kick. In Arcade, R1 presses both punches and R2 presses both kicks. Use L1 and L2 for assists, R3 to dash, L3 to throw and Options to pause. Hold down while calling an assist to tag. Share opens Sound Lab on the title and pause screens and resets positions in training.
+
+Touch devices show a [virtual controller](docs/showtime/touch.webp) in Quick style during combat. Slide your thumb around the direction pad for diagonals and quarter circles. Try holding down with one thumb and tapping A1 with the other to tag. In training you can tap Reset, Next Combo or Watch under the timer. Landscape gives the most room.
 
 ## Build a combo
 
-Face right, get close, then press each attack as the last one hits. A plus sign means to hold the direction while pressing the button. The examples use Player 1 controls.
+Face right, get close and press each attack as the last one hits. These examples use Player 1 in Arcade style. **↓↘→** means hold S, press D, then release S. Press the attack on the final direction. Start rolling the directions while the preceding hit connects. Mirror left and right when you switch sides.
 
 | Route | Inputs |
 |---|---|
 | Basic chain | J → K → U → I |
-| Nyx ice combo | J → J → D + L → O |
+| Nyx ice combo | J → J → ↓↘→ + K → ↓↘→ + L |
 | Low starter | S + K → U → I |
-| Hyper cancel | J → K → U → O |
+| Hyper cancel | J → K → U → ↓↘→ + L |
 | Air chase | J → K → S + U → W → J → K → U → I |
-| Air hyper | J → K → S + U → W → J → K → U → O |
+| Air hyper | J → K → S + U → W → J → K → U → ↓↘→ + L |
 | Extend a string | U → Space on hit → J → K → U → I |
-| Hyper relay | J → K → U → O → S + Q during the hyper |
-| Team finish | J → K → U → S + O |
+| Hyper relay | J → K → U → ↓↘→ + L → S + Q during the hyper |
+| Team finish | J → K → U → S + Left Shift |
 
-Lessons 7 and 8 feature a command move and a special-to-hyper combo for the current fighter. For instance, with Kairo facing right, try **J → K → D + U → D + L** to cancel Flash Knuckle into Burn Drive. With Volt, try **S + K → U → D + L → O** to link Overclock into High Voltage.
+Lessons 7 and 8 feature a command move and a special-to-hyper combo for the current fighter. For instance, with Kairo facing right, try **J → K → D + U → ↓↘→ + K** to cancel Flash Knuckle into Burn Drive. With Volt, try **S + K → U → ↓↘→ + K → ↓↘→ + L** to link Overclock into High Voltage.
 
 - Hold back to guard. Hold down and back for lows. Press dash or both punches while blocking to push the attacker away. Throw as the rival grabs you to break an ordinary throw.
-- Tap a side twice to dash, or press both punches (**J + U**, **□ + △**). Tap down, release it, then tap up within eight ticks for a super jump. It launches from the ground and reaches about 236 stage pixels. A regular jump reaches 105. Extra jumps are fighter-specific and only follow a regular jump.
+- Tap a side twice to dash, or press both punches (**J + U**, **□ + △**). Tap down, release it, then tap up within eight ticks for a super jump. It launches from the ground and reaches about 236 stage pixels. A regular jump reaches 105. Both kicks together from the ground also super jump. Extra jumps are fighter-specific and only follow a regular jump.
 - Repeat the same light punch or kick on hit or block to chain into a medium strike. Try this standing, low or in the air. Hold forward with heavy punch for a character-specific strike. Down + heavy punch launches. Tap up as it connects to follow the rival into the air.
-- Use special by itself or with forward, down or back. The four specials also accept quarter-circle forward + punch or kick, then quarter-circle back + punch or kick, respectively.
+- Use a punch or kick to finish the [fighter’s motion](docs/moves.md). Choose a light attack for speed or a heavy one for its different range, timing or damage. Brackets on the first arrow mean a half-second charge. Holding down and back builds both charges.
 - Call a teammate with an assist button. They fly in from outside the camera and start their support move on landing. Hold down with an assist to switch. Both lights together tag partner one. Both heavies tag partner two. During block stun an assist spends one bar on a guard counter. Benched teammates recover the red part of the life bar.
-- A solo hyper costs one bar. Tag during a connecting hyper to spend one more bar on the incoming fighter's hyper. A relay changes who you control.
-- For a team hyper, hold down and press hyper or both assists. All surviving partners must be on the bench. Each survivor spends one bar and performs their own signature. The partners enter the attack nine simulation ticks apart. A punch flurry can miss at a distance where a fire stream still connects. With only the lead left, down + hyper uses their solo move.
+- A solo hyper costs one bar. Try **↓↘→ + PP**, **↓↘→ + KK** or **↓↙← + PP**. In Arcade, PP is L or R1 and KK is O or R2. Tag during a connecting hyper to spend one more bar on the incoming fighter's hyper. A relay changes who you control.
+- For a team hyper, hold down and press both assists together. Quick also accepts down + hyper. All surviving partners must be on the bench. Each survivor spends one bar and performs their own signature. The partners enter the attack nine simulation ticks apart. A punch flurry can miss at a distance where a fire stream still connects. With only the lead left, the team input uses their signature.
 - Dash on a confirmed hit to spend a bar and restart a chain once per combo. Both assists together spend one bar on a snapback. Hold back to force in the second reserve. In hit stun, both assists spend two bars to escape a non-hyper combo.
 
 ## Roster
@@ -177,16 +189,16 @@ Lessons 7 and 8 feature a command move and a special-to-hyper combo for the curr
 | Hex · Void weaver | Make two eight-way air dashes, switch sides and draw the rival into a vortex. |
 | Volt · Thunder frog | Chain three jumps, bounce a charge off the ground and call down lightning from a living storm cloud. |
 
-| Fighter | Special | Forward + special | Down + special | Back + special | Hyper |
-|---|---|---|---|---|---|
-| Kairo | Solar flare | Burn drive | Helix upper | Backdraft | Supernova |
-| Nyx | Frost disc | Ice slide | Cold snap | Ghost step | Absolute zero |
-| Brass | Boiler shot | Freight train | Fault line | Vice grip | Max pressure |
-| Zuri | Sound wave | Break spin | Pinwheel | Heel drop | Beat breaker |
-| Rook | Wind fang | Wild pounce | Avalanche | Tiger suplex | King of beasts |
-| Akari | Spirit bloom | Fan dance | Sky blossom | Sacred mirror | Thousand petals |
-| Hex | Dark matter | Rift spike | Event horizon | Phase shift | Total eclipse |
-| Volt | Arc flash | Overclock | Short circuit | Rail kick | High voltage |
+| One-bar hypers | ↓↘→ + PP | ↓↘→ + KK | ↓↙← + PP |
+| --- | --- | --- | --- |
+| [Kairo](docs/moves.md#kairo) | Supernova | Starfall | Caldera |
+| [Nyx](docs/moves.md#nyx) | Absolute zero | Prism prison | Still frame |
+| [Brass](docs/moves.md#brass) | Max pressure | Iron express | Sky press |
+| [Zuri](docs/moves.md#zuri) | Beat breaker | Stadium anthem | Ghost chorus |
+| [Rook](docs/moves.md#rook) | King of beasts | Wild hunt | Summit drop |
+| [Akari](docs/moves.md#akari) | Thousand petals | Thousand folds | Lotus seal |
+| [Hex](docs/moves.md#hex) | Total eclipse | Night harvest | Event gates |
+| [Volt](docs/moves.md#volt) | High voltage | Pinball wizard | Ball lightning |
 
 ## Recording history
 
@@ -207,18 +219,21 @@ Lessons 7 and 8 feature a command move and a special-to-hyper combo for the curr
 | [v13 · In Focus](demos/Rift%20Riot%20v13%20-%20In%20Focus.mp4) | 35 tracking shots of the creatures, machines and architecture on eight stages | 94.8 seconds with *Overtime on Ninth* and nine stage cues |
 | [v14 · Double Take](demos/Rift%20Riot%20v14%20-%20Double%20Take.mp4) | 28 matched shots of the v12 and v13 models, including the finishing pass on the cruiser, the phoenix and the submarine | 84.2 seconds with *Down in Blue* and nine stage cues |
 | [v15 · Link Up](demos/Rift%20Riot%20v15%20-%20Link%20Up.mp4) | Invite walkthrough and highlights from eight online test fights on the rebuilt stages | 96.75 seconds with all eight themes, voices and fight sounds |
+| [v16 · Showtime](demos/Rift%20Riot%20v16%20-%20Showtime.mp4) | Shared draft, an online knockout, Midnight Masque and 24 solo hypers with PS4 notation | 98.15 seconds with the stage band, voices and per-move effects |
 
 The original [root video](Rift%20Riot%20-%20Gameplay.mp4) remains a byte-for-byte match for v02. Each new recording or remix receives a fresh number in `demos/`. Open [the archive](demos/index.html) to switch between recordings, jump to a scene or loop the same location in two versions. The second video starts muted. For v04, select **Finales** and then an arena to see the closing view.
 
 **[Compare v09 and v08](demos/index.html#v09+v08)** to see the visual changes on the same six shots. Use **Loop scene** to repeat a shot in both recordings. For frame-level comparisons of those two renderers, use the [v09 live viewer](demos/orbit.html#blind).
 
+In [Showtime](demos/index.html#v16), select a fighter, then choose one of their three hypers under the movie. **Loop move** repeats a single attack. Separate buttons take you to the shared character select, online fight or peacock reveal. The opening shows a staged walkthrough with the same lineups as the recorded Chrome and WebKit match. The fight replays the two browsers’ [confirmed inputs](demos/v16-inputs.json). Each hyper uses the playable move viewer with a continuous arena clock behind the three examples.
+
 In [Link Up](demos/index.html#v15), select **Fights** for the start of each clip or **Highlights** for a moment in the action. The opening demonstrates the invite screens without a live key. Two automated browser players fought through one private room. The game replays their [recorded inputs](demos/v15-inputs.json) at 60 fps. The [replay test](tests/linkup.test.cjs) checks all eight results against the original matches.
 
 In [Double Take](demos/index.html#v14), select **Openings** to start each chapter or **Highlights** to jump to a detail. The version in the player is the recording number. The two labels inside the picture identify the earlier and current models.
 
-The [v13 recording](demos/index.html#v13) starts underwater. Select a chapter to visit another arena. In the [live model viewer](demos/models.html) choose **Both**, **Wipe**, **v12** or **v13**. Drag to pan or move the divider. **Z** toggles the full stage. **P** saves a PNG of the current view.
+The [v13 recording](demos/index.html#v13) starts underwater. Select a chapter to visit another arena. In the [live model viewer](demos/models.html) choose **Both**, **Wipe**, **v12** or **v16**. Drag to pan or move the divider. **Z** toggles the full stage. **P** saves a PNG of the current view.
 
-Press **I** to inspect the new model and click a part. Cyan marks visible surfaces. Amber stripes show where the part continues behind another surface. Try [the angler’s teeth](demos/models.html#teeth/fang), [an arm under the mantle](demos/models.html#leviathan/krakenArmR1) or [the submarine impeller](demos/models.html#sub/impeller). The [mesh tables](docs/meshes.md) link to all 512 stage and mesh combinations, with shared parts listed in every arena where they appear. Use **Model list → Meshes** to search by shape or material. Try **enamel** in the [Hadal Lift directory](demos/models.html#angler/list).
+Press **I** to inspect the new model and click a part. Cyan marks visible surfaces. Amber stripes show where the part continues behind another surface. Try [the angler’s teeth](demos/models.html#teeth/fang), [an arm under the mantle](demos/models.html#leviathan/krakenArmR1) or [the submarine impeller](demos/models.html#sub/impeller). The [mesh tables](docs/meshes.md) link to all 519 stage and mesh combinations, with shared parts listed in every arena where they appear. Use **Model list → Meshes** to search by shape or material. Try **enamel** in the [Hadal Lift directory](demos/models.html#angler/list).
 
 The **[v12 recording](demos/index.html#v12)** follows the stage events of eight seeded matches. The camera pans independently, with the fighters and hit effects hidden. Select **Journeys** or **Finales** in the archive. The [transition player](demos/transit.html) renders both versions on the spot with the same camera, event times and Cinema lighting. Fight view replays the saved inputs on both sides. Both views use the movie’s music and stage sounds.
 
@@ -236,29 +251,30 @@ Local play works offline. [Online rooms](ONLINE.md) use WebRTC and Poki Netlib. 
 
 - `npm start` serves the [game](http://127.0.0.1:4173), [In Focus](http://127.0.0.1:4173/demos/models.html), [In Transit](http://127.0.0.1:4173/demos/transit.html#orbit-break/jump-gate), [Light Lab](http://127.0.0.1:4173/demos/lighting.html), [v09 comparison](http://127.0.0.1:4173/demos/orbit.html#blind) and [replay archive](http://127.0.0.1:4173/demos/) on loopback.
 - `npm test` checks combat, replays, rollback, room handshakes, audio timing, 3D attachments, moving joints, stage transitions and the model catalog without using the network.
-- `npm run site` prepares the playable web build in `build/site`. Include `-- --demo` for the v15 player, then run `npm run archivecheck -- --site` to check it. `npm run netlib` rebuilds the pinned browser library after `npm install`.
+- `npm run site` prepares the playable web build in `build/site`. Include `-- --demo` for the v16 and v15 player, then run `npm run archivecheck -- --site` to check it. `npm run netlib` rebuilds the pinned browser library after `npm install`.
 - `npm run onlinecheck -- --public --full` plays through the deployed game with two isolated browser sessions and checks that a third player cannot enter. [More network checks](ONLINE.md#verification).
+- `npm run demo -- --showtime --review` renders a private 1080p60 preview. Omit `--review` to publish the next free number in the local archive.
 - `npm run demo -- --online` records a fresh numbered *Link Up* from the v15 matches. Add `--review` to render without publishing.
 - `npm run balance` runs 3,000 CPU matches with the teams switching sides. Use `npm run balance -- 100` for a shorter 100-pair run. The output compares team and lead win rates under CPU play.
-- `npm run art` rebuilds the v06 atlases, portraits, cover and stage textures from the archived sources.
+- `npm run art` rebuilds the fighter atlases, portraits, cover, pixel effects and archive textures from the archived sources.
 - `npm run build` regenerates the standalone game and model viewer, comparison pages, searchable part list, audio indexes and offline source caches.
 - `npm run inventory` rebuilds the [mesh tables](docs/meshes.md) from the actual render batches. Add `-- --check` to check them without writing.
 - `npm run attachments` looks for detached parts in 544 poses. The final control test deliberately moves one fang in memory and verifies that the detector finds it.
 - `npm run skincheck -- --portable` reads the posed vertices and normals back from WebGL 2 and checks for collapsed or inverted triangles.
-- `npm run modelbook` renders the eight illustrated [model sheets](docs/models-v13) and a [comparison sheet](docs/models-v13/overview.webp). Use `-- --overview` for just the comparison.
-- `npm run modelmap` checks that all 512 links frame their target in the depth buffer. Add `-- --posters` to rebuild the highlighted thumbnails. Use `-- --write` to choose new views and update the map, then rerun `npm run inventory`.
+- `npm run modelbook` renders the eight illustrated [model sheets](docs/models-v16) and a [comparison sheet](docs/models-v16/overview.webp). Use `-- --overview` for just the comparison.
+- `npm run modelmap` checks that all 519 links frame their target in the depth buffer. Add `-- --posters` to rebuild the highlighted thumbnails. Use `-- --write` to choose new views and update the map, then rerun `npm run inventory`.
 - `npm run modelcheck` checks all 104 cameras, picking, occlusion, direct links, keyboard and simulated controller input, search, layout and image export. Run `npm run modelcheck -- --portable` to exercise the single-file viewer offline. Add `-- --posters` to the source check to rebuild the viewer thumbnails and paired Hadal Lift stills, then run `npm run build` to update the download.
 - `node tools/modelstrip.cjs build/hadal.webp` renders the nine-second v12 and v13 comparison above at 30 fps. Choose a new path for each export.
 - `npm run demo -- --pair` records a numbered *Double Take* and `npm run demo -- --focus` records *In Focus*. Add `--review` for a private cut in a fresh capture directory. Use `--pair --proof --edges` to check both ends of each shot.
 - For browser tests and recording, run `npm install` and `npx playwright install chromium` or set `CHROME_BIN` to an installed Chromium executable. Run `npm run smoke` or `npm run smoke -- --portable` for the standalone build.
 - `npm run devices` checks virtual gamepads and touch input in three emulated phone sizes. Add `-- --portable` to check the standalone build.
 - `npm run soundcheck` checks audio decoding, loop lengths, the jukebox, mixer, browser storage and pause transitions. Add `-- --portable` to check the standalone game.
-- `npm run worldcheck` exercises the animated layers, camera limits, all 32 chapters, reduced motion and saved sightings. Add `-- --portable` to test the standalone build. `npm run stagebook` renders both illustrated stage guides and the [fight camera sheet](docs/models-v13/fights.webp) from the built game. Add `-- --fights` to render just the fights.
+- `npm run worldcheck` exercises the animated layers, camera limits, all 32 chapters, reduced motion and saved sightings. Add `-- --portable` to test the standalone build. `npm run stagebook` renders both illustrated stage guides and the [fight camera sheet](docs/models-v16/fights.webp) from the built game. Add `-- --fights` to render just the fights.
 - `npm run transitioncheck -- --portable --compare` measures adjacent frames against the v11 stages. Use `--reel` for the v12 match clocks, `--stress` for early knockouts and moving cameras or `--long` to follow the late loops and repeat visitors for two minutes per arena. `--low`, `--classic` and `--vector` exercise the other settings. `--out report.json` writes the measurements.
 - `npm run transitcheck -- --portable` checks the controls, cue timing, visitor entrances and exits and the side-by-side player. `npm run stagepace -- --portable --transit` times the same eight fights with fighters and sound on. Add `--sizes` for [chapter timings at 720p, 1080p and 1440p](STAGES.md#model-performance). Add `--probe` to investigate long gaps between frames, or `--window` to run in a muted desktop window.
 - `node tools/transitstrip.cjs build/gate.webp` renders a five-second animated preview at 30 fps, with v11 on the left and v12 on the right. Use `node tools/transitstrip.cjs build/leviathan.webp --fight` for the knockout on Hadal Lift. Choose a new file for each export.
 - `npm run demo -- --transit` records a new numbered reel from the [v12 match events](demos/transit-events.js).
-- `npm run pixelcheck` checks the sprite sheets and samples every special, hyper and team lead in both directions and at two zoom levels. It also isolates the 32 special effects and checks the framing of all 56 guide examples. Use `-- --portable` for the standalone file.
+- `npm run pixelcheck` checks the sprite sheets and samples every special, hyper and team lead in both directions and at two zoom levels. It also isolates the 56 special effects and checks the framing of all 96 guide examples. Use `-- --portable` for the standalone file.
 - `npm run orbitcheck` tests WebGL 2, context recovery and the fallback. Add `-- --portable --bench --sizes` to time both modes at 720p, 1080p and 1440p. Use `-- --portable --pace` for frame pacing through the full 1440p replay or `-- --local` for the extracted source over `file://`.
 - `npm run lightcheck` checks the lighting buffers, pixel grid, matched views, constrained devices, replay transport and movable light. `npm run stagepace -- --portable --sizes` times live CPU fights at three display sizes.
 - `npm run viewcheck` checks the historical v09 comparison from disk and over HTTP. Use a browser with WebGL 2, H.264 and AAC support.
@@ -270,5 +286,7 @@ Local play works offline. [Online rooms](ONLINE.md) use WebRTC and Poki Netlib. 
 - With FFmpeg and FFprobe on the path, `npm run demo` records a new numbered *Second Wind*. Add `-- --spectrum` to render *Full Spectrum* in a WebGL 2 browser, `-- --groove` for *In the Groove*, `-- --living` for the *Living Arenas* edit, `-- --classic` for the 104-second layout or `-- --remix` to publish a new audio mix using a previous *Arcade Mix* picture. All edits use the current engine and audio. Existing MP4s are preserved.
 - `npm run demo -- --proof` captures one still per second. `npm run demo -- --listen` renders a stereo WAV. Set `CAPTURE_DIR` to redirect intermediate files. The recorder refreshes the archive on publication. `npm run library` reindexes the movies, fills missing posters and extracts the [In Transit soundtrack](demos/audio/v12.m4a) directly from the movie for faster seeking. `npm run archivecheck` needs a browser with H.264 and AAC support.
 - See [AUDIO.md](AUDIO.md) for optional offline audio tools, [ART.md](ART.md) for the original artwork, [the stage art catalog](docs/stage-prompts.md) and [Full Spectrum art](docs/evolution-art.md) for source prompts and paths. Fonts include their Open Font License files in `assets/fonts`.
+- `node tools/commands.cjs` rebuilds the [move guide](docs/moves.md). Add `--check` to detect a stale list.
+- `node tools/homecheck.cjs`, `node tools/controlcheck.cjs` and `node tools/broadcastcheck.cjs` verify the title, controller maps, rumble events and TV feed. Each accepts `--portable`.
 
-The game uses a 60 Hz simulation with buffered inputs. An ordinary keyboard may drop certain simultaneous keys when two people share it. Gamepads avoid this hardware limitation. This is a local game without online matchmaking.
+The game uses a 60 Hz simulation with buffered inputs. An ordinary keyboard may drop certain simultaneous keys when two people share it. Gamepads avoid this hardware limitation. Online play uses private invitations. There is no public matchmaking queue.

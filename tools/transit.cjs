@@ -1,6 +1,7 @@
 // In Transit. No cuts within an arena. The two layers at an edit are
 // live projections covering different sides of a moving diagonal edge.
 for(const name of ['data','engine','cues'])require('../src/'+name+'.js')
+require('../demos/v15-rules.js')
 require('../demos/transit-events.js')
 require('../demos/transit-replay.js')
 const {frames,chart}=Riot.transitReplay

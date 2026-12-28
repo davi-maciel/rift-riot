@@ -120,7 +120,7 @@
       const lift=s<4||low?0:[
         1.09*sin(t*2.56)+.21*sin(t*7.23)-1.62*heave,
         2.28*sin(t*1.47)+.29*sin(t*3.78)+1.16*heave,
-        .74*sin(t*5.16)+.16*sin(t*9.17),
+        1.13*sin(t*1.83)+.27*sin(t*3.9)+2.32*heave,
         1.38*sin(t*1.58)+this.warp()*(2.11*sin(this.leg*2*PI)+.32*sin(t*5.14))
       ][s-4]
       this.ox=sin(tick*3.2)*shake
@@ -248,7 +248,7 @@
         c.lineTo(x+dx-a,y+dy-b);c.lineTo(x+dx+a,y+dy+b);c.fill()
       }
       c.save()
-      for(let i=0;i<({1:11,2:28,3:8,4:13,5:11,6:24}[s]||0);i++){
+      for(let i=0;i<({1:11,2:28,3:8,4:13,5:11,6:18}[s]||0);i++){
         const u=hash(i+7),a=hash(i+371),v=mod(i*29.3+t*(18+35*u),410)
         let x=mod(i*251.2+t*(15+14*a),720)-40
         if(s===1||s===3){
@@ -266,7 +266,9 @@
           c.arc(cx,cy,r+.4,0,2*PI);c.moveTo(cx+r-.4,cy)
           c.arc(cx,cy,r-.4,0,2*PI);c.fill('evenodd')
         }else{
-          trail(x,382-v,2*u,-5*u,.5+u,'#ffc560be')
+          c.save();c.translate(x+12*cos(t*1.76+i),v-30)
+          c.rotate(i*1.8+t*(1.58+a));c.fillStyle=['#ffd687be','#72ffedb5','#f55898a8'][i%3]
+          c.fillRect(-1.5,-1.3,1.1+1.7*u,.36+1.3*Math.abs(cos(t*2.1+i)));c.restore()
         }
       }
       c.restore()
@@ -278,7 +280,7 @@
     const canvas=document.createElement('canvas')
     canvas.width=768;canvas.height=432
     const p=new R.Paint(canvas.getContext('2d',{alpha:false}),images)
-    const times=[3.38,6.68,55,32.4,27.32,5.2,30.2,54.2]
+    const times=[3.38,6.68,55,32.4,27.32,5.2,54.1,54.2]
     const result={}
     for(const {id} of stages){
       const view=viewStage(id,times[id],times[id],-1,true)

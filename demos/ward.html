@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090820">
+<title>Ward TV • Neon Ward • Rift Riot</title>
+<link rel="icon" href="assets/icon.png">
+<link rel="stylesheet" href="demos/ward.css">
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="open" viewBox="0 0 24 24"><path d="M4 20 20 4M6 4h14v14"/></symbol>
+  <symbol id="zoom" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></symbol>
+  <symbol id="exit" viewBox="0 0 24 24"><path d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/></symbol>
+  <symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M6 4h4v16H6zm8 0h4v16h-4z" fill="currentColor"/></symbol>
+  <symbol id="playIcon" viewBox="0 0 24 24"><path d="M6 3v18l15-9z" fill="currentColor"/></symbol>
+  <symbol id="skip" viewBox="0 0 24 24"><path d="M4 5v14l11-7z" fill="currentColor"/><path d="M19 5v14"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="cycle" viewBox="0 0 24 24"><path d="M3 7h17l-4-4M21 17H4l4 4"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+  <symbol id="signal" viewBox="0 0 24 24"><path d="M3 15v5m6-10v10m6-14v14m6-18v18"/></symbol>
+</svg>
+<main>
+  <header>
+    <a href="index.html" aria-label="Rift Riot main menu"><img src="assets/logo.png" alt="Rift Riot"></a>
+    <h1>Ward <em>TV</em></h1>
+    <a class="launch" href="index.html#ward">Play Neon Ward <svg><use href="#open"/></svg></a>
+  </header>
+  <div class="intro">
+    <h2>Choose a broadcast</h2>
+    <p>Pick the look for the big screen in Neon Ward.</p>
+  </div>
+  <section class="monitors" aria-label="Broadcast styles"></section>
+  <div class="transport" role="group" aria-label="Playback">
+    <button id="play" title="Pause or play (Space)" aria-label="Pause"><svg><use href="#pauseIcon"/></svg></button>
+    <button id="prev" title="Previous frame (←)" aria-label="Previous frame"><svg><use href="#skip"/></svg></button>
+    <button id="next" title="Next frame (→)" aria-label="Next frame"><svg><use href="#skip"/></svg></button>
+    <input type="range" id="seek" aria-label="Replay frame" min="0" value="0" max="120">
+    <output for="seek" id="frame" aria-live="off">000 / 120</output>
+    <button id="speed" title="Change playback speed">1×</button>
+  </div>
+  <div class="setup">
+    <section class="roster">
+      <div class="heading">
+        <h2>Matchup</h2>
+        <button id="swap" aria-label="Swap fighters" title="Swap fighters"><svg><use href="#cycle"/></svg> Swap</button>
+      </div>
+      <div class="versus">
+        <label class="p1">
+          <img alt=""><span>1P</span><select id="left" aria-label="Player one"></select>
+          <svg><use href="#down"/></svg>
+        </label>
+        <b>VS</b>
+        <label class="p2">
+          <img alt=""><span>2P</span><select id="right" aria-label="Player two"></select>
+          <svg><use href="#down"/></svg>
+        </label>
+      </div>
+    </section>
+    <section class="moves">
+      <div class="heading">
+        <h2>Moves</h2>
+        <label id="power" hidden><input type="checkbox"> Heavy</label>
+      </div>
+      <div id="moves" role="group" aria-label="Player one moves"></div>
+    </section>
+  </div>
+  <div id="loader" role="status">
+    <div><svg><use href="#signal"/></svg><strong>Tuning in</strong><div><i></i></div></div>
+  </div>
+  <output id="status" class="sr-only" aria-live="polite"></output>
+</main>
+<template id="screen">
+  <article>
+    <button class="tune" aria-pressed="false">
+      <span class="channel"><small></small><strong></strong></span>
+      <canvas width="320" height="144"></canvas>
+      <span class="legend"><span></span><b><svg><use href="#check"/></svg><span></span></b></span>
+    </button>
+    <button class="expand" aria-expanded="false"><svg><use href="#zoom"/></svg></button>
+  </article>
+</template>
+<script src="src/data.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/preview.js"></script>
+<script src="src/paint.js"></script>
+<script src="src/pixels.js"></script>
+<script src="src/finishers.js"></script>
+<script src="src/telecast.js"></script>
+<script src="src/broadcast.js"></script>
+<script src="src/load.js"></script>
+<script src="demos/ward.js"></script>
+</body>
+</html>

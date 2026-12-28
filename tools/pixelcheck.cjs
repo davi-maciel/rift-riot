@@ -1,5 +1,5 @@
 // Check the real sprites and compositor, without pixel-diffing fonts or a sky
-// that may vary with browser color management. Covers all 32 skills, eight
+// that may vary with browser color management. Covers all 56 skills, 24
 // hypers, both facing directions and the wider lens at super jump height.
 const assert=require('node:assert/strict')
 const path=require('node:path'),{pathToFileURL}=require('node:url')
@@ -49,6 +49,7 @@ async function assets(){
   }
   await check('effects',4,12,88,88,6)
   await check('signatures',4,8,144,144,176)
+  await check('hypers',4,4,128,128,256)
   await check('cutin',4,2,216,216,256)
   for(const f of Riot.fighters){
     const name=f.name.toLowerCase()
@@ -86,22 +87,32 @@ async function verify(){
       let samples=0
       for(const {id} of fighters)for(const side of [0,1]){
         const team=[id,(id+1)%8,(id+2)%8],opponent=[(id+4)%8,(id+5)%8,(id+6)%8]
-        const forward=side?B.left:B.right,back=side?B.right:B.left
-        for(const b of [B.skill,B.skill|forward,B.skill|B.down,B.skill|back,B.hyper,B.hyper|B.down]){
+        // Use the authored distance and starting jump, then feed the
+        // mirrored cabinet commands into a fresh match on each side.
+        for(const entry of Riot.guideMoves[id].slice(1)){
+          const {move,code,row}=entry
+          const preview=new Riot.MovePreview(id,row)
           const g=new Match({p1:side?opponent:team,p2:side?team:opponent,training:true,skip:true})
-          const gap=b===B.skill?271:116
-          g.point(0).x=480-gap/2;g.point(1).x=480+gap/2
+          g.point(0).x=preview.game.point(0).x;g.point(1).x=preview.game.point(1).x
+          const presses=code?Riot.motionSequence(code,false,side?-1:1):entry.inputs
+          const step=(self=0,other=0)=>g.step(side?other:self,side?self:other)
           const f=g.point(side)
-          g.step(side?0:b,side?b:0)
-          const key=g.teams[side].lastMove.id
+          for(let i=0;i<=preview.fireAt;i++){
+            step(i===0&&move.airOnly?B.up:presses[i-preview.fireAt+presses.length-1])
+          }
+          step()
+          const key=g.teams[side].lastMove?.id
+          if(key!==move.id)throw Error('Expected '+move.id+' for side '+side+', got '+key)
           if(key!=='trinity')moves.add(key)
-          let drew=false
+          let drew=false,cutIn=false
           for(let i=0;i<142;i++){
             if(g.cinema?.left===18){
               p.begin(g.tick);p.fight(g)
               if(!p.bannerLayer)throw Error('No pixel cut-in for '+key)
+              cutIn=true
             }
-            if(active(f.action)&&f.action.t-f.action.m.start===(key==='trinity'?21:2)){
+            if(active(f.action)&&f.action.t-f.action.m.start>=(key==='trinity'?21:2)){
+              if(move.cost&&!cutIn)throw Error('Missing cinematic for '+key)
               g.camera.zoom=side?.7345:1
               p.begin(g.tick);p.fight(g)
               if(p.actionLayer.canvas.width!==640||p.actionLayer.canvas.height!==360)throw Error('Unexpected action layer size')
@@ -117,14 +128,14 @@ async function verify(){
               drew=true;samples++
               break
             }
-            g.step()
+            step(0,i===0&&(move.counter||move.parry)?B.hp:0)
           }
           if(!drew)throw Error('Missing active pose for '+key)
         }
       }
       return {samples,techniques:moves.size,signatures:crests.size}
     })
-    assert.deepEqual(result,{samples:96,techniques:40,signatures:8})
+    assert.deepEqual(result,{samples:176,techniques:80,signatures:8})
     console.log('Pixel-aligned combat in both directions',result)
     const guide=await page.evaluate(()=>{
       // Look at the actual opaque outline of each cel, including the extended
@@ -149,7 +160,7 @@ async function verify(){
         return [min,max]
       }
       let examples=0
-      for(const {id} of Riot.fighters)for(let row=0;row<7;row++){
+      for(const {id} of Riot.fighters)for(let row=0;row<Riot.guideMoves[id].length;row++){
         const v=new Riot.MovePreview(id,row),m=v.entry.move
         let drew=false
         while(!v.hold&&v.game.tick<290){
@@ -186,7 +197,7 @@ async function verify(){
       }
       return {examples,effects:effects.size}
     })
-    assert.deepEqual(guide,{examples:56,effects:32})
+    assert.deepEqual(guide,{examples:96,effects:56})
     console.log('Guide framing and isolated special art',guide)
     // The check above reads a fixed capture surface. Also verify what a
     // player sees after the browser has composited a real, resizable tab.

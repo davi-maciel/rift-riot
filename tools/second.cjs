@@ -2,8 +2,8 @@
 // the exact same inputs behind the clean camera so the scenery never resets.
 require('../src/data.js')
 require('../src/engine.js')
-require('../src/bot.js')
-const {Match,Bot}=Riot
+require('../demos/v15-rules.js')
+const {Match,Bot,encoreAt}=Riot.v15
 // stage, bpm, bars, offset in bars, teams, seed
 const order=[
   [5,114,8,16,[1,6,3],[0,4,5],5],
@@ -39,7 +39,7 @@ function match(ch,seed=ch.seed,decider=false){
     if(first===null&&decider&&game.winner!==null)first=i-154
     if(first===null&&!decider&&game.scene.firstDown!==null)first=i-142
     if(game.done||first!==null&&i+1>=first+(decider?ch.finish-ch.end:length))break
-    if(!decider&&first===null&&game.tick>Riot.encoreAt*60)break
+    if(!decider&&first===null&&game.tick>encoreAt*60)break
   }
   return {...config,sequence,first,won:game.winner,encore:game.scene.encore}
 }
@@ -59,7 +59,7 @@ function install({fights,frames}){
   a.mode=2;a.watching=false
   function run(rec,n,quiet){
     if(n===0){
-      a.game=new Riot.Match(rec)
+      a.game=new Riot.v15.Match(rec)
       for(let i=0;i<rec.first;i++)a.game.step(...rec.sequence[i])
     }
     a.game.step(...rec.sequence[rec.first+n])

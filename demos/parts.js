@@ -6,7 +6,7 @@ globalThis.Riot.study.parts={
   },
   "bridge": {
     "title": "Suspension bridge",
-    "note": "Pier bases, towers, spans, catenaries, suspenders, lamps, traffic."
+    "note": "Pier bases, towers, spans, catenaries, suspenders and lamps. Follow the brake lights as the traffic bunches near the towers and spreads out again."
   },
   "railway": {
     "title": "Railway",
@@ -14,15 +14,15 @@ globalThis.Riot.study.parts={
   },
   "trains": {
     "title": "Trains",
-    "note": "Both liveries and directions, noses, cab glass, lights, doors, windows, chassis, bogies, axles, wheels and couplers. Shared with Neon Ward and Furnace Rush."
+    "note": "Cab glass, lights, doors, windows, chassis, bogies, axles, wheels and couplers. The local slows at the station. The express picks up speed. The same trains run over Neon Ward."
   },
   "harbor": {
     "title": "Harbor",
-    "note": "Channel surface, wake, foam, ferry and paddle steamer, hulls, glazing, rails, paddle, stacks, smoke, flags, curtains, marquee, cornet, keyboard, pianist, conductor and baton."
+    "note": "Wakes, foam, ferry and paddle steamer, glazing, rails, paddle, stacks, smoke, flags, curtains and marquee. The hull pitches with the swell. The pianist, cornet player and conductor keep time on deck."
   },
   "flight": {
     "title": "Flight",
-    "note": "Gulls, racing monoplane, regular airship and hit-count blimp, suspension and gondola, lettering, fins, propellers, pilot."
+    "note": "Gulls, racing monoplane, regular airship and hit-count blimp with suspension, gondola, lettering, fins, propellers and pilot. The blimp slows to show the score."
   },
   "platform": {
     "title": "Platform",
@@ -38,7 +38,7 @@ globalThis.Riot.study.parts={
   },
   "comet": {
     "title": "Racing monoplane",
-    "note": "Monoplane canopy, spinner, propeller, wingtip lights, exhaust stubs and banking surfaces."
+    "note": "Canopy, spinner, propeller, wingtip lights, exhaust stubs and banking surfaces. On the next pass the pilot descends before pulling up."
   },
   "blue": {
     "title": "Blue express",
@@ -58,7 +58,7 @@ globalThis.Riot.study.parts={
   },
   "pilgrimage": {
     "title": "Pilgrimage",
-    "note": "Ridges, rock shelves, foliage, bridge and approaches, walking pilgrims, hand-carried paper lanterns, lake, slate spring beds, falls, foam and spray."
+    "note": "Ridges, rock shelves, foliage, bridge and approaches, walking pilgrims, hand-carried paper lanterns, lake, slate spring beds, falls, foam and spray. Steps shorten uphill."
   },
   "torii": {
     "title": "Torii",
@@ -70,7 +70,7 @@ globalThis.Riot.study.parts={
   },
   "fox": {
     "title": "Shrine fox",
-    "note": "Three individual tails, hind and front legs, feet, chest, mask, ears, muzzle, stepping turn, three landing plates, rail contact and leaps."
+    "note": "The fox crouches before takeoff and tucks its paws in flight. Three tails follow the turn. Check the mask, ears, muzzle, chest, hind legs, forelegs and contact with all three landing plates."
   },
   "procession": {
     "title": "Procession",
@@ -78,11 +78,11 @@ globalThis.Riot.study.parts={
   },
   "koi": {
     "title": "Koi",
-    "note": "Body, gills, fins, eyes, tails, breaching, pearl wake and splashes."
+    "note": "Two schools take turns breaching. The tails drive the roll, then the fish reenter in small groups. Look for gills, eyes, flexing fins, pearl wakes and staggered splashes."
   },
   "dragon": {
     "title": "River dragon",
-    "note": "Head, antlers, muzzle and whiskers, eyes, mane, spine, body, fins, tail, pearl and trail."
+    "note": "The body follows the head through a climb and a corkscrew. Look for antlers, moving jaw, whiskers, eyes, mane, fins, tail, pearl and trail."
   },
   "terrace": {
     "title": "Terrace",
@@ -118,15 +118,15 @@ globalThis.Riot.study.parts={
   },
   "traffic": {
     "title": "Traffic",
-    "note": "Street racers, taxi and patrol car bodies, glass, mirrors, trim, spoilers, wheels, tires, headlights, taillights, roof equipment and sirens."
+    "note": "The lead driver brakes and changes lanes before the interceptor follows. Check the glass, mirrors, trim, spoilers, wheels, tires, headlights, taillights, roof gear and sirens."
   },
   "delivery": {
     "title": "Delivery",
-    "note": "Scooter wheels, fork, frame, lamp, exhaust, luggage, rider, helmet, scarf, cat passenger, motion effects."
+    "note": "The courier looks into the turn and accelerates past the traffic. Follow the front fork, wheels, frame, light, exhaust, luggage, helmet, scarf and cat passenger."
   },
   "broadcast": {
     "title": "Live broadcast",
-    "note": "Suspension, screen casing, ticker, health bars, hit counter, projected puppets, fighters' silhouettes, attacks and sparks."
+    "note": "Suspended screen, casing and ticker. The TV follows the live fighters, assists, projectiles, shadows and hits with its own camera, colors and health bars."
   },
   "road": {
     "title": "Road",
@@ -138,7 +138,7 @@ globalThis.Riot.study.parts={
   },
   "cab": {
     "title": "Air taxi",
-    "note": "Taxi roof sign, checker stripe, swiveling thrust fans and lift jets."
+    "note": "Taxi roof sign, checker stripe and jets. The twin fans tilt for a low approach, a hover or a climbing departure."
   },
   "ramen": {
     "title": "Noodle bar",
@@ -158,7 +158,7 @@ globalThis.Riot.study.parts={
   },
   "islands": {
     "title": "Floating islands",
-    "note": "Stone overhangs, soil, distant and near greenery, palms, leaf veins, vines, roots, streams."
+    "note": "Stone overhangs, soil, greenery, palms, leaf veins, vines, roots and streams. Watch the trees and rocks settle together as the island drifts."
   },
   "basin": {
     "title": "Basin",
@@ -166,19 +166,19 @@ globalThis.Riot.study.parts={
   },
   "titan": {
     "title": "Titan",
-    "note": "Submerged shell, crown, masonry, face plates, jaw, eyes, gemstone, ear mechanisms, neck, shoulders, trailing foliage, water runoff."
+    "note": "Submerged shoulders, neck, crown, carved brow, hinged jaw, cheek plates, bronze inlays, eyes, gemstone and temple mechanisms. Vines and runoff trail the rising stone."
   },
   "offering": {
     "title": "Offering",
-    "note": "Stone forearm, wrist and cuff, thumb, hinges, finger segments, palm, floating gem, rotating rings, mountings, light."
+    "note": "The guardian bows over an open left hand. Trace the forearm, wrist, cuff, hinged thumb and fingers to the palm. Three rings turn independently around a floating crystal above its socket."
   },
   "parrots": {
     "title": "Parrots",
-    "note": "Each plumage pattern, face, beak, body, wing coverts and primaries, tail feathers and feet."
+    "note": "The red scout climbs, the blue macaw skims the water and the green one dives into a bank. Compare their beaks, bodies, wing coverts, primaries, tails and feet."
   },
   "technician": {
     "title": "Field technician",
-    "note": "Suspension, vine leaves, grip, pack, pith helmet, headlamp, visor, torso, arms, tool and boots."
+    "note": "A vine, leaf clusters and a fixed grip support the mechanic. The boots tuck, the pack lags and the free hand signals with a wrench. Look for a pith helmet, headlamp and visor."
   },
   "temple": {
     "title": "Temple",
@@ -190,11 +190,11 @@ globalThis.Riot.study.parts={
   },
   "eyes": {
     "title": "Guardian optics",
-    "note": "Gem settings, carved brows, moving eyes, moss, seams and stone ear mechanisms."
+    "note": "The eyes follow the offering beneath carved brows and moving shutters. Look for the stepped bronze trim, iris, gem settings, moss and seams."
   },
   "fingers": {
     "title": "Wrist & knuckles",
-    "note": "Forearm, wrist, inlaid cuff, rotating finger joints, nail plates and socket clearance."
+    "note": "Separate stone fingers, nail plates and an inlaid cuff. Check the left thumb beyond the index finger and the clearance between the rotating bands and the palm."
   },
   "wings": {
     "title": "Flight feathers",
@@ -218,15 +218,15 @@ globalThis.Riot.study.parts={
   },
   "ace": {
     "title": "Flight",
-    "note": "Flock of gulls, RR airship, gondola, engine, ace plane, cockpit, pilot, wings and propeller."
+    "note": "Gulls alternate flapping, gliding and diving. The RR airship trims its course. The visiting biplane loops above the train with pilot, cockpit, wings, engine and propeller."
   },
   "fleet": {
     "title": "Storm fleet",
-    "note": "Clipper hulls, decks, cabin lights, rigging, sails, masts, exhaust and propulsion."
+    "note": "Three sky clippers bank into different gusts. Follow the masts, rigging, sails, cabin lights, decks, exhaust and propulsion back to each hull."
   },
   "humpbacks": {
     "title": "Humpback and calf",
-    "note": "Flukes, peduncle, body, ventral pleats, head, eyes, mouth, long pectorals, dorsal fin, markings and bank."
+    "note": "A stroke of the flukes starts the dive. The adult banks, coasts and rises to blow. Look for the tail stock, ventral pleats, mouth, eyes, long pectorals, dorsal fin and markings."
   },
   "carriage": {
     "title": "Carriage",
@@ -238,7 +238,7 @@ globalThis.Riot.study.parts={
   },
   "airship": {
     "title": "RR airship",
-    "note": "Airship envelope, ribs, tail fins, cables, gondola and propulsion."
+    "note": "Envelope, ribs, fins, cables, gondola and propulsion. The airship changes trim as it meets the updraft."
   },
   "pleats": {
     "title": "Whale in flight",
@@ -254,27 +254,27 @@ globalThis.Riot.study.parts={
   },
   "angler": {
     "title": "Angler",
-    "note": "Anglerfish body, brows and orbits, eyes, gills, mouth cavity, upper jaw, lower hinge, gums and every fang, lure and bulb, photophores, dorsal, pectorals, caudal fin."
+    "note": "The lure reaches ahead of the fish during the stalk and bends back in the rush. Check the eyes, brows, gills, mouth cavity, jaws, gums, fangs, bulb, photophores and fins."
   },
   "leviathan": {
     "title": "Leviathan",
-    "note": "This giant octopus has eight continuous arms rooted under the mantle. Follow the curls of the tentacles, 256 suckers, webbing, crest, crown jewel, eye sockets, moving eyes and hinged lids."
+    "note": "The Leviathan’s eight tentacles pull in sequence from the web beneath one long mantle. Follow the 256 suckers, pleated fins, ridged crown, armored cheeks, amber eyes and blinking lids."
   },
   "shark": {
     "title": "Whale shark",
-    "note": "Broad head, eyes, mouth, gill slits, spots, flank ridges, fin roots, dorsal fins, pectorals, tail stock and lobes."
+    "note": "The whale shark banks into a glide. A sideways tail stroke follows the bend of the body. Look for eyes, mouth, gill slits, spots, flank ridges, dorsal fins, pectorals and tail lobes."
   },
   "mantas": {
     "title": "Mantas",
-    "note": "Body, wings, cephalic fins, eyes, tail and individual stroke."
+    "note": "Three rays dip at different times. Each wing bends from the body to the tip. Look for rolled cephalic fins, eyes and a trailing tail."
   },
   "shoals": {
     "title": "Fish schools",
-    "note": "Both shoals, striped bodies, eyes, fins and animated tails."
+    "note": "One school splits around the reef. Another scatters around the hunt and regroups. The striped fish each have eyes, fins and a moving tail."
   },
   "jellies": {
     "title": "Jellies",
-    "note": "Colored bells, scallops, internal organs, rim, oral arms and trailing filaments."
+    "note": "Each bell contracts to rise, then coasts. Follow the scalloped rim, internal organs, oral arms and trailing filaments."
   },
   "ruins": {
     "title": "Ruins",
@@ -286,11 +286,11 @@ globalThis.Riot.study.parts={
   },
   "sub": {
     "title": "Guest sub",
-    "note": "Submarine pressure hull, fairing, viewport, hatch, periscope, pilot, ballast, sealed bearing, spindle, impeller, five propeller blades and guard, bubbles and searchlight."
+    "note": "The bathyscaphe stops to scan, then accelerates out of its bubble trail. Check the fairing, viewport, hatch, periscope, pilot, ballast, sealed bearing, spindle, impeller and five guarded blades."
   },
   "descent": {
     "title": "Descent",
-    "note": "Moving guide rails, clamps, markers, carriage and pivoting lamps, chimneys, vent plumes and bubbles."
+    "note": "Twin depth gauges start at 75 m and keep the old cable’s 25 m calibration. Watch the clamps, rollers, carriage, pivoting lamps, chimneys, vent plumes and bubbles."
   },
   "lift": {
     "title": "Lift",
@@ -306,63 +306,63 @@ globalThis.Riot.study.parts={
   },
   "suckers": {
     "title": "Arm & suckers",
-    "note": "The Leviathan’s tentacles have two rows of suction cups each. Look for curled tips and the bioluminescent stripe."
+    "note": "Two rows of suction cups sit on the underside of each arm. The cups turn with the inner surface as the tip coils. The luminous stripe follows the outside."
   },
   "rise": {
     "title": "First contact",
-    "note": "The Leviathan’s outer arms rise into view first. All eight tentacles rise on the same body."
+    "note": "The outer arms break the skyline first. A pull travels from the common web to each tip before the mantle emerges above the chimneys."
   },
   "crown": {
     "title": "Mantle & eyes",
-    "note": "Leviathan crest, lens, blinking eyelids, moving pupils and face plates."
+    "note": "The gaze moves before the head. Horizontal pupils and amber irises sit under closing lids. Look for ridges, horns, cheek plates and pleated fins."
   },
-  "works": {
-    "title": "Steelworks",
-    "note": "Mill halls, rooflines, stacks, flues and smoke, blast furnaces, tapping ports, glowing pours, troughs and lava."
+  "canal": {
+    "title": "Grand canal",
+    "note": "Star trails, moon halo, firework trails, reflections, distant quays, copper domes, campaniles, ribs and weathercocks."
   },
-  "transport": {
-    "title": "Transport",
-    "note": "Passing train, overhead conveyor, carriages, chain runs, numbered crucibles, rims, handles and loads."
+  "rower": {
+    "title": "Gondola",
+    "note": "A carved black hull with brass rails, a notched prow, two lamps, turned seat and masked rower. Follow the wrists, oar and wake on each stroke."
   },
-  "tunnel": {
-    "title": "Tunnel",
-    "note": "Entrance panels, ribs and beams, gearing, teeth, webs, shafts and bearings, brackets, pistons, fans, pipes and lamps."
+  "basilica": {
+    "title": "Rose window",
+    "note": "Venetian tracery, lancets, leaded glass, stone pediments, rosette, roof ornaments, rails and heraldic banners."
   },
-  "caldera": {
-    "title": "Caldera",
-    "note": "Peaks, crater, lava streams, eruption, ejecta, ash, smoke and sparks."
+  "arcade": {
+    "title": "Bridge vaults",
+    "note": "The ashlar, vault and gold mouldings share one arch. A hinged lantern hangs from the keystone between two columns."
   },
-  "forge": {
-    "title": "Forge",
-    "note": "Transition lips, hazard markings, columns, screw drives, gears, hammer head, guides, jaws, anvil, steel and impact."
+  "gallery": {
+    "title": "Opera boxes",
+    "note": "Masked spectators hold fans or clap in reply to the fight. Each box has a suspended lamp, curtains, columns and a carved front."
   },
-  "firebird": {
-    "title": "Firebird",
-    "note": "Phoenix beak, eyes, head crest, body, hinged hocks, trailing feet, curled talons, wings, layered coverts and primary feathers, eyespots, luminous tail feathers and fiery wake."
+  "murano": {
+    "title": "Chandelier",
+    "note": "A brass suspension, scrolling arms, crystal pendants, rotating facets and candle cups against a velvet swag."
   },
-  "welder": {
-    "title": "Welder",
-    "note": "Four ducted fans, frame, lamp, swinging harness, helmet, visor, joints, gripper, torch and spark shower."
+  "orologio": {
+    "title": "Midnight clock",
+    "note": "The gilt bezel surrounds a midnight dial with minute markers, a central bearing and two hands. The clock rises to reveal the organ."
   },
-  "plates": {
-    "title": "Platform",
-    "note": "Heat-resistant plates, vents, glowing slots, hazard stripes, lamps, bars, grilles, fasteners, apron."
+  "gondolier": {
+    "title": "Masked gondolier",
+    "note": "A winged gondola flies in, dips toward the balcony and climbs away. Watch the feather on the boatman’s hat move independently of his mask."
   },
-  "embers": {
-    "title": "Environment",
-    "note": "Smoke, embers, heat haze, reflections and impact light."
+  "ballroom": {
+    "title": "Marble ballroom",
+    "note": "Book-matched marble, compass rose, gilt tile corners, bevelled inlay, running lights, vase lamps and side panels."
   },
-  "threads": {
-    "title": "Twin screws",
-    "note": "Helical screw threads, follower blocks, collar, safety guards and meshing gears."
+  "pavone": {
+    "title": "Clockwork peacock",
+    "note": "The automaton rises on a gilded float. Two trains spread above a pair of articulated wings. A shower of foil follows the chime."
   },
-  "steel": {
-    "title": "Impact",
-    "note": "Power hammer, closing die, hot billet, contact flash, anvil and rebound."
+  "regalia": {
+    "title": "Crown and mask",
+    "note": "A flexible segmented neck, hinged beak, jewelled crest, blinking eyelid, brow and enamel cheek turn in response to a hit."
   },
-  "engagement": {
-    "title": "Gear teeth",
-    "note": "Follow a large drive gear and the smaller pinion above it to see how their teeth mesh."
+  "ocelli": {
+    "title": "Peacock eyes",
+    "note": "The two tiers of plumes share a hinge. Brass shafts support the curved vanes, jewel pupils, fine herringbone ridges and iridescent eyes."
   },
   "gantry": {
     "title": "Launch",
@@ -374,23 +374,23 @@ globalThis.Riot.study.parts={
   },
   "racers": {
     "title": "Racers",
-    "note": "Fuselage, cockpit, wings and fins, nacelles, markings, thrusters and ion trails, formation flight."
+    "note": "Cockpits, wings, fins, nacelles, markings, thrusters and trails. One ship skims the rim, a second dives and the third rolls through. They exchange lines on the next lap."
   },
   "aurora": {
     "title": "Aurora",
-    "note": "Cruiser hull plating, keel, superstructure, decks, windows, signage, panels, towers, nacelles, stabilizing fins, drives and exhaust."
+    "note": "The liner banks as the escorts split. Trace the hull plating, keel, decks, windows, signage, towers, nacelles and stabilizers to the drives and exhaust."
   },
   "satellite": {
     "title": "Satellite",
-    "note": "Core, instruments, antenna, solar arrays, struts and hinges."
+    "note": "Core, instruments, antenna, solar arrays, struts and hinges. The panels adjust as the satellite corrects its course."
   },
   "rocks": {
     "title": "Debris",
-    "note": "Individual tumbling asteroid bodies, craters, lips, facets, pull and streaks."
+    "note": "Each cratered rock tumbles on its own inclined path before the horizon pulls it in. Watch the crater lips, facets and streaks."
   },
   "rescue": {
     "title": "Rescue",
-    "note": "UFO saucer, glass dome, pilot, lower ring, radial hatch, tractor beam, astronaut, visor, life support and articulated limbs."
+    "note": "The pilot matches the astronaut’s drift and holds station for pickup. Check the saucer, canopy, lower ring, iris hatch, tractor beam, visor, life support and articulated limbs."
   },
   "flight-deck": {
     "title": "Flight deck",

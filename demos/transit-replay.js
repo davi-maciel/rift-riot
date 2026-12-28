@@ -2,14 +2,15 @@
 // accelerated clock, combat events, visitor, camera position and light mode.
 'use strict'
 ;((R)=>{
-  const {stages,tracks,shifts,encounter,encoreSound}=R
+  const {stages,shifts,encounter,encoreSound,Match,Scene}=R.v15
+  const {tracks}=R
   let cursor=0
   const sections=R.transitEvents.map(({stage,entry,length,bars,from,to,actions})=>{
     const start=cursor,clip=stages[stage]
     cursor+=length
     if(stage===stages.length-1)cursor=Math.ceil(cursor/3)*3
     const {bpm}=tracks.find(t=>t.id===String(stage))
-    const scene=new R.Scene(stage),marks=[],rows=[]
+    const scene=new Scene(stage),marks=[],rows=[]
     let action=0
     const [a,b]=shifts[stage]
     for(let tick=1;tick<entry+cursor-start;tick++){
@@ -44,7 +45,7 @@
       // requires rebuilding this short encounter, never the whole reel.
       const data=R.transitEvents[g.stage]
       if(!match||match.stage!==g.stage||match.tick>g.tick){
-        match=new R.Match(data.match)
+        match=new Match(data.match)
         change=0
       }
       while(match.tick<g.tick){

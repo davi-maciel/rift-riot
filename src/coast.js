@@ -157,15 +157,15 @@
       s.box(0,4,0,1278,6,18,frame,METAL)
       for(let d of [-1,1]){
         for(let i=0;i<28;i++){
-          const x=mod(i*36+t*(45+8*hash(i+6))*d+hash(i+13)*73,1008)-504
+          const {x,brake}=S.crossings.bridgeCar(t,i,d)
           const y=-2.22,z=5*d,c=i%4===0?0xff9b1b:tint(frame,0x4185b1,hash(i))
           s.cut(x,y,z,8,2.7,4,c,LACQUER)
           s.cut(x,y-1.66,z,4.71,1.91,3.52,i%3?dark:0x789cb0,GLASS)
           // The bridge roadway starts at y=1. Match the tire radius
           // to both lanes even when seen above the foreground rail.
-          for(const axle of [-2.47,2.47])s.put('bar',x+axle,-.23,z,1.23,1.23,4.37,dark)
+          for(const axle of [-2.47,2.47])s.put('bar',x+axle,-.23,z,1.23,1.23,4.37,dark,0,0,0,x/1.23)
           s.dot(x+3.7*d,y,z-2,.84,cream,LAMP)
-          s.dot(x-3.7*d,y,z-2,.74,verm,LAMP)
+          s.dot(x-3.7*d,y,z-2,.67+.28*brake,tint(0xb81325,0xff7831,brake),LAMP)
           if(i%3===0)s.glow(x+3.7*d,y,z-3,5,0xffc789,q*.41)
         }
       }
@@ -336,7 +336,7 @@
     }
     s.box(0,-35.5,0,9,1.35,16,gold,GOLD)
   }
-  function train(s,w,x,y,z,count=5,size=1,blue=false,dir=1){
+  function train(s,w,x,y,z,count=5,size=1,blue=false,dir=1,speed=1){
     const body=blue?0x194ca7:0xc02422,trim=blue?0x80c9ff:0xfab131,light=blue?0x5aefff:0xffb854
     for(let i=0;i<count;i++){
       const u=x-dir*(i+.5)*260*size
@@ -345,7 +345,8 @@
       s.at(u,y,z,()=>s.group(0,0,0,()=>{
         // Wheel centres follow the rail. Only the suspended car body
         // moves relative to the bogies. The pickup shoe stays on the wire.
-        const bounce=.37*sin(x*.091+i)
+        const joint=j=>S.crossings.spring(mod((u+(j?79:-79)*size)*dir+143,217),82)
+        const bounce=.38*(joint(0)+joint(1))*speed
         s.group(0,bounce,0,()=>{
           s.put(end?'carriage':'dayCoach',0,0,0,1,1,1,body,STREAM,0,0,0,blue?-size:size)
           if(end)cab(s,w,size,i===0,light,trim)
@@ -441,10 +442,9 @@
         }
       }
     })
-    const service=Math.floor((t+1.3)/17.2),v=mod(t+1.3,17.2)
-    const x=(v-3)*268
+    const {x,v,blue,speed}=S.crossings.railway(t)
     // Each service keeps its livery all the way across the viaduct.
-    train(s,w,x,223,293,6,.9,service%2===1)
+    train(s,w,x,223,293,6,.9,blue,1,speed)
     // Trackside signal gantries on the near line provide lateral motion
     // at the walls while the horizon stays tied to player tracking.
     for(let d of [-1,1]){
@@ -651,7 +651,7 @@
       }
     }
   }
-  function boat(s,t,steamer){
+  function boat(s,t,steamer,engine){
     s.put('packet',0,0,0,1,1,1,steamer?0x622037:0x214c85,MAT.HULL,0,0,0,21)
     s.cut(-2,-21,0,212,4,41,steamer?0xc75832:ivory,LACQUER)
     s.box(0,-22,-20,207,1.26,2,gold,GOLD)
@@ -681,21 +681,21 @@
       }
       S.flag(s,t,12,-94,0,verm,1.6)
       S.flag(s,t+1,100,-22,0,0xf1702a,1.16)
-      wheel(s,t)
+      wheel(s,engine)
       brassBand(s,t)
     }
     for(let i=0;i<25;i++){
-      const a=mod(hash(i)+t*.99,1)
+      const a=mod(hash(i)+engine*.99,1)
       s.light(103-213*hash(i+85)-40*a,-6*a*(1-a)*hash(i+6)-6,-41,2+7*a,.9,0xbde8ff,.52*sin(a*PI))
     }
-    S.foam(s,t,-95,-3,-41,.36)
-    S.foam(s,t,99,-3,-24,.29)
+    S.foam(s,engine,-95,-3,-41,.36)
+    S.foam(s,engine,99,-3,-24,.29)
   }
 
   S.form('skyCab',[[-23,-3,.1,.1],[-18,-1,4.6,4.7],[-11,0,7.3,7.2],[12,0,7.3,7],
     [19,-1,6,5],[22,-3,.2,.2]],13,.68,2)
   S.relief('marquee',[[-.5,-.28],[-.43,-.5],[.43,-.5],[.5,-.28],[.5,.28],[.43,.5],[-.43,.5],[-.5,.28]],.09)
-  function airship(s,t,hero,score){
+  function airship(s,t,hero,score,prop){
     const red=hero?0xcd2f4b:0x6a3674
     S.airbag(s,t,red,hero?0xf4772f:0xedab67,30,true)
     for(let d of [-1,1]){
@@ -726,7 +726,7 @@
     }
     s.disc(-64,0,0,5,11,red,LACQUER,0,PI/2)
     s.disc(-71,0,0,2.52,8,steel,ALLOY,0,PI/2)
-    S.fan(s,t*14,-75,0,0,15,gold,4,0,1.48)
+    S.fan(s,(t+prop)*14,-75,0,0,15,gold,4,0,1.48)
     s.dot(68,0,0,3.14,cream,LAMP)
     if(hero){
       const wave=.06*sin(t*2.9)
@@ -746,7 +746,7 @@
   S.form('comet',[[-42,-1,.1,.1],[-36,-1,2.08,2.2],[-16,-.74,4.22,4.5],
     [9,0,6.61,6.41],[25,.21,6.69,6.54],[32,0,5.76,5.79],[34,0,.1,.1]],15,1,2)
   S.foil('cometWing',[[0,1,10,1.27],[31,-4.1,7,1.17,-2.1],[39,-6,5.23,.9,-2.8],[43,-6.5,2.1,.59,-3.25],[44,-6.8,.02,.02,-3.37]],false,10,2)
-  function plane(s,w){
+  function plane(s,w,flight){
     s.put('comet',0,0,0,1,1,1,ivory,LACQUER)
     s.put('comet',0,0,0,.94,.37,1.044,verm,LACQUER)
     s.put('stabilizer',-31,-1,0,.51,-.59,.41,verm,MAT.WING)
@@ -754,7 +754,7 @@
     s.ring(7,-5,0,6,.72,brass,GOLD,0,PI/2)
     for(let d of [-1,1]){
       s.put('cometWing',11,1,d*2,1,1,d,verm,MAT.WING)
-      s.put('cometWing',-34,-1,d,.51,.37,d*.31,ivory,MAT.WING)
+      s.put('cometWing',-34,-1,d,.51,.37,d*.31,ivory,MAT.WING,0,0,flight.trim)
       s.dot(4,-2.4,45*d,1.41,d<0?0xff343e:0x28f4c2,LAMP)
       s.glow(4,-2.4,45*d,5,d<0?0xff343e:0x28f4c2,.83)
     }
@@ -762,7 +762,7 @@
     s.disc(32,0,0,6.5,7,verm,LACQUER,0,PI/2)
     s.disc(35.5,0,0,6.72,2,brass,GOLD,0,PI/2)
     S.fan(s,w.t*23,38,0,0,14,steel,3,0,-1.57)
-    s.light(-99,0,0,68,1.8,0xffedba,.29)
+    s.light(-99,0,0,68,1.8,0xffedba,.29,flight.pitch)
   }
   S.scenes[0]=(s,w)=>{
     const {t,change:q,air,pan,egg,reveal:b,ending:e}=w
@@ -773,27 +773,27 @@
     skyline(s,w);bridge(s,w)
     S.water(s,w,200,tint(0x613249,0x141b48,q),469)
     fireworks(s,w)
-    const climb=S.glide(.17,.76,w.leg)
-    if(climb<1)s.at(mod(564+t*72,1330)-125,125-38*sin(t*.31)-218*climb,1551,
-      ()=>plane(s,w),1-.24*climb,.49*sin(t*1.85),0,-.12*cos(t*.31)-.45*sin(PI*climb))
-    for(let i=0;i<7;i++){
-      const x=mod(t*28+hash(i+181)*898,898)-125,y=95+sin(i)*12+i*4
-      s.at(x,y,1044,()=>S.gull(s,t,i),.76,.36*sin(i*4+t),.72*cos(i*2+t*.64),.18*cos(i+t))
+    const routes=S.crossings
+    if(w.leg<.76){
+      const a=routes.comet(t,w.leg)
+      s.at(a.x,a.y,a.z,()=>plane(s,w,a),a.size,a.bank,a.yaw,a.pitch)
     }
-    s.at(mod(262+t*44,918)-113,202+1.16*sin(t*3),839,()=>boat(s,t,false),.43,0,.063,.017*sin(t*3))
-    if(b>0)s.at(-218+mod(e,24)*71,203+sin(t*2)*1.4,661,()=>boat(s,t,true),.96,0,.015,.012*sin(t*2))
+    for(let i=0;i<7;i++){
+      const a=routes.gull(t,i)
+      s.at(a.x,a.y,a.z,()=>S.gull(s,t,i,a),.76,a.bank,a.yaw,a.pitch)
+    }
+    for(const steamer of b>0?[false,true]:[false]){
+      const v=routes.boat(t,e,steamer)
+      s.at(v.x,v.y,v.z,()=>boat(s,t,steamer,v.engine),v.size,0,v.yaw,v.pitch)
+    }
     // The bonus blimp has its own flight path, leaving regular traffic
     // untouched when six hits land during the sunset.
-    const regular=mod(w.travel*32,1114)-162,guest=-181+egg*94
-    // Leave room for the captain when a bonus flight catches up with
-    // the scheduled one. Ease both paths back before either clock wraps.
-    const apart=smooth(.2,2.6,egg)*smooth(11.7,9.1,egg)*smooth(213,103,abs(regular-guest+36))
-      *smooth(-3,2,w.travel)
+    const {regular,guest}=routes.blimps(w.travel,egg)
     if(w.travel>=0){
-      s.at(regular,56+8*sin(t*1.7)-25*apart,1003,()=>airship(s,t,false,0),.65,.06*sin(t),.21*cos(t*.63),.046*sin(t*1.24))
+      s.at(regular.x,regular.y,1003,()=>airship(s,t,false,0,regular.prop),.65,regular.bank,regular.yaw,regular.pitch)
     }
-    if(egg>=0&&egg<11.7)s.at(guest,112+8*sin(t*1.7)+21*apart,382,
-      ()=>airship(s,t,true,w.scene.best),1.08,.06*sin(t),.21*cos(t*.63),.046*sin(t*1.24))
+    if(egg>=0&&egg<11.7)s.at(guest.x,guest.y,382,
+      ()=>airship(s,t,true,w.scene.best,guest.prop*w.motion),1.08,guest.bank,guest.yaw,guest.pitch)
     viaduct(s,w)
   }
 })(globalThis.Riot.Sets)

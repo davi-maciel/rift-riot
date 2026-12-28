@@ -1,0 +1,230 @@
+{
+  "mode": "gpu",
+  "low": false,
+  "stress": true,
+  "reel": false,
+  "long": false,
+  "width": 512,
+  "height": 288,
+  "browser": "159.0.8154.113",
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+  "fps": 60,
+  "sample": [
+    192,
+    108
+  ],
+  "grid": [
+    12,
+    12
+  ],
+  "results": [
+    {
+      "name": "Sunset Line",
+      "windows": [
+        [
+          3,
+          37
+        ]
+      ],
+      "frames": 2041,
+      "peak": {
+        "value": 15.593,
+        "frame": 307
+      },
+      "local": {
+        "value": 64.778,
+        "frame": 1484
+      },
+      "spike": {
+        "value": 2.06,
+        "frame": 887
+      },
+      "localSpike": {
+        "value": 19.498,
+        "frame": 2061
+      }
+    },
+    {
+      "name": "Moonfall",
+      "windows": [
+        [
+          3,
+          37
+        ]
+      ],
+      "frames": 2041,
+      "peak": {
+        "value": 12.314,
+        "frame": 1547
+      },
+      "local": {
+        "value": 68.113,
+        "frame": 1989
+      },
+      "spike": {
+        "value": 1.35,
+        "frame": 1547
+      },
+      "localSpike": {
+        "value": 13.106,
+        "frame": 872
+      }
+    },
+    {
+      "name": "Neon Ward",
+      "windows": [
+        [
+          3,
+          37
+        ]
+      ],
+      "frames": 2041,
+      "peak": {
+        "value": 16.725,
+        "frame": 1150
+      },
+      "local": {
+        "value": 66.681,
+        "frame": 1896
+      },
+      "spike": {
+        "value": 1.401,
+        "frame": 2158
+      },
+      "localSpike": {
+        "value": 32.914,
+        "frame": 1896
+      }
+    },
+    {
+      "name": "Titan Falls",
+      "windows": [
+        [
+          3,
+          37
+        ]
+      ],
+      "frames": 2041,
+      "peak": {
+        "value": 10.51,
+        "frame": 2062
+      },
+      "local": {
+        "value": 52.627,
+        "frame": 805
+      },
+      "spike": {
+        "value": 1.078,
+        "frame": 948
+      },
+      "localSpike": {
+        "value": 15.676,
+        "frame": 1736
+      }
+    },
+    {
+      "name": "Cloud Express",
+      "windows": [
+        [
+          3,
+          37
+        ]
+      ],
+      "frames": 2041,
+      "peak": {
+        "value": 18.315,
+        "frame": 292
+      },
+      "local": {
+        "value": 70.512,
+        "frame": 366
+      },
+      "spike": {
+        "value": 2.28,
+        "frame": 606
+      },
+      "localSpike": {
+        "value": 18.106,
+        "frame": 1927
+      }
+    },
+    {
+      "name": "Hadal Lift",
+      "windows": [
+        [
+          3,
+          37
+        ]
+      ],
+      "frames": 2041,
+      "peak": {
+        "value": 10.579,
+        "frame": 1218
+      },
+      "local": {
+        "value": 58.912,
+        "frame": 541
+      },
+      "spike": {
+        "value": 2.233,
+        "frame": 273
+      },
+      "localSpike": {
+        "value": 15.463,
+        "frame": 1547
+      }
+    },
+    {
+      "name": "Midnight Masque",
+      "windows": [
+        [
+          3,
+          37
+        ]
+      ],
+      "frames": 2041,
+      "peak": {
+        "value": 21.026,
+        "frame": 708
+      },
+      "local": {
+        "value": 57.289,
+        "frame": 713
+      },
+      "spike": {
+        "value": 1.461,
+        "frame": 380
+      },
+      "localSpike": {
+        "value": 13.539,
+        "frame": 1584
+      }
+    },
+    {
+      "name": "Orbit Break",
+      "windows": [
+        [
+          3,
+          37
+        ]
+      ],
+      "frames": 2041,
+      "peak": {
+        "value": 18.504,
+        "frame": 689
+      },
+      "local": {
+        "value": 73.984,
+        "frame": 639
+      },
+      "spike": {
+        "value": 2.319,
+        "frame": 1994
+      },
+      "localSpike": {
+        "value": 22.604,
+        "frame": 644
+      }
+    }
+  ]
+}

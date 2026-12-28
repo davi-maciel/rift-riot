@@ -18,12 +18,12 @@
     [[-14,-1,0,3],[-22,-7,2,4.6],[-31,-12,1,6.38],[-39,-18,1,6.6],[-44,-28,0,4.7],[-51,-33,-2,3],[-53,-40,-2,.12]],
     [[-14,0,-4,3],[-17,-9,-6,4.78],[-19,-20,-9,6],[-23.9,-28,-12,6.4],[-26,-36,-14,5],[-24.6,-45,-16,2.87],[-26,-52,-17,.09]]
   ]
-  function brushes(s,t,h){
+  function brushes(s,t,h,coil){
     for(let i=0;i<3;i++){
       const a=i*.84+t*3.17
       const path=tails[i].map(([x,y,z,r],k)=>{
         const u=k/6,b=a-2.4*u
-        return [x+u*(3.67*sin(b)-12*h*i),y+u*(4.1*cos(b)+7*h*i),z+4.26*u*sin(b*.7),r]
+        return [x+u*(3.67*sin(b)-12*h*i+7*coil),y+u*(4.1*cos(b)+7*h*i-6*coil),z+4.26*u*sin(b*.7),r]
       })
       s.tube('spiritTail'+i,path,fur,BRUSH,12,4,i)
       s.glow(...path[4].slice(0,3),13,i===1?0xb563ff:0x5eefff,.41)
@@ -65,13 +65,15 @@
       s.light(x,-54,124,32*(1-.44*h),3,0x100f25,.95-h*.56,0,12)
       s.group(x,y,139,()=>{
         const lift=-17-.77*sin(t*3.21)+4*curl,tilt=h*(u-.5)*1.59
+        const reach=h*smooth(.32,.73,u),look=smooth(.72,.94,curl)
         s.group(0,lift,0,()=>{
-          brushes(s,t,h)
+          brushes(s,t,h,curl)
           s.put('foxBody',0,0,0,1+.21*h,1-.083*h,1,fur,FUR)
           for(const d of [-1,1])for(let j=0;j<3;j++)
             s.put('furLock',10,-4+j*3.4,7.1*d,.82,.82,.81,snow,FUR,.13,.12*d,-.43+j*.21)
-          s.group(16+3*h,-12+.66*sin(t*2.7),0,()=>mask(s,t),0,
-            cos(yaw)*(.51+.16*cos(t*.91)),-.11+.13*sin(t*1.32)-tilt*.47)
+          // Sight the next cap ahead of the body and lower the nose on landing.
+          s.group(16+3*h+look,-12+.66*sin(t*2.7)+reach*2,0,()=>mask(s,t),0,
+            cos(yaw)*(.51+.16*cos(t*.91)-.31*look),-.11+.13*sin(t*1.32)-tilt*.47+.21*reach)
         },0,0,tilt)
         for(const d of [-1,1])for(const side of [-1,1]){
           const a=d*(12+4*h),z=side*5.62
@@ -83,8 +85,8 @@
           const stride=min(4,max(0,(1-yaw/PI)*4)),step=Math.floor(stride)
           const swing=smooth(0,1,2*(stride-step)-(d===side?0:1))
           const roll=PI*(stride-step-swing)/4
-          const px=d*(13+16*h)+side*2.85
-          const toe=[px*cos(roll)+z*sin(roll),-1.86-(6+2*side)*h-3.27*sin(PI*swing),z*cos(roll)-px*sin(roll)]
+          const px=d*(13+16*h)+side*2.85+(d>0?reach*4:(h-reach)*7)
+          const toe=[px*cos(roll)+z*sin(roll),-1.86-(6+2*side)*h-3.27*sin(PI*swing)+(d>0?4*reach:0),z*cos(roll)-px*sin(roll)]
           const knee=[hip[0]+(d<0?4.45:-1)+d*h*5,hip[1]*.59-.81+1.33*curl,mix(z,toe[2],.43)]
           const ankle=[toe[0]-2.28+d*1.11,toe[1]-2.75-1.78*h,toe[2]]
           s.rod(hip,knee,d<0?5.18:3.21,shade,FUR,'bell')
@@ -127,9 +129,9 @@
       for(let k=-1;k<=1;k++)s.put('goldTalons',1,1,k*2.7,1,1,1,gold,GOLD,-.29*k,-.23*k,.17*k)
     },0,.27,a)
   }
-  function dragonHead(s,t){
+  function dragonHead(s,t,dive){
     s.put('dragonSkull',0,0,0,1,1,1,lagoon,JADE)
-    const bite=.18+.13*sin(t*4)
+    const bite=.105+.05*sin(t*4)+.23*dive
     s.group(4,10,0,()=>{
       s.put('dragonJaw',0,0,0,1,1,1,0xffb544,METAL)
       s.put('dragonJaw',0,-1.24,0,.97,.77,1.034,ruby)
@@ -164,14 +166,37 @@
     s.flare(61,2,-11,29,0xff933c,.92)
     s.illuminate(57,0,-34,187,0xff773c,1.17,.67)
   }
+  // Travel by distance along the river. The head slows over the torii,
+  // dives to the lake and accelerates up through the pagodas. A fixed
+  // spacing along the curve keeps the spine from stretching in each turn.
+  const channel=S.spline([[-890,97,0],[-253,123,11],[-94,177,23],[-17,163,8],
+    [85,87,-14],[157,67,-31],[222,72,-24],[282,98,-15],[344,113,-3],
+    [425,102,-14],[491,123,-23],[571,169,2],[653,81,21],[719,49,13],
+    [823,54,-15],[984,12,-8],[1420,-54,0]],32)
+  channel[0][3]=0
+  for(let i=1;i<channel.length;i++){
+    const p=channel[i],q=channel[i-1]
+    p[3]=q[3]+hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])
+  }
+  function dragonPath(e,trail=0){
+    const distance=channel[8*32][3]+(e-4.1)*116-205*smooth(1.72,0,e)
+      +58*(smooth(4.1,5.73,e)-smooth(2.04,3.56,e)+1)+117*smooth(5.95,8.11,e)-trail
+    let i=0,j=channel.length-1
+    while(j>i+1){
+      const k=(i+j)>>1
+      if(channel[k][3]<distance)i=k
+      else j=k
+    }
+    const a=channel[i],b=channel[j],u=(distance-a[3])/(b[3]-a[3])
+    return [mix(a[0],b[0],u),mix(a[1],b[1],u),mix(a[2],b[2],u)]
+  }
   function riverDragon(s,w){
     const {egg:e,t}=w
     if(e<0||e>11.6)return
-    const path=u=>[-111+111*u-118*smooth(1.56,0,u),100+42*sin(u*1.57+.4)-13*sin(3*u),17*cos(u*1.17)]
-    const [x,y,z]=path(e)
+    const [x,y,z]=dragonPath(e)
     s.at(x,y,355,()=>{
       const pts=Array.from({length:32},(_,i)=>{
-        const [px,py,z]=path(e-i*.093),u=i/31
+        const [px,py,z]=dragonPath(e,i*10.93),u=i/31
         return [px-x,py-y,z,.44+(12.2+.72*sin(t*2+i*.8))*(1-u**2.2)]
       })
       const curve=s.tube('riverWyrm',pts,jade,JADE,18,3,1)
@@ -195,8 +220,11 @@
       for(let k=-1;k<=1;k++)s.group(...pts.at(-3).slice(0,3),()=>{
         s.put('mane',0,0,0,1.39,.87,1,k?ruby:amber,MAT.NACRE,0,.24*k,.38*k+.27*sin(t*4))
       },0,0,atan2(pts[28][1]-pts[29][1],pts[28][0]-pts[29][0]))
-      const slope=atan2(-pts[1][1],-pts[1][0])
-      s.group(5,0,z-4,()=>dragonHead(s,t),0,.24,.72*slope,1.19)
+      const [lead,level,bank]=dragonPath(e,-24)
+      const slope=atan2(-pts[1][1],-pts[1][0]),pitch=atan2(level-y,lead-x)
+      const swing=atan2(z-bank,lead-x)
+      const dive=smooth(4.92,5.51,e)*smooth(6.56,6.07,e)
+      s.group(5,0,z-4,()=>dragonHead(s,t,dive),swing*.26,.23+.45*swing,.28*slope+.55*pitch,1.19)
     })
   }
   const {web}=S
@@ -237,5 +265,5 @@
     s.glow(14,1,15,97,0xffc345,.38)
     s.illuminate(11,7,-18,151,0xff983b,.82,.36)
   }
-  Object.assign(S,{shrineFox,riverDragon,koi})
+  Object.assign(S,{shrineFox,dragonPath,riverDragon,koi})
 })(globalThis.Riot.Sets)

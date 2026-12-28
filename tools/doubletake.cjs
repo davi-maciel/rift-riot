@@ -28,7 +28,7 @@ const edit=[
     ['mills',1,1.16,1.82],['bank',1,3.23,3.85],['pleats',2,1.76,1.11,27.36,'humpbacks']
   ]],
   ['Under pressure',[
-    ['tunnel',1,1.32,1.67],['firebird',1,1.28,1.7],['forge',2,1.05,1.24,51.4]
+    ['arcade',1,1.32,1.67],['gondolier',1,1.28,1.7],['pavone',2,1.05,1.24,51.4]
   ]],
   ['Homeward bound',[
     ['nozzle',1,2.35,1.56],['aurora',1,1.37,1.62],['rescue',2,1.03,1.87,32.95],
@@ -57,10 +57,10 @@ function install({frames,fights,proof}){
   const events=window.events=[[0,{type:'music',id:'5',position:0}]]
   for(const ch of fights)for(const shot of ch.shots){
     const key={sub:'visit5',flight:'visit0',dragon:'visit1',delivery:'visit2',offering:'encore3',
-      bank:'visit4',firebird:'visit6',rescue:'visit7',forge:'encore6'}[shot.id]
+      bank:'visit4',gondolier:'visit6',rescue:'visit7',pavone:'encore6'}[shot.id]
     if(!key)continue
-    const at=shot.id==='forge'?(shot.start+shot.end)*.5+.16*60:shot.start+3
-    events.push([at/60,{type:'preview',bank:'effects',key,gain:shot.id==='forge'?-12:-17}])
+    const at=shot.id==='pavone'?(shot.start+shot.end)*.5+.16*60:shot.start+3
+    events.push([at/60,{type:'preview',bank:'effects',key,gain:shot.id==='pavone'?-12:-17}])
   }
   function caption(ch,v,frame){
     const stage=stages[ch.stage],y=194

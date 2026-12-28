@@ -115,8 +115,15 @@
     choices(){return JSON.stringify([this.a.arena,this.team(0),this.team(1)])}
     get rematch(){return this.a.screen==='result'}
     publish(){
-      this.link.send(['team',this.bout,this.rematch,this.a.arena,this.team(this.side),this.ready[this.side]])
+      const data=['team',this.bout,this.rematch,this.a.arena,this.team(this.side),this.ready[this.side]]
+      if(this.a.screen==='select')data.push(this.a.selection.cursor[this.side])
+      this.link.send(data)
       this.offer()
+    }
+    hover(id){
+      // The reliable channel orders cursor movement with locks and undos.
+      // Send once per tile change, never once per rendered frame.
+      this.link.send(['cursor',this.bout,id])
     }
     offer(){
       if(this.side||!this.ready.every(Boolean)||this.offered)return
@@ -128,11 +135,15 @@
       this.offered={n,seed,delay,at:now()}
       this.link.send(['offer',n,seed,delay,this.choices(),this.rematch])
     }
-    message([type,n,x,y,z,w]){
+    message([type,n,x,y,z,w,cursor]){
       const a=this.a,r=this.other
-      if(type==='team'&&n===this.bout&&x===this.rematch&&!this.playing){
+      if(type==='cursor'&&n===this.bout&&a.screen==='select'){
+        if(uint(x,fighters.length-1)&&!a.selection.full(r))a.selection.aim(r,x,false)
+      }else if(type==='team'&&n===this.bout&&x===this.rematch&&!this.playing){
         if(!uint(y,stages.length-1)||!validTeam(z)||typeof w!=='boolean'||w&&z.length!==3)return
+        if(cursor!==undefined&&!uint(cursor,fighters.length-1))return
         if(this.rematch&&(a.arena!==y||JSON.stringify(z)!==JSON.stringify(this.team(r))))return
+        const before=a.picks[r].length
         if(this.side&&a.arena!==y){
           a.arena=y
           this.ready[this.side]=false
@@ -143,6 +154,20 @@
           return id
         })
         this.ready[r]=w&&y===a.arena
+        if(a.selection&&!this.rematch){
+          // Edit team returns both seats to the roster. The waiting
+          // player keeps all their picks and can undo independently.
+          const reopen=z.length<3&&a.screen!=='select'
+          if(reopen){
+            this.ready.fill(false)
+            this.leaveUntil=0
+            this.offered=null
+            if(a.screen==='preview'){a.sound.cut();a.preview=null}
+            a.selection.open()
+          }
+          if(a.screen==='select')a.selection.remote(r,before,cursor)
+          if(reopen)this.publish()
+        }
         this.offer()
       }else if(type==='offer'&&this.side&&n===nextBout(this.bout)&&!this.playing&&!this.offered){
         if(!this.ready.every(Boolean)||z!==this.choices()||w!==this.rematch||!uint(x)||!uint(y,4)||!y){
@@ -161,7 +186,14 @@
       }else if(type==='room'&&n===this.bout&&this.rematch){
         this.returnToRoom()
       }else if(type==='check'&&n===this.bout&&this.playing&&uint(x)&&uint(y)&&typeof z==='boolean'){
-        if(x<=this.net.sent+16&&(x%120===0||z))this.check(x,y,z,true)
+        if(x<=this.net.sent+16&&(x%120===0||z)){
+          this.check(x,y,z,true)
+          // A hidden tab may get the final check, a room return and an
+          // edit in order before it renders again. Commit an agreed result
+          // here when the remote check comes last. The opposite order is
+          // handled by update() after the local simulation catches up.
+          if(z)this.finish()
+        }
       }
     }
     get playing(){return this.a.screen==='fight'||this.a.screen==='versus'}
@@ -174,6 +206,7 @@
       const opts={p1:a.picks[0],p2:a.picks[1],stage:a.arena,assists:a.assists,seed}
       this.net=new Rollback(opts,this.side,n,delay,g=>{
         a.discover(g)
+        a.input.haptics.fight(g.sounds,a.lowFX)
         for(const cue of g.sounds)a.sound.play(cue)
         if(g.tick%120===0||g.done){
           const hash=checksum(g)
@@ -241,6 +274,7 @@
       return true
     }
     finish(){
+      if(!this.playing||this.desync||!this.finished||!this.endAgreed||!this.net.confirmed.done)return
       const a=this.a,g=a.game=this.net.confirmed
       this.leaveUntil=0
       if(g.winner>=0)this.wins[g.winner]++
@@ -258,14 +292,9 @@
       this.a.go('room')
     }
     select(){
-      const a=this.a,team=a.picks[this.side]
-      a.go('select',team.length===3?team.pop():this.side?4:0)
-      while(team.includes(a.index))a.index=wrap(a.index+1,fighters.length)
-      this.publish()
-    }
-    pick(){
-      if(this.a.picks[this.side].length===3)this.a.go('room')
-      this.publish()
+      this.ready.fill(false)
+      this.leaveUntil=0
+      this.a.selection.edit(this.side)
     }
     toggle(){
       if(this.a.picks[this.side].length!==3){this.select();return}
@@ -302,12 +331,6 @@
         return true
       }
       if(this.offered)return true
-      if(a.screen==='select'){
-        if(!back)return false
-        if(list.length){a.index=list.pop();a.sound.play('back');this.publish()}
-        else a.go('room')
-        return true
-      }
       if(a.screen==='guide'||a.screen==='preview')return false
       if(a.screen==='assists'){
         if(back||ok||key==='assists'){this.publish();a.go('room');return true}

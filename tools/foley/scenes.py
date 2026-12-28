@@ -2,7 +2,7 @@
 import numpy as np
 
 from interface import BELL, TINE
-from studio import (eq, fade, mix, modal, noise, pan, raw, sample, samples,
+from studio import (eq, fade, master, mix, modal, noise, pan, raw, sample, samples,
                     save, seed, shape, speed)
 
 CYCLE = 18.
@@ -28,6 +28,13 @@ def field(lib, key, start, lo=73, hi=14400, duration=D, dual=None, rate=1.):
         if x.shape[1] == 1:
             x = x[:, 0]
     return reference(eq(speed(x, rate)[:samples(duration)], lo, hi))
+
+
+def bed(stage, lo, hi, ratio):
+    """Refilter and extend a previous environment into a full stereo layer."""
+    audio = speed(master(f'ambience{stage}', stereo=True), ratio)
+    src = np.tile(audio, (samples(D) // len(audio) + 1, 1))[:samples(D)]
+    return reference(eq(src, lo, hi))
 
 
 def air(lo=80, hi=727):

@@ -98,8 +98,9 @@
         // Two independently steered cones descend through the rain. Their
         // centres briefly cross on the action plane during the blackout.
         const sweep=smooth(13,14.04,age)*smooth(22.47,17.74,age)
-        p.search=[320+256*sin(t*1.74-.7)-.39*pan,320+218*cos(t*1.37+.4)-.39*pan,
-          14+39*sin(t*.84),sweep*(low?.38:.68+.46*dark)]
+        const [blue,pink]=S.crossings.spots(t)
+        p.search=[blue-.39*pan,pink-.39*pan,
+          14+.081*(pink-blue),sweep*(low?.38:.68+.46*dark)]
       }else if(s===3){
         dir=[.48,-1.19,.65]
         shade=0x285b9d;tone=0xffedab
@@ -119,13 +120,15 @@
         gain=1.17-.43*q;soft=.65;ray=.81-.32*q;haze=.88-.29*q;star=0;reflect=.49
         for(const d of [-1,1])this.lamp(320+d*242,291,68,286,0x00cbff,.62+.15*b,.79)
       }else if(s===6){
-        spill=illumination[0]
-        const caldera=smooth(.42,.95,q)*(1-b)
-        dir=[.27,-.57,1.03];x=mix(x,318,b);y=mix(y,174,b)
-        shade=tint(0x702047,0x36257d,b);tone=tint(0xff883a,0x92a2ff,b)
-        gain=.96+.22*caldera;soft=.62;ray=.31+.49*caldera;haze=.77;star=.15+.34*caldera;reflect=.33
-        for(const d of [-1,1])this.lamp(320+161*d,257+6*cos(4*t),154,417,0xff4405,
-          .73+.23*cos(2.13*t+d)+.31*caldera-.51*b+spill*1.18,.67)
+        const bloom=illumination[0],gala=smooth(.06,.96,q)
+        dir=[-.56+.71*gala,-1.01,.82]
+        x=mix(source[0],319,gala);y=mix(source[1],36,gala)
+        shade=tint(0x453f9e,0x472669,gala);tone=tint(0x92ccff,0xffd08a,gala)
+        gain=1.03+.16*bloom;soft=.73;ray=.26+.12*gala;haze=.44;star=.12+.08*bloom;reflect=.42
+        for(const d of [-1,1]){
+          this.lamp(320+238*d,195+18*cos(t*.68+d),149,385,d>0?0xff816b:0x369dff,.63+.25*gala,.49)
+          this.lamp(320+166*d,265,82,330,0x2fffe4,.17+.49*b+.36*bloom,.4)
+        }
       }else{
         const surge=illumination[1]
         x=mix(mix(472-.09*pan,source[0],surge),source[2]-73,b)

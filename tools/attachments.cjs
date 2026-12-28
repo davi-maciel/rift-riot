@@ -137,11 +137,10 @@ function independent(big,group){
     case 'shrine.pilgrimage':return name==='tip'&&group.length>=78 // far shore
     case 'spirits.dragonHead':return name==='torus'&&group.length===2 // pearl
     case 'ward.broadcast':return name==='box'&&mat==='PAINT'&&big.size>150 // TV wipe
-    case 'ward.puppet':return mat==='SCREEN'&&group.length>=12
     case 'isles.offering':return name==='torus'&&group.length===83 // levitating jewel
     case 'ocean.humpback':return name==='bead'&&mat==='LAMP' // spout
     case 'hadal.school':return name==='butterflyFish'&&group.length%7===0
-    case 'furnace.eruption':return mat==='CLINKER'
+    case 'masque.confetti':return group.every(p=>p.name==='lozenge'&&p.mat==='GILT'&&p.size<9)
     case 'space.astronaut':return group.length===71 // inside tractor beam
     default:return false
   }

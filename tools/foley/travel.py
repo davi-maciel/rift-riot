@@ -4,12 +4,11 @@ The first four stereo stems supply field textures. Running gear, air displacemen
 resonances, pressure pulses, bubbles and the encounter cues are newly performed.
 """
 import numpy as np
-import soundfile as sf
 
-from sources import OUTPUT, SR
-from studio import (clock, seed, rand, unit, eq, mix, db, shape, fade, cut, speed,
-                    samples, modal, thump, finish, breeze, pitch, hiss)
-from scenes import D, loop, air, reference
+import masque
+from studio import (clock, seed, resume_noise, rand, unit, eq, mix, shape, fade, speed,
+                    modal, thump, finish, breeze, pitch, hiss)
+from scenes import D, loop, air, bed, reference
 from interface import TINE, BELL
 
 BRONZE = [(1.,0.,1.),(1.34,-8.,.63),(2.061,-13.,.55),(2.81,-14.,.51),
@@ -18,14 +17,6 @@ PIPE = [(1.,0.,1.),(1.02,-10.,.84),(3.14,-9.,.63),(5.07,-9.,.51),
         (7.23,-13.,.37),(9.09,-16.,.27)]
 HULL = [(1.,0.,1.),(1.49,-8.,.64),(1.991,-11.,.42),(2.57,-16.,.51),
         (3.699,-23.,.29),(5.023,-24.,.16)]
-
-
-def field(stage, lo, hi, ratio):
-    x,rate=sf.read(OUTPUT/f'ambience{stage}.wav', always_2d=True)
-    assert rate==SR
-    audio=speed(x,ratio)
-    src=np.tile(audio, (int(D*SR/len(audio))+1,1))[:samples(D)]
-    return reference(eq(src,lo,hi))
 
 
 def motor(d,hz,rpm):
@@ -58,7 +49,7 @@ def shoal(n=35):
 
 def express():
     seed('railcar')
-    train=field(0,59,1970,.62)
+    train=bed(0,59,1970,.62)
     rotors=motor(D,[39.4,40.2,41.4,39.8,42.7,40.2],7.9)
     passing=breeze(1.16,[182,322,720,410,202],[.02,.42,1,.57,.12,.01])
     joints=[]
@@ -77,7 +68,7 @@ def express():
 
 def trench():
     seed('submersible')
-    water=field(3,52,392,.5)
+    water=bed(3,52,392,.5)
     hum=motor(D,[52.3,51.2,49.9,51.6],4.7)
     pops=[(shoal(24),-12+rand(-3,2),i*2.89) for i in range(7)]
     sona=ping(2.74,587.33)
@@ -90,29 +81,10 @@ def trench():
          (shape(air(142,704),[.31,.8,.19,1,.36,.73,.43,.7,.12]),-6),*pops)
 
 
-def foundry():
-    seed('blast furnace')
-    steam=field(2,314,6600,.446)
-    engines=motor(D,[45.,45.7,45.67,46.2,45.,45.48],5.6)
-    heat=[]
-    for i in range(8):
-        time=.262+2.38*i
-        heat.extend([(breeze(1.38,[320,2280,7777,2920,1150,300]),-13,time,rand(-.8,.8)),
-                     (modal(1.92,rand(87,153),BRONZE,.004,6,shimmer=.003),-12,time+.31,rand(-.75,.75)),
-                     (thump(.45,56),-12,time+.305)])
-    crackle=np.zeros((samples(D),2))
-    for i in range(450):
-        a=int(rand(0,len(crackle)-6600))
-        pop=hiss(rand(.02,.11),rand(300,1300),6342,.0016)
-        crackle[a:a+len(pop),i%2]+=pop*rand(.02,.32)
-    loop('ambience6',(steam,-6.9),(engines,-3.9),(air(65,790),-2.1),
-         (shape(air(417,2689),[.51,.8,.3,.74,.92,.2]),-8.9),(crackle,-2.2),*heat)
-
-
 def space():
     seed('relay')
     thrusters=motor(D,[70,69.52,70.23,72.1,72.5,69.84],17.5)
-    cabin=field(2,72,515,.52)
+    cabin=bed(2,72,515,.52)
     comms=[]
     for i,t in enumerate([2.54,7.81,14.71]):
         passing=breeze(3.67,[203,610,1324,380,81])
@@ -124,12 +96,12 @@ def space():
 
 
 def cues():
-    """Sixteen events triggered by the same simulation clocks as the artwork."""
+    """Crossings and visitors. Midnight Masque has its own independent stems."""
     seed('arena cues')
     def cue(key,*layers,wet=-18,decay=.51):
         finish(key,mix(*layers),space=decay,wet=wet,stereo=True,drive=1.28)
     # Crossing, procession, grid failure, stone rising, whiteout, pressure
-    # change, blast doors and an expanding wave through the orbital ring.
+    # change and an expanding wave through the orbital ring.
     cue('route0',(breeze(1.7,[112,378,604,264]),-1,0,[-.8,-.5,.19,.72]),
         (modal(2.28,247,PIPE,.018,3.6,shimmer=.004),-11,.023,-.52),
         (modal(2.16,370,PIPE,.025,4.55,shimmer=.002),-13,.082,-.21))
@@ -149,9 +121,10 @@ def cues():
     cue('route5',(modal(1.82,97,BRONZE,.008,3.31,.072,.012),-1),
         (shoal(62),-9,.2),(breeze(1.67,[540,163,73,51]),-7,.024),
         (ping(2.32,783.99),-9,.72,.53),(ping(1.45,783.99),-16,1.04,-.52))
-    cue('route6',(thump(.27,65),-1),(modal(1.97,109,HULL,.002,3.3,.26,.02),-5,.024,.49),
-        (breeze(2.15,[134,720,2906,781,92]),-2,0,[.85,-.7]),
-        (modal(1.28,91,BRONZE,.006,4,.12),-2,.574,-.35),(thump(.41,47),-3,.583))
+    # The original recorder shared one stream across arena takes. Three
+    # saved PCG64 positions let us retire stage 6 without changing any
+    # following takes or their sample offsets on a full offline rebuild.
+    resume_noise(136628008911487814611774490502866830677)
     cue('route7',(modal(1.27,68,HULL,.004,4.82,.6),-6),
         (breeze(1.72,[71,186,556,2330,7373,1246,66],[.17,.21,.51,1,.71,.38,0]),-2,0,[-.85,.62,-.19]),
         (thump(.82,42,3.07,.059),-2,.91),(hiss(1.57,245,4900,.012),-4,.94),
@@ -169,9 +142,7 @@ def cues():
         (breeze(2.02,[85,516,338,165]),-4,.094))
     cue('visit5',(ping(1.89,587.33),-4),(ping(1.01,880),-8,.23,.37),
         (shoal(41),-7,.36),(ping(1.28,587.33),-11,.73,-.35))
-    cue('visit6',(modal(.92,156,BRONZE,.006,4,.46),-4),
-        (breeze(1.58,[236,2521,1880,486,732]),-3,0,[-.61,.66]),
-        (breeze(.86,[190,980,161]),-4,.77,.32),(hiss(1.14,3500,8150,.17),-8,.228))
+    resume_noise(310759502114253449281639893707462766198)
     cue('visit7',(ping(.82,698.46),-8),(ping(.86,523.25),-6,.19),(ping(1.73,1046.5),-9,.4),
         (breeze(2.05,[222,751,363,623,210,69]),-4,.057),wet=-12)
 
@@ -223,11 +194,7 @@ def encores():
         (call([116,139,119,86,71,54,78],2.35,[1,.33,.31,.07],.29),-3,.39,.19),
         (modal(2.64,65.4,PIPE,.011,3.6,-.16,.02),-4),(shoal(41),-7),
         (breeze(2.37,[1654,466,335,215]),-8,.049,[-.48,.81]),wet=-10,decay=1.76)
-    cue(6,(thump(.86,54,4.25,.009),2),(hiss(.22,510,9707),-1),
-        (modal(1.37,93,BRONZE,.0017,5,.064),-1,.001,-.23),
-        (modal(1.67,224,BRONZE,.002,5.2,.011),-4,.006,.31),
-        (hiss(1.44,272,4328,.018),-5,.048,[-.63,.8]),
-        (thump(.25,101),-8,.221),(modal(.84,156,PIPE),-9,.237),wet=-10)
+    resume_noise(108399603952880897589378291463696425129)
     cue(7,(modal(1.76,157,HULL,.006,5,.74,.01),-4),
         (call([371,217,121,82,66,63,58],2.69,[1,.47,.36,.19],.015),-1,.026),
         (breeze(2.38,[194,246,703,4002,178,84],[.07,.46,.88,1,.57,.27,0]),0,0,[.72,-.71,.28]),
@@ -237,10 +204,10 @@ def encores():
 def build():
     express()
     trench()
-    foundry()
     space()
     cues()
     encores()
+    masque.build()
 
 
 if __name__=='__main__':

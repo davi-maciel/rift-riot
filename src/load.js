@@ -4,6 +4,7 @@
   R.asset=path=>globalThis.RiftFiles?.[path]||'assets/'+path
   paths.effects='effects.png'
   paths.signatures='signatures.png'
+  paths.hypers='hypers.png'
   paths.cutin='cutin.png'
   // Only the archived Orbit Break A/B viewer loads the old stage artwork.
   R.archivePaths?.(paths)

@@ -1,5 +1,15 @@
 # Rift Riot art
 
+## Showtime · v16
+
+[Nyx’s portrait and title art](art/evolution/nyx.md) now show two distinct antenna roots. Both portraits use the same source in [team select](docs/showtime/same.webp), the fight HUD and the hyper cut-in. The [new cover](art/evolution/cover.png) also appears in the title rotation.
+
+The [16 new drawings](art/evolution/hypers.md) are packed into [128-pixel cells](assets/hypers.png) with an indexed palette and hard silhouettes. The [hyper renderer](src/finishers.js) draws them alongside custom trails, impacts and animated fields at the fighters’ native pixel resolution. [Ward TV](demos/ward.html) renders the live fight in three different palettes. See the [side-by-side previews](art/evolution/broadcast) for a still of each.
+
+The [DualShock 4](docs/showtime/ps4.webp) and [Xbox](docs/showtime/xbox.webp) diagrams use [original vector drawings](src/controllers.js). Each leader line starts at the same coordinates as the moving button it labels. The hardware references were [Sony’s illustrated guide](https://manuals.playstation.net/document/pdf/CUH-1006A_1007A-1.0_1.pdf) and [a cross-platform button map](https://www.customcontrollers.com/guides/controller-buttons-layout).
+
+## Earlier releases
+
 [Orbital Velocity](docs/velocity-art.md) adds five original paintings for Orbit Break. The source catalog links the flight gate, planet, carrier deck, passenger liner and vortex along with the final prompts and packed textures.
 
 [Pixel Parade](docs/specials.png) shows one frame from each of the 32 specials. The game draws them with the fighters on the same 640 × 360 grid. [The effects renderer](src/pixels.js) combines indexed cels with pixel shapes for the moving ice fragments, steam rings, folded paper, eye, swipes and lightning. [The gallery tool](tools/combatbook.cjs) captures the attacks directly from the [playable move viewer](src/preview.js).

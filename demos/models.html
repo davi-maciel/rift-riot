@@ -15,7 +15,7 @@
     <symbol id="pause-icon" viewBox="0 0 24 24"><path class="fill" d="M4 3h6v18H4zM14 3h6v18h-6z"/></symbol>
     <symbol id="step" viewBox="0 0 24 24"><path class="fill" d="M3 4l13 8-13 8zM17 4h3v16h-3z"/></symbol>
     <symbol id="full-icon" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
-    <symbol id="snap-icon" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="snap-icon" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v16H2z"/><circle cx="12" cy="13" r="4"/></symbol>
     <symbol id="pair-icon" viewBox="0 0 24 24"><path d="M1 5h9v14H1zM14 5h9v14h-9z"/></symbol>
     <symbol id="cube-icon" viewBox="0 0 24 24"><path d="M12 1 22 6v12l-10 5-10-5V6zM2 6l10 5 10-5M12 11v12"/></symbol>
     <symbol id="wipe-icon" viewBox="0 0 24 24"><path d="M8 5H2v14h6M16 5h6v14h-6M12 2v20"/></symbol>
@@ -34,13 +34,13 @@
   <nav id="stages" aria-label="Stage"></nav>
   <section id="desk" aria-label="Live stage comparison">
     <div class="toolbar">
-      <h2 id="title" aria-live="polite">Lantern angler</h2>
-      <button id="inspect" title="Inspect solid meshes (I)" aria-label="Inspect v13 meshes" aria-pressed="false"><svg><use href="#cube-icon"/></svg><span>Inspect</span></button>
+      <h2 id="title" aria-live="polite">Clockwork peacock</h2>
+      <button id="inspect" title="Inspect solid meshes (I)" aria-label="Inspect v16 meshes" aria-pressed="false"><svg><use href="#cube-icon"/></svg><span>Inspect</span></button>
       <div id="layouts" role="group" aria-label="Comparison mode">
         <button data-mode="old" title="Previous build">v12</button>
         <button data-mode="both" aria-pressed="true" title="Side by side"><svg><use href="#pair-icon"/></svg>Both</button>
         <button data-mode="wipe" title="Drag to compare"><svg><use href="#wipe-icon"/></svg>Wipe</button>
-        <button data-mode="new" title="Current build">v13</button>
+        <button data-mode="new" title="Current build">v16</button>
       </div>
       <div class="zoom" role="group" aria-label="Camera">
         <button id="out" aria-label="Zoom out" title="Zoom out (−)">−</button>
@@ -62,7 +62,7 @@
         <canvas id="old" width="1280" height="720" aria-label="v12 stage"></canvas><b>v12</b>
       </div>
       <div class="panel current">
-        <canvas id="new" width="1280" height="720" aria-label="v13 stage"></canvas><b>v13</b>
+        <canvas id="new" width="1280" height="720" aria-label="v16 stage"></canvas><b>v16</b>
       </div>
       <div id="seam"><i>‹ ›</i></div>
       <input type="range" id="wipe" min="0" max="100" value="50" aria-label="Comparison split">
@@ -144,6 +144,7 @@
 <script src="../src/bot.js"></script>
 <script src="../src/paint.js"></script>
 <script src="../src/pixels.js"></script>
+<script src="../src/finishers.js"></script>
 <script src="../src/sculpt.js"></script>
 <script src="../src/geometry.js"></script>
 <script src="../src/rays.js"></script>
@@ -153,19 +154,23 @@
 <script src="../src/emulsion.js"></script>
 <script src="../src/skies.js"></script>
 <script src="../src/decks.js"></script>
+<script src="../src/crossings.js"></script>
 <script src="../src/space.js"></script>
 <script src="../src/props.js"></script>
 <script src="../src/coast.js"></script>
 <script src="../src/spirits.js"></script>
 <script src="../src/shrine.js"></script>
 <script src="../src/traffic.js"></script>
+<script src="../src/telecast.js"></script>
+<script src="../src/broadcast.js"></script>
 <script src="../src/ward.js"></script>
 <script src="../src/isles.js"></script>
 <script src="../src/ocean.js"></script>
 <script src="../src/express.js"></script>
 <script src="../src/abyss.js"></script>
 <script src="../src/hadal.js"></script>
-<script src="../src/furnace.js"></script>
+<script src="../src/regatta.js"></script>
+<script src="../src/masque.js"></script>
 <script src="../src/device.js"></script>
 <script src="../src/vector.js"></script>
 <script src="../src/stages.js"></script>

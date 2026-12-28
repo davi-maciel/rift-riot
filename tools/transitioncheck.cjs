@@ -143,7 +143,7 @@ async function scan(old){
       }
     }
     if(old)await page.addScriptTag({path:resolve(root,'demos/v11-stages.js')})
-    if(reel)for(const file of ['src/cues.js','demos/transit-events.js','demos/transit-replay.js']){
+    if(reel)for(const file of ['src/cues.js','demos/v15-rules.js','demos/transit-events.js','demos/transit-replay.js']){
       if(!portable||file.startsWith('demos/'))await page.addScriptTag({path:resolve(root,file)})
     }
     const stages=await page.evaluate(install,{...options,old}),results=[]

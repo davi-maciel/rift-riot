@@ -21,8 +21,22 @@
     ['Arcade','cursor pick select back deny versus ready fight down ko win lose pause resume']
   ].map(([name,s])=>({name,keys:s.split(' ').flatMap(key=>
     Array.from({length:R.variants[key]||1},(_,j)=>key+(j?j+1:'')))}))
-  const soundNames={heavykick:'Heavy kick',swingHeavy:'Heavy swing',move_trinity:'Rift Riot',ko:'K.O.'}
+  const soundNames={heavykick:'Heavy kick',swingHeavy:'Heavy swing',hyper:'Classic hyper',ko:'K.O.'}
+  const phase={}
+  const fighterFX=fighters.map(f=>{
+    const keys=[...f.skills,f.command].map(n=>'move_'+n)
+    for(const id of f.hypers){
+      for(const key of R.hyperCuts[id]){
+        const kind=key.split('_')[0]
+        const hit=id==='summit'?'Catch':'Hit '+(key.slice(('strike_'+id).length)||'1')
+        phase[key]={move:id,title:{start:'Wind-up',move:'Release',strike:hit,finish:'Finish'}[kind]}
+        keys.push(key)
+      }
+    }
+    return {name:f.name,keys}
+  })
   function effectLabel(id){
+    if(phase[id])return moves[phase[id].move].name
     if(id.startsWith('move_'))return moves[id.slice(5)].name
     const [,type,number]=id.match(/^([A-Za-z]+)([0-9]*)$/)
     if(type==='route')return R.stages[number].name
@@ -42,12 +56,12 @@
     get profile(){
       const f=fighters[this.who]
       if(this.fx){
-        const {name,keys}=f?{name:f.name,keys:[...f.skills,f.hyper,f.command].map(n=>'move_'+n)}:groups[this.who-8]
+        const {name,keys}=fighterFX[this.who]||groups[this.who-8]
         const id=keys[this.line]||keys[0]
-        return {name,key:id,color:f?.color||pink,count:keys.length,take:effectLabel(id)}
+        return {name,key:id,color:f?.color||pink,count:keys.length,take:effectLabel(id),phase:phase[id]?.title}
       }
       const key=f?f.name.toLowerCase():'ann'
-      const keys=f?['pick','intro',...f.skills,f.hyper,'team',f.command,'tag','assist','win',
+      const keys=f?['pick','intro',...f.skills.slice(0,4),f.hyper,'team',f.command,'tag','assist','win',
         'atk1','atk2','atk3','atk4','atk5','hurt1','hurt2','hurt3','ko',...extra]:announcer
       const id=keys[this.line]
       return {name:f?.name||'Announcer',color:f?.color||pink,key:key+'.'+id,count:keys.length,
@@ -221,7 +235,7 @@
     const bank=d.fx?'effects':'voices',id=voice.key
     const line=!d.fx&&R.banks.lines[id]
     const strip=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'')
-    const caption=line&&strip(voice.take)!==strip(line)?voice.take:'Clip'
+    const caption=voice.phase||(line&&strip(voice.take)!==strip(line)?voice.take:'Clip')
     this.label(caption+'    '+pad(d.line+1)+' / '+voice.count,498,257,9.3,aqua,'center',183)
     arrows(7,398,590,278,27)
     this.big(line||voice.take,494,278,14.7,selected===7?gold:cream,'center',0,151)

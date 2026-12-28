@@ -64,6 +64,9 @@ async function run(){
     assert.deepEqual(await position(),[37,true])
     await key('r')
     assert.deepEqual(await position(),[0,false])
+    await key('v')
+    await snap('watch-heavy',32)
+    assert.ok(await page.evaluate(()=>game.preview.heavy&&game.preview.game.teams[0].lastMove.heavy))
     await key('a','a')
     await snap('watch-team',113)
     assert.ok(await page.evaluate(()=>game.preview.entry.move.id==='trinity'&&game.preview.damage>0&&
@@ -116,17 +119,34 @@ async function run(){
     assert.equal(await page.evaluate(()=>game.cleared[game.lesson().key]),true)
     await snap('combo')
     await key('Escape');await snap('training-pause')
-    await key('Escape','r','o');await snap('super',14)
+    await key('Escape','r')
+    await page.keyboard.down('s');await page.evaluate(()=>game.update())
+    await page.keyboard.down('d');await page.evaluate(()=>game.update())
+    await page.keyboard.up('s');await key('l');await page.evaluate(()=>game.update());await page.keyboard.up('d')
+    await snap('super',14)
+    assert.ok(await page.evaluate(()=>game.game.teams[0].lastMove?.cost===1))
     await snap('special',43)
     await key('Escape','w','Enter')
     await check('home',3)
     await key('w','Enter','r')
-    assert.equal((await state())[3],1)
-    await key('r','d','Enter','Enter');await check('fight')
+    await check('select')
+    assert.deepEqual(await page.evaluate(()=>game.picks.map(p=>p.length)),[3,0])
+    await key('5')
+    await snap('teams-locked',17)
+    await key('2')
+    await snap('shared-team',28)
+    await check('select')
+    assert.deepEqual(await page.evaluate(()=>game.picks.map(p=>p.length)),[3,2])
+    await key('1')
+    await snap('shared-stage',36)
+    await check('stage')
+    await key('d','Enter','Enter');await check('fight')
     await page.evaluate(()=>{for(let i=0;i<103;i++)game.update()})
-    await key('ArrowLeft','3')
+    await page.keyboard.down('ArrowDown');await page.evaluate(()=>game.update())
+    await page.keyboard.down('ArrowLeft');await page.evaluate(()=>game.update())
+    await page.keyboard.up('ArrowDown');await key('1');await page.evaluate(()=>game.update());await page.keyboard.up('ArrowLeft')
     await snap('local',4)
-    assert.ok(await page.evaluate(()=>!!game.game.point(1).action))
+    assert.ok(await page.evaluate(()=>game.game.point(1).action?.m.id===game.game.point(1).def.skills[0]))
     await key('Escape','w','Enter','v')
     await snap('cpu',650)
     await page.evaluate(()=>{
@@ -146,22 +166,24 @@ async function run(){
       const won=[]
       // Play the entire arcade circuit by routing a CPU through P1 inputs.
       // Keep the ordinary round clock, KO handling and continue screens.
-      const play=game.sound.play
+      const play=game.sound.play,sample=game.input.input
       game.sound.play=()=>{}
       try{
         for(let attempt=0;attempt<42&&won.length<Riot.stages.length;attempt++){
           game.game.seed=1000+attempt
           game.command('ok')
           const p1=new Riot.Bot(0,3)
+          // The bot already emits logical game inputs. Only raw hardware
+          // samples should pass through the physical shoulder remapping.
+          game.input.input=side=>side?sample.call(game.input,side):p1.input(game.game)
           for(let i=0;i<13000&&game.screen==='fight';i++){
-            game.input.held[0]=p1.input(game.game)
             game.update()
           }
           if(game.screen!=='result')throw Error('Arcade match failed to finish')
           if(game.game.winner===0)won.push(game.game.stage)
           if(won.length!==Riot.stages.length)game.command('ok')
         }
-      }finally{game.sound.play=play}
+      }finally{game.sound.play=play;game.input.input=sample}
       return [won,game.resultItems()[0]]
     })
     assert.deepEqual(circuit,[[2,3,4,5,6,7,0,1],'New circuit'])

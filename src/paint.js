@@ -366,6 +366,7 @@
         this.circle(f.x,0,w*.68,'#07041f9c',0,.15)
       }
       c.restore()
+      for(const f of cast)this.hyperArt?.(f,g)
       for(const f of cast)this.aura(f,g,R.pose(f,g))
       for(const f of cast)if(this.behind(f))this.moveFX(f,g)
       for(const f of cast)this.actor(f,g)

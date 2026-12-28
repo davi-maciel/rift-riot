@@ -36,7 +36,7 @@
       const cut={stage,at,end:cursor,tick:Math.round(60*times[i]),i}
       if(i===1)return cut
       const sequence=Array.from({length:cursor-at},()=>[0,0])
-      const steps=trials[p1[0]][combo].steps.map(s=>[13+s.at,s.buttons])
+      const steps=trials[p1[0]][combo].steps.map(s=>[13+s.at,s.quick??s.buttons])
       for(const [side,list] of (i?[steps,[]]:[one,two]).entries()){
         for(const [frame,mask,n=1] of list)for(let j=frame;j<frame+n;j++)sequence[j][side]|=mask
       }

@@ -52,7 +52,8 @@ test('The actual recording pass queues every move cue once and uses the music fo
     const cues=events.map(([at,e])=>e)
     assert.deepEqual(cues.filter(e=>e.type==='music').map(e=>e.id),[...clips().map(c=>c.stage),'win'])
     const names=cues.filter(e=>e.type==='attack'&&e.side===0).map(e=>e.move)
-    assert.deepEqual(names,Riot.fighters.flatMap(f=>f.skills))
+    // v07's archived cut contains the four original specials per fighter.
+    assert.deepEqual(names,Riot.fighters.flatMap(f=>f.skills.slice(0,4)))
     assert.ok(events.every(([t])=>t>=0&&t<frames/60))
   }finally{delete globalThis.window}
 })

@@ -1,9 +1,9 @@
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const {highlights}=require('../tools/reel.cjs')
-const {Match,fighters}=Riot
+const {Match,fighters}=Riot.v15
 
-test('the demo replays cover every stage and signature hyper and finish on a real KO',()=>{
+test('Arcade Mix covers the four original arenas and all eight signatures before a real KO',()=>{
   const clips=highlights(),supers=new Set(),arenas=new Set()
   const lengths=[1282,1065,1065,953]
   for(const [i,length] of lengths.entries()){
@@ -25,4 +25,27 @@ test('the demo replays cover every stage and signature hyper and finish on a rea
   assert.equal(final.done,true)
   assert.ok(final.clock>0)
   assert.equal(final.teams[1].units.every(f=>f.hp===0),true)
+})
+
+test('the archived recorders play their last fight with the same rules that generated its input',()=>{
+  assert.notEqual(Match,Riot.Match)
+  const live=Riot.Match
+  try{
+    for(const name of ['showcase','second','spectrum']){
+      const {clips,frames,install,load}=require('../tools/'+name+'.cjs')
+      const cues=[]
+      const player={paint:{},sound:{music(){},cut(){},play(e){if(e.type)cues.push(e)}}}
+      globalThis.window={game:player}
+      if(load)Riot.spectrumLoad=load
+      install({fights:clips(),frames})
+      window.capture(frames-1,true)
+      assert.ok(player.game instanceof Match,name)
+      assert.ok(player.game.done&&player.game.winner===0,name)
+      assert.ok(cues.some(e=>e.type==='ko'&&e.hyperFinish),name)
+      assert.equal(Riot.Match,live)
+    }
+  }finally{
+    delete globalThis.window
+    delete Riot.spectrumLoad
+  }
 })

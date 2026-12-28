@@ -414,7 +414,8 @@
       s.light(0,0,12,89,89,cyan,.74+warp,0,10)
       s.light(0,0,-29,136,136,0x60bfff,.22+warp*.24,0,10)
       s.glow(0,0,-34,113,0x7e22ff,.16+.74*warp)
-    },r/100,.22*cos(t*.51)*(1-approach),(.47-.12*sin(t*.61))*(1-approach),0,0,0))
+    },r/100,(.22-.31*S.glide(1.3,9,t))*(1-approach),
+      (.47-.12*S.glide(2.2,10,t))*(1-approach),0,0,0))
   }
 
   S.relief('picket',[[-1,-.68],[-.57,-1],[.66,-1],[1,-.73],[1,.63],[.5,1],[-.38,1],[-1,.66]],.15)
@@ -510,14 +511,14 @@
     [-2.8,6.7],[.8,6.7],[3,5.71],[8,5.2],[8,2.3],[-5,2.71],[-14,4.76],[-15,4.91]],20)
   S.form('ionCore',[[-28,0,.01,.01],[-19,0,1.25,1.25],[-15,0,.79,.79],[-11,0,2.04,2.04],
     [-8,0,1.62,1.62],[-4.25,0,3.03,3.03],[0,0,4.23,4.23],[3,0,3.89,3.89]],12,1,2)
-  function drive(s,x,y,z,size,t){
+  function drive(s,x,y,z,size,t,power=0){
     s.group(x,y,z,()=>{
       s.put('vectorBell',0,0,0,1,1,1,indigo,TITANIUM,0,PI/2)
       s.disc(-13,0,0,4.6,1.34,white,LAMP,0,PI/2)
       s.ring(-14,0,0,6.29,.43,silver,TITANIUM,0,PI/2)
       s.ring(-3,0,0,6.4,.69,gold,GOLD,0,PI/2)
       s.ring(-.2,0,0,6.74,.44,cyan,LAMP,0,PI/2)
-      const thrust=.96+.087*sin(t*13)+.036*cos(t*23)
+      const thrust=.96+.087*sin(t*13)+.036*cos(t*23)+.18*power
       for(let i=0;i<10;i++){
         s.group(0,0,0,()=>{
           s.cut(-9,6.03,0,8.87,1,2.65,i%2?silver:steel,TITANIUM,-.124)
@@ -532,7 +533,7 @@
       const angle=Math.atan2((b[1]-146)/h-(a[1]-146)/k,(b[0]-320)/h-(a[0]-320)/k)
       s.glow(-16,0,-3,13.73,cyan,1.07)
       s.light(-28,0,0,31,4.51,0x40aeff,.98,angle)
-      s.light(-58,0,0,77,1.67,0x2281ff,.96,angle)
+      s.light(-58-8*power,0,0,77+16*power,1.67,0x2281ff,.96+.14*power,angle)
       s.light(-44,0,.1,44,.74,0xb6feff,1,angle)
     },0,0,0,size)
   }
@@ -552,7 +553,8 @@
     const a=.03+j*(PI-.06)/12
     return [-4+sin(a)*2.39,-9.37-5.2*sin(a),6.74*cos(a),.63]
   }),7,1)
-  function flightSurface(s,t,d,hull){
+  function flightSurface(s,t,d,hull,{pitch,power,bank}){
+    const lift=sin(bank)*d
     s.group(-2,3,7*d,()=>{
       s.put('deltaWing',0,0,0,1,1,1,hull,MAT.FLIGHT)
       s.put('outrigger',0,-1,10,1,1,1,hull,CERAMIC)
@@ -566,17 +568,17 @@
         s.rod([-43,-24,0],[-36,-21,0],1.09,gold,GOLD,'bell')
         s.dot(-44,-24,0,1.21,d===1?red:cyan,LAMP)
         s.glow(-44,-24,0,5.51,d===1?red:cyan,.69)
-      },-.39-.09*cos(t*2.7))
-      drive(s,-40,-.58,10,.83,t+d)
+      },-.39-.14*lift+.04*power)
+      drive(s,-40,-.58,10,.83,t+d,power)
       // Wingtip lance, set into the reinforced last two wing stations.
       s.put('outrigger',-23,-5.8,38.3,.54,.34,.31,white,TITANIUM)
       s.rod([-38,-7.71,38.5],[-21,-7.12,38.5],.72,gold,GOLD,'taper')
       s.rod([-45,-5.85,38.35],[-55,-5.87,38.35],1.45,0x579aff,PLASMA,'tip')
       s.glow(-47,-5.82,38.35,6,cyan,.72)
-      s.put('canard',21,-2.09,0,1,1,1,silver,MAT.FLIGHT,.066*cos(t*3))
-    },.047+.062*sin(t*1.86),0,0,1,1,d)
+      s.put('canard',21,-2.09,0,1,1,1,silver,MAT.FLIGHT,.1*lift,0,-.16*pitch)
+    },.047+.064*lift-.037*power,0,0,1,1,d)
   }
-  function racer(s,t,hull=0x285ff0,number='07'){
+  function racer(s,t,flight,hull=0x285ff0,number='07'){
     s.put('kiteHull',0,0,0,1,1,1,hull,CERAMIC)
     s.put('kiteHull',.76,2.11,0,.99,.72,1.009,silver,TITANIUM)
     s.put('kiteHull',1,-.59,0,.994,.18,1.022,gold,GOLD)
@@ -588,7 +590,7 @@
     s.cut(-21,-10,0,10,3,4,steel,METAL,-.19)
     s.box(-18,-12,0,3,1,1,cyan,LAMP)
     for(let d of [-1,1]){
-      flightSurface(s,t,d,hull)
+      flightSurface(s,t,d,hull,flight)
       s.cut(7.4,-4.34,9.24*d,12.6,6.41,1.93,carbon,TITANIUM,0,.156*d,.19*d)
       s.group(7.4,-4.34,10.41*d,()=>s.text(number,0,0,0,4.86,white,LAMP),.19*d,.156*d)
       s.rod([13.5,-5.73,8.15*d],[21.8,-4.27,5.83*d],.66,gold,GOLD,'bell')
@@ -596,7 +598,7 @@
       s.cut(-13,-8,7*d,13,3.73,2,carbon,GRATE)
       for(let j=-2;j<=2;j++)s.cut(-13+j*2.33,-8.36,8*d,1.41,2.93,1.07,steel,TITANIUM,-.56)
     }
-    s.illuminate(-48,-1,-16,118,0x17bcff,1.13,.64)
+    s.illuminate(-48,-1,-16,118,0x17bcff,1.13+.3*flight.power,.64)
   }
 
   // Aurora. The sheer lines and cabin ribbons follow the very same
@@ -774,7 +776,7 @@
   const cell=new S.Model('solarWing')
   cell.grid(1,1,(u,v)=>[[(u-.5)*10,(v-.5)*21.6,0],[0,0,-1],u,v],true)
   cell.outline=[[-5,-10.8],[5,-10.8],[5,10.8],[-5,10.8]]
-  function telescope(s,t){
+  function telescope(s,t,{lock,track}){
     s.disc(0,-9,0,4.71,5.13,indigo,TITANIUM,PI/2)
     s.ring(0,-10.7,0,4.32,.63,gold,GOLD,PI/2)
     s.group(0,-12,0,()=>{
@@ -793,9 +795,9 @@
         s.dot(0,0,9.2,1.07,red,LAMP)
         s.flare(0,0,9.4,6,red,.5+.43*cos(5*t))
       },PI/2)
-    },-.36+.31*cos(t*.51),0,-.4+.36*sin(t*.77))
+    },-.36+.22*lock,0,-.4+.45*track)
   }
-  function solarArray(s,t,d){
+  function solarArray(s,t,d,{bank,track}){
     s.rod([7*d,0,0],[50*d,0,0],1.32,copper,GOLD,'drum')
     s.disc(d*12,0,0,3.18,4.83,silver,TITANIUM,0,PI/2)
     s.ring(d*13.6,0,0,3.18,.59,amber,GOLD,0,PI/2)
@@ -813,9 +815,9 @@
           s.cut(x,11.12*j,0,8,.62,1.93,0x4fd2ff,GLASS)
         }
       }
-    },.62*cos(t*.88+d*.32))
+    },.36-bank*.75+.29*track+.04*d)
   }
-  function satellite(s,t){
+  function satellite(s,t,flight){
     s.put('satBus',0,0,0,1,1,1,0xd5832f,MAT.INSULATION)
     for(let j=0;j<8;j++)s.group(0,0,0,()=>{
       s.cut(10.14,0,0,1.88,3.09,13,copper,GOLD)
@@ -829,8 +831,8 @@
     s.glow(0,0,-15,6,cyan,.36+.23*cos(t*3))
     s.rod([4,8,1],[7,19,1],.64,silver,METAL)
     s.dot(7,19,1,1.14,red,LAMP)
-    telescope(s,t)
-    for(let d of [-1,1])solarArray(s,t,d)
+    telescope(s,t,flight)
+    for(let d of [-1,1])solarArray(s,t,d,flight)
   }
 
   // A subdivided icosahedron has no pinched poles or meridian seam.
@@ -1069,65 +1071,53 @@
   function rescue(s,w){
     const {egg:e}=w
     if(e<0||e>11.8)return
-    const halt=smooth(0,4.6,e),depart=smooth(8.1,11,e)
-    const lift=smooth(5,7.2,e),lock=smooth(4,4.7,e)*smooth(8,7.25,e)
-    // The projected rim extends past the hull at a screen edge. Leave
-    // room for the outboard lamps, even with the camera at the right wall.
-    const entry=64*(1-smooth(.08,2.46,e))
-    const ux=804-halt*481-578*depart+entry,uy=97+sin(e*2.3)*5-108*depart
-    const align=smooth(3.88,5.17,e)
-    const px=(815+entry-492*smooth(.7,4.94,e)-ux)*(1-align),py=mix(191+14*sin(e*1.64)-uy,3,lift)
+    const {x,y,px,py,align,depart,lift,lock,bank,roll}=S.crossings.rescue(e)
     const size=1.03-.72*lift
-    const bank=(-.09*sin(e*2.1)-.27*depart)*(1-.83*lock)
-    s.at(ux,uy,128,()=>{
+    s.at(x,y,128,()=>{
       saucer(s,e,lock,depart)
       if(lift<1){
         const angle=mix(e*1.33,tau+.16*sin(e*4.6),align)
         s.group(px,py,0,()=>astronaut(s,e,lift),.14*cos(e*3.25),.24*sin(e*2.46),angle,size)
         if(lock>0)s.glow(0,20,-12,29,0xcbff68,lock*.16)
       }
-    },1,.13+.09*cos(e),0,bank)
+    },1,roll,0,bank)
   }
   S.scenes[7]=(s,w)=>{
     const {t,change:q,age,air,pan,reveal:b,ending:e,low}=w
     const approach=smooth(.35,18,age)
     const gx=320-(1-approach)*139-pan*(.32-.21*approach)*(1-smooth(.055,.55,q))
-    const gy=145+air*.23+(1-approach)*(14*sin(.45*t)-14)
-    const hx=290+62*smooth(0,27,w.late)-pan*.09,hy=155+sin(t*.49)*11+.105*air
+    // Correct the approach once, then hold alignment through the gate.
+    // The focal point at the destination follows the bank out of the belt.
+    const gy=145+air*.23-(1-approach)*(14+12*S.glide(1,8.8,t))
+    const hx=290+62*smooth(0,27,w.late)-pan*.09
+    const hy=155+.105*air-8*S.glide(0,4.6,e)+16*S.glide(6.1,17.5,e)-9*S.glide(19.4,34,e)
     w.lighting(tint(0xffdeb8,0xff864a,b),tint(0x7088ed,0x976ed2,b),0x512e77,0x503b89,
       .000105,[.7,-.64,-.55],[gx,gy],.61,0,[hx,hy])
     gantry(s,w)
     portal(s,w,gx,gy,approach)
+    const paths=S.crossings
+    const fly=(a,col,number)=>s.at(a.x,a.y,a.z,()=>racer(s,t,a,col,number),a.size,a.bank,a.yaw,a.pitch)
     if(w.leg<.51){
-      const coast=S.glide(.035,.46,w.leg),bank=S.glide(.1,.49,w.leg)
-      s.at(mod(605+t*31,980)-132,95+sin(t*.77)*26-273*coast,1240+311*coast,
-        ()=>satellite(s,t),.91-.11*coast,.24*sin(t*.87),.23*cos(t*.39),.22*sin(t*.69))
-      const u=11+t*62
-      s.at(u-158+289*bank,245-115*(u/1120)**1.7+sin(t*.85)*8-407*bank,489+312*bank,
-        ()=>racer(s,t,0xd3453e),1.18-.23*bank,.36*sin(t*1.07),.072,-.12+.055*cos(t*.85)-.84*sin(bank*PI))
+      const a=paths.satellite(t,w.leg)
+      s.at(a.x,a.y,a.z,()=>satellite(s,t,a),a.size,a.bank,a.yaw,a.pitch)
+      fly(paths.launch(t,w.leg),0xd3453e)
     }
     if(q>.62&&b<1){
       // Bank out of the gravity well as the debris begins to spiral in.
       // Keep the ships at their real size until they leave the frame.
-      const scale=smooth(.62,.94,q),turn=S.glide(.07,3.88,e,.31)
-      const x=mod(w.travel*51+367*S.glide(.6,.997,w.leg),1830)-510
-      if(x> -367&&x<1160)s.at(x,136+sin(t*.41)*19-358*turn,966,()=>cruiser(s,t),.97,
-        .13+.14*sin(t*.51)+.38*turn,-.078,-.047+.03*cos(t*.41)-.72*turn)
+      const scale=smooth(.62,.94,q),liner=paths.carrier(w.travel,w.leg,e)
+      if(liner.x> -367&&liner.x<1160)s.at(liner.x,liner.y,liner.z,()=>cruiser(s,t),.97,
+        liner.bank,liner.yaw,liner.pitch)
       for(let j=0;j<2;j++){
-        const u=mod(w.travel*99-j*83+389,1660)
-        const bank=S.glide(.12+j*.33,3.24+j*.35,e,.34)
-        const launch=smooth(.62+j*.039,.91+j*.046,q)
-        if(launch>0)s.radiance(launch,()=>s.at(mix(gx,u-207,launch),
-          mix(gy,202+31*sin(.007*u)+19*j,launch)-391*bank,312+j*123+1522*(1-launch),
-          ()=>racer(s,t,j===1?0x5c31d3:0x114bf3,j===1?'06':'08'),(.62-.13*j)*launch,.62*sin(t*1.3-j)+.75*bank,.06,.22*cos(.007*u)-.79*bank))
+        const a=paths.escort(w.travel,j,e,q,gx,gy)
+        if(a.launch>0)s.radiance(a.launch,()=>fly(a,j===1?0x5c31d3:0x114bf3,j===1?'06':'08'))
       }
       for(let i=0;i<(low?7:18);i++){
-        const u=hash(i+24),size=10+u*u*52,speed=21+size*1.08
+        const body=paths.rock(i,t,e,w.motion),{u,size}=body
         const pull=smooth(.05+u*.95,2.65+u*1.3,e),a=pull*(low?.13:1.07)
         // Lock the wrapping lane at the onset of the pull. A wrapped rock
         // must never reappear halfway down an inward arc.
-        const lane=mod(i*279-(t-e*w.motion)*speed,1262)-203
-        const dx=lane-e*w.motion*speed-hx,dy=35+218*hash(i+638)+11*sin(i+t*.82)-hy
+        const dx=body.x-hx,dy=body.y-hy
         const scaleOut=(1-pull)*(1-pull*.34)
         const x=hx+(dx*cos(a)-dy*sin(a))*(1-pull),y=hy+(dy*cos(a)+dx*sin(a))*(1-pull)
         // Keep the clear travel lane for the flagship between the two
@@ -1159,9 +1149,8 @@
           (6+36*(1-u)**2)*b*smooth(0,.14,u)*smooth(1,.79,u),i)
       }
       for(let j=0;j<3;j++){
-        const u=mod(e-j*.72,14),k=.48+.67*(1+sin(u*.59))*.5
-        if(u<10.8)s.at(-278+124*u,180+69*sin(u*.84)-15*j,260+119*j,()=>racer(s,t,[0x0e52de,0xe8ae22,red][j],['07','13','29'][j]),
-          .91*k,.52*sin(u*1.4),.1,.36*cos(u*.84))
+        const a=paths.squadron(e,j,low)
+        if(a.visible)fly(a,[0x0e52de,0xe8ae22,red][j],['07','13','29'][j])
       }
     }
     rescue(s,w)

@@ -76,6 +76,7 @@
   // into a taper. Split hanging roots follow the shelf's slight bob.
   const karst=new S.Model('karst')
   const layers=[[-1,.012],[-.8,.75],[-.54,1],[-.49,.91],[-.39,.99],[-.05,.89],[.14,.82],[.24,.67],[.59,.46],[.88,.19],[1,.004]]
+  karst.outline=[1,-1].flatMap(d=>(d>0?layers:layers.slice().reverse()).map(([y,r])=>[r*d+.095*(y+1),y]))
   karst.grid(13,layers.length-1,(u,v,i,j)=>{
     const a=tau*u,[y,r]=layers[j],b=r*(.92+.16*sin(a*5)+.087*cos(a*3+j*.74))
     return [[b*cos(a)+v*.19,y+b*.061*cos(3*a+j*.24),b*sin(a)]]
@@ -83,7 +84,11 @@
   S.sweep('orchidRoot',[[0,0,0,1.3],[2,7,0,1.12],[-2,11,-2,.96],[-3,16,-2,.81],[1,24,-1,.5],[1,33,-3,.06]],6,2)
   function island(s,w,x,y,z,r,id){
     const {t}=w
-    s.at(x,y+3*sin(t*.77+id),z,()=>{
+    // Each island settles under its own weight. Leave the cascade,
+    // trees and split roots fixed to the shelf throughout the drift.
+    const u=t/(7.8+4*r)+id*.59,q=Math.floor(u)
+    const lift=mix(hash(71*q+id),hash(71*(q+1)+id),S.glide(0,1,u-q,.44))-.5
+    s.at(x,y+12*lift,z,()=>{
       for(let j=-2;j<=2;j++){
         const k=hash(j+id),x=19*j,h=32+k*24
         s.put('karst',x,h*.67-14,0,24,h,24,tint(0x0b353f,0x53644a,k),ROCK,.1,.31,j*.14,id)
@@ -177,140 +182,270 @@
 
 
   const {BASALT,INLAY,PRISM,ALLOY}=MAT
-  // Every plate has the same stepped edge as the floor medallion. The
-  // cheek scutes tuck behind the pivoting eyebrows and the headdress.
-  S.relief('jawStone',[[-.5,-.5],[.5,-.5],[.42,.16],[.23,.48],[0,.54],[-.23,.48],[-.42,.16]],.14,.11,.91)
-  S.relief('archStone',[[-.53,-.19],[-.36,-.4],[.29,-.55],[.51,-.31],[.46,.27],[-.29,.51],[-.48,.42]],.21,.18)
-  S.relief('cheekStone',[[-.51,-.28],[.45,-.52],[.5,-.12],[.23,.41],[-.25,.52],[-.5,.19]],.15,.21)
-  S.relief('noseStone',[[-.28,-.51],[.28,-.51],[.5,.36],[.24,.5],[-.24,.5],[-.5,.36]],.32,.25)
+  // The mask is cut in courses. Each row is a section from the midline
+  // out to the temple. Turn a deep return on every exposed edge so the
+  // silhouette holds when the head tips back or turns towards the jewel.
+  function course(name,rows,depth,both=false){
+    const g=new S.Model(name)
+    const side=rows
+    if(both)rows=rows.map(row=>row.slice(1).reverse().map(([x,y,z])=>[-x,y,z]).concat(row))
+    const end=rows.length-1,n=rows[0].length-1
+    // Keep the actual front sections for the Canvas renderer. Every
+    // stone shares the head pivot, so a single outline loses its relief.
+    g.carving={rows,both}
+    const edge=g.outline=rows[0].concat(rows.slice(1,-1).map(row=>row[n]),
+      rows[end].slice().reverse(),rows.slice(1,-1).reverse().map(row=>row[0]))
+    const back=([x,y,z])=>[x,y,z+depth]
+    g.grid(n,end,(_u,_v,i,j)=>[rows[j][i]],true,true)
+    g.grid(n,end,(_u,_v,i,j)=>[back(rows[j][i])],false,true)
+    for(let j=0;j<edge.length;j++){
+      const a=edge[j],b=edge[(j+1)%edge.length]
+      g.face([a,b,back(b),back(a)])
+    }
+    // Trace the same diagonal as grid() to seat the fine incisions
+    // on the masonry, including at the bevel of the jaw.
+    return (u,v)=>{
+      const x=min(Math.floor(u),side[0].length-2),y=min(Math.floor(v),end-1)
+      const a=u-x,b=v-y
+      const l=side[y][x],r=side[y][x+1],p=side[y+1][x],q=side[y+1][x+1]
+      if(both)return l.map((c,i)=>a>b?c*(1-a)+r[i]*(a-b)+q[i]*b:c*(1-b)+p[i]*(b-a)+q[i]*a)
+      return l.map((c,i)=>a+b<1?c*(1-a-b)+r[i]*a+p[i]*b:q[i]*(a+b-1)+r[i]*(1-b)+p[i]*(1-a))
+    }
+  }
+  const browPlate=course('archStone',[
+    [[0,-73,-74],[12,-74,-73],[39,-72,-69],[64,-68,-50],[75,-61,-27]],
+    [[0,-68,-81],[12,-69,-80],[41,-67,-75],[65,-63,-55],[78,-58,-30]],
+    [[0,-39,-95],[11,-40,-94],[39,-41,-86],[64,-38,-63],[79,-33,-34]],
+    [[0,-36,-95],[11,-37,-94],[39,-38,-86],[65,-35,-62],[79,-30,-34]],
+    [[0,-12,-98],[10,-11,-98],[38,-19,-89],[66,-21,-66],[79,-26,-33]],
+    [[0,-9,-95],[10,-9,-95],[38,-17,-86],[65,-19,-64],[78,-24,-33]]
+  ],28,true)
+  const cheekPlate=course('cheekStone',[
+    [[7,-5,-91],[13,1,-89],[30,4,-83],[47,0,-75],[65,-11,-59],[77,-20,-33]],
+    [[7,-2,-93],[13,4,-91],[30,8,-86],[47,4,-77],[66,-8,-59],[77,-17,-33]],
+    [[8,16,-93],[15,21,-92],[33,24,-87],[48,23,-77],[67,14,-55],[76,4,-33]],
+    [[9,19,-91],[16,23,-91],[34,26,-84],[49,25,-75],[66,17,-54],[75,7,-32]]
+  ],21)
+  const templePlate=course('templeStone',[
+    [[45,25,-74],[52,23,-70],[67,13,-53],[76,0,-25]],
+    [[47,27,-76],[54,24,-71],[69,15,-54],[77,3,-25]],
+    [[40,72,-71],[49,69,-65],[61,58,-45],[69,47,-26]],
+    [[38,76,-68],[49,71,-61],[59,60,-44],[68,50,-25]]
+  ],23)
+  const bridgePlate=course('noseStone',[
+    [[0,-38,-94],[4,-38,-94],[6,-38,-94],[10,-36,-89]],
+    [[0,-12,-103],[5,-12,-103],[8,-12,-100],[10,-12,-87]],
+    [[0,15,-119],[6,15,-119],[9,15,-116],[13,16,-90]],
+    [[0,19,-121],[7,19,-121],[12,19,-117],[17,21,-99]],
+    [[0,25,-120],[8,25,-120],[14,24,-115],[17,26,-100]],
+    [[0,31,-107],[6,31,-106],[13,30,-101],[17,28,-93]]
+  ],16,true)
+  const jawPlate=course('jawStone',[
+    [[0,11,-96],[11,15,-95],[27,18,-90],[35,21,-84],[42,23,-72]],
+    [[0,33,-102],[11,33,-100],[26,35,-94],[35,36,-85],[41,37,-73]],
+    [[0,45,-108],[11,45,-106],[26,48,-99],[33,52,-91],[39,53,-77]],
+    [[0,47,-105],[11,47,-104],[26,50,-98],[33,54,-90],[39,55,-76]],
+    [[0,49,-100],[11,49,-100],[26,52,-96],[33,56,-89],[39,57,-76]],
+    [[0,52,-106],[11,52,-105],[26,54,-99],[33,57,-90],[39,59,-76]],
+    [[0,60,-108],[11,60,-107],[26,60,-100],[33,62,-89],[39,63,-76]],
+    [[0,63,-102],[11,63,-102],[26,64,-99],[33,65,-87],[39,66,-76]],
+    [[0,67,-102],[11,67,-102],[26,68,-98],[33,69,-85],[39,70,-74]],
+    [[0,71,-107],[11,71,-107],[26,71,-101],[33,72,-85],[39,73,-74]],
+    [[0,82,-108],[11,82,-108],[26,82,-99],[34,82,-84],[43,80,-73]],
+    [[0,86,-104],[11,86,-104],[26,86,-96],[34,86,-81],[43,84,-70]],
+    [[0,89,-77],[11,89,-77],[26,88,-75],[34,88,-70],[43,85,-61]]
+  ],39,true)
+  course('mouthSeam',[
+    [[0,46,-105.8],[11,46,-104.8],[26,49,-98.6],[33,53,-90.5]],
+    [[0,47,-106.2],[11,47,-105.2],[26,50,-98.6],[33,54,-90.5]],
+    [[0,51.8,-106],[11,51.8,-105],[26,54,-99],[33,57,-90]]
+  ],6,true)
+  course('stoneVent',[
+    [[5,27,-117.8],[9,26,-117],[12,25,-115.5],[13,24.9,-115]],
+    [[4,30,-111],[8,30,-110],[12,29,-108],[14,27,-110]]
+  ],1.6)
+
+  // Riven joints and folded copper on the eye, jaw and temple.
+  const cracks=new S.Model('stoneFissure'),trim=new S.Model('templeBronze')
+  function score(g,face,r,...path){
+    let prev
+    for(let i=1;i<path.length;i++){
+      const [u,v]=path[i-1],[x,y]=path[i]
+      const n=Math.ceil(5*Math.hypot(x-u,y-v))
+      for(let j=i>1?1:0;j<=n;j++){
+        const t=j/n,p=face(mix(u,x,t),mix(v,y,t))
+        const k=g===cracks?.83*(1-.97*(i+t-1)/(path.length-1))+.17:1
+        p[2]-=.27
+        if(prev){
+          const [dx,dy]=S.norm([p[1]-prev[1],prev[0]-p[0],0])
+          const vertex=(a,d)=>[a[0]+dx*r*d*k,a[1]+dy*r*d*k,a[2]]
+          g.face([vertex(prev,-1),vertex(prev,1),vertex(p,1),vertex(p,-1)])
+        }
+        prev=p
+      }
+    }
+  }
+  score(cracks,browPlate,.85,[1.28,0],[1.33,1.37],[1.23,1.49],[1.39,1.84],[1.34,2.96],[1.44,3.42],[1.26,4.69])
+  score(cracks,browPlate,.52,[1.31,1.65],[1.04,1.83],[.51,1.9],[.3,1.86])
+  score(cracks,browPlate,1.08,[3.1,4.84],[2.85,3.51],[2.88,2.13],[2.76,1.82],[2.82,.26])
+  score(cracks,cheekPlate,.82,[2.45,2.67],[2.26,1.72],[2.3,1.59],[2.11,.11])
+  score(cracks,templePlate,.71,[0,1.51],[.6,1.5],[1.31,1.47],[1.73,1.54],[2.74,1.46])
+  score(cracks,templePlate,.8,[1.45,.14],[1.69,1.53],[1.43,1.58],[1.74,1.7],[1.56,2.9])
+  score(cracks,jawPlate,.91,[2.7,11.54],[2.58,10.23],[2.66,9.81],[2.43,8.86],[2.54,7.41],[2.5,5.9])
+  score(cracks,jawPlate,.71,[.45,11.59],[.36,9.14],[.46,7.93],[.33,7.1])
+  score(cracks,jawPlate,.77,[1.84,.04],[1.67,1.06],[1.86,1.34],[1.36,1.87])
+  score(trim,browPlate,1.25,[.21,4.29],[1,4.29],[2,4.29],[3,4.29],[4,4.29])
+  score(trim,browPlate,1.16,[.17,2.71],[1,2.71],[2,2.71],[3,2.71],[4,2.71])
+  score(trim,browPlate,.64,[2.05,.34],[2.05,4.33])
+  score(trim,bridgePlate,1.02,[1.68,.4],[1.68,2.71],[2.07,3.41],[2.56,3.64])
+  score(trim,cheekPlate,1.04,[.02,2.32],[1,2.32],[2,2.32],[3,2.32],[4,2.32],[5,2.32])
+  score(trim,jawPlate,1.64,[3.21,.26],[3.21,8.1],[2.84,10.61])
+  score(trim,templePlate,1.36,[.79,.12],[.79,2.69])
+  // The luminous enamel ends in a knife edge on either side. Both the
+  // orbit and its brass rim follow this surface, even as the shutter opens.
+  function lens(x,v){
+    const u=x/24,k=1-u*u
+    return [x,-2.5*u+(12.2*v-5.3)*k,-4.1*k*(1-(2*v-1)**2)]
+  }
+  const orbit=new S.Model('sunLens')
+  orbit.grid(36,9,(u,v)=>[lens(47.98*(u-.5),v)],true)
+  orbit.outline=[0,1].flatMap(v=>Array.from({length:25},(_,j)=>lens((v?12-j:j-12)*2,v)))
+  const shutter=new S.Model('sunShutter')
+  const lid=(u,v)=>{
+    const a=2*u-1,k=1-a*a
+    return [25.3*a,(-3.29-7.4*v)*k,-1.7-k*(5.96+1.81*sin(v*PI))]
+  }
+  shutter.grid(32,6,(u,v)=>[lid(u,v)])
+  shutter.outline=[0,1].flatMap(v=>Array.from({length:21},(_,j)=>lid((v?20-j:j)/20,v)))
   S.relief('labrum',[[-.5,-.31],[-.14,-.5],[.14,-.5],[.5,-.31],[.44,.41],[0,.52],[-.44,.41]],.18,.18)
   S.relief('bracelet',[[-.4,-.35],[-.29,-.5],[.31,-.5],[.49,-.22],[.49,.27],[.26,.48],[-.42,.48],[-.5,.15]],.18,.21)
   S.lathe('sunFlange',[[-20,15],[-20,21],[-14,22],[-13,29],[-16,30],[-16,34],[-12,35],[-12,41],
     [-9,44],[2,44],[8,41],[9,18],[6,12]],32)
-  S.lathe('rainCrown',[[-20,69],[-20,81],[-18,85],[-16,85],[-12,83],[-11,80],[9,81],[11,84],
-    [14,88],[18,88],[20,84],[20,66]],48)
-  S.lathe('stoneIris',[[-4,.11],[-4.1,.49],[-2,.79],[-.5,.94],[0,1],[1,.96],[4,.6],[5,.01]],26)
+  S.lathe('rainCrown',[[-36,14],[-33,43],[-28,65],[-22,77],[-16,81],[-11,81],[-9,79],
+    [-6,79],[-5,82],[0,83],[8,82],[11,83],[16,84],[18,79],[18,53]],48)
+  S.lathe('stoneIris',[[-2,.06],[-2,.24],[-1.9,.58],[-1.67,.89],[-1,1],[1,1],[2,.83],[2,.01]],28)
   const malachite=0x09796b,teal=0x02d4ac,sand=0xdaba80,ochre=0x975227
-  function ear(s,w,d){
-    s.group(d*66,2,-7,()=>{
-      const k=smooth(12.7,15.31,w.age),spin=max(0,w.travel)
+  const limestone=0xc9bf9d,clay=0xe1c590,basin=0x192429,rust=0xbc6225,sun=0xff9418
+  const headDepth=761,handDepth=575,headUnits=1+headDepth/S.focal,handUnits=.94*(1+handDepth/S.focal)
+  function ear(s,w,d,power){
+    const release=S.glide(13.1,17.64,w.age)+.5*S.glide(.07,3.94,w.ending)
+    s.group(d*70,7,4,()=>{
       s.put('sunFlange',0,0,0,1,1,1,stone,BASALT)
       s.disc(0,0,-11,35,7,deep,METAL)
       s.ring(0,0,-14,40,2.27,ochre,ALLOY)
-      s.ring(0,0,-16,33,1.42,gold,GOLD)
-      s.ring(0,0,-21,19,2.29,gold,GOLD)
-      s.disc(0,0,-18,17,6,deep,BASALT)
-      s.put('jewel',0,0,-21,13,13,7,tint(deep,teal,k),PRISM)
-      s.glow(0,0,-31,33,emerald,.34*k)
-      for(let j=0;j<16;j++){
-        const a=tau*j/16+.57*k+.36*(spin+Math.exp(-spin)-1)
-        s.put('lozenge',26*cos(a),26*sin(a),-15.7,9,9,5,j%2?gold:tint(bronze,teal,k),j%2?GOLD:INLAY,0,0,a,j)
-        const b=tau*j/16
-        s.cut(37*cos(b),37*sin(b),-12.8,6,2.4,2,bronze,GOLD,b)
-      }
-      s.group(0,37,-5,()=>{
-        s.ring(0,4,0,8,2.7,gold,GOLD)
-        s.put('noseStone',0,24,0,23,42,16,stone,BASALT,0,0,PI)
-        s.put('lozenge',0,24,-8,15,32,5,bronze,GOLD)
-        s.put('lozenge',0,24,-10.7,9,23,2.3,jade,INLAY)
-        s.ring(0,44,0,4.57,1.7,gold,GOLD)
-      },0,0,.11*sin(w.t*1.27+d)+d*.55*(1-smooth(12.48,21.47,w.age)))
-      vine(s,w.t,[5,-36,-13],56,1.12,4+d)
-    },0,-d*1.44)
+      s.ring(0,0,-16,34,1.38,gold,GOLD)
+      s.ring(0,0,-21,28,1.6,bronze,ALLOY)
+      s.put('hub',0,0,-19,24,24,7,0xaaa684,BASALT,0,0,0,911,headUnits)
+      s.disc(0,0,-22.2,14,2,0xb3b6a2,BASALT)
+      s.ring(0,0,-23,14,.54,bronze,GOLD)
+      s.group(0,0,0,()=>{
+        for(let j=0;j<24;j++){
+          const a=tau*j/24
+          s.cut(30*cos(a),30*sin(a),-19.5,5.7,7.1,7,j%3?ochre:rust,ALLOY,a)
+          s.cut(38*cos(a),38*sin(a),-12.8,6,1.4,2,bronze,GOLD,a)
+          if(j%4===0)s.dot(30*cos(a),30*sin(a),-23.1,1.31,tint(ochre,sun,power),LAMP)
+        }
+      },0,0,-release*PI/3)
+      s.line([[-19,14,-22.8],[-5,9,-23.53],[-2,3,-23.53],[11,-8,-23.53],[14,-18,-22.8]],.48,deep,BASALT)
+      s.line([[-2,3,-23.5],[9,1,-23.5],[21,4,-22.9]],.37,deep,BASALT)
+    },0,-d*1.48,0,.87)
   }
   function brow(s,w,d,power,look,gaze){
-    // Both lids and the brass lower rim follow a single aperture. Place
-    // the pupil on the convex lens so it stays seated in a sideways look.
-    const open=.47+7.93*power
-    s.group(d*34,-5,-74,()=>{
-      s.put('pod',0,0,1,25,15,5,0x081e23,BASALT)
-      s.put('orb',0,0,-3,21,open,5,tint(0x051d21,0x15ccc2,power),INLAY)
-      s.group(look*8,gaze,-7.14+.39*look*look,()=>{
-        s.put('stoneIris',0,0,0,6,open*.97,.59,tint(0x22352c,0x89ffdc,power),LAMP)
-        s.put('lozenge',0,0,-2.59,4.7,open*1.48,1.34,deep,PRISM)
-        s.light(2,-open*.51,-3.5,1.8,1.7,0xfcffcc,power)
-      })
-      for(let i of [-1,1]){
-        s.group(0,i*(open+(i<0?8:6)),-6,()=>{
-          s.put('archStone',0,0,0,53,i<0?22:17,23,i<0?0xae9870:0x85765d,BASALT,.03,0,0,d*4+2)
-          s.cut(-1,-i*6,-11.4,39,1.9,2,0xb66c2f,ALLOY,-.12)
-          if(i<0){
-            s.put('lozenge',-14,-1,-12,11,9,3,malachite,INLAY)
-            for(let j=0;j<3;j++)s.cut(5+j*6,-1-j*.49,-11.67,2,7,2,gold,GOLD,.37)
-          }
-        },0,0,0,1,1,1)
+    const open=.84+.16*power
+    s.group(35,-8,-77,()=>{
+      // The dark recess stays behind the entire lens. The converging
+      // copper shutters slide under the brow rather than blinking.
+      s.put('pod',0,0,7,31,16,5,0x101319,BASALT)
+      s.put('sunLens',0,0,1.2,1.22,2.03,1.05,rust,ALLOY)
+      s.put('sunLens',0,0,.41,1.14,1.68,1.04,0x1c120d,METAL)
+      s.group(0,0,0,()=>{
+        const x=d*look
+        s.put('sunLens',0,0,-.73,1,1.18,1,0xff9213,MAT.IRIS,0,0,0,x,1+power)
+        s.group(x,gaze,-3.94+.0071*x*x,()=>{
+          s.put('stoneIris',0,0,0,5.19,4.97,1,0xe18a0a,MAT.IRIS,0,0,0,power)
+          s.ring(0,0,-1.75,4.97,.4,0xa4450a,ALLOY)
+          s.ring(0,0,-2,3.98,.52,0xffc444,LAMP)
+          s.disc(0,0,-2.39,1.65,1.01,0x280d02)
+          s.dot(-.98,-1.15,-2.92,.49,0xffffb9,LAMP)
+        },0,-.06)
+      },0,0,0,1,open,1)
+      for(const side of [-1,1]){
+        const y=side*(-1.11+1.94*power)+1
+        s.put('sunShutter',0,y,0,1,-side*1.08,1,0x251c19,METAL,0,0,-.084)
+        s.put('sunShutter',0,y+1.4*side,-.37,1,-side*.8,1,0xab581c,ALLOY,0,0,-.084)
       }
-      s.flare(look*6,gaze,-17,25,emerald,power*.32)
-      s.illuminate(look*8,gaze,-21,68,0x14ffca,.57*power,.48)
-      s.light(0,gaze,-19,51,1.91,0x60ffec,power*.21)
-    },0,-d*.26,-d*.06,d,1,1)
+      s.light(0,-.1,-5.7,38,10,0xff6d02,.08+.11*power)
+      s.illuminate(-4,-1,-6.6,56,sun,.39+.63*power,.092)
+      s.flare(d*look,gaze,-5.45,20,sun,.12+.18*power)
+    },0,-.481)
   }
   function crown(s,w){
-    const {age,t}=w,lit=smooth(13.94,15.66,age)
-    s.group(0,-56,-23,()=>{
-      s.put('rainCrown',0,0,0,1,.78,1,0x908264,BASALT,PI/2)
-      for(const [y,r] of [[-18,87],[-12,83],[10,81],[16,84]]){
-        s.group(0,y,0,()=>s.ring(0,0,0,r,y===10?1.24:2.27,y===16?bronze:gold,GOLD,PI/2),0,0,0,1,1,.78)
+    const {age,t}=w
+    s.group(0,-67,-3,()=>{
+      s.put('rainCrown',0,0,0,1,1,1,0xab8964,BASALT,-PI/2)
+      for(const [y,r] of [[-14,81],[-7,80],[8,82],[12,83]]){
+        s.ring(0,y,0,r,y===8?.69:1.69,y===12?bronze:gold,ALLOY,PI/2)
       }
-      // A running frieze of inset eyes with folding gold borders.
       for(let i=-7;i<=7;i++){
-        const a=i*.201,light=smooth(14.67,15.74,age-.13*abs(i))
-        s.group(82*sin(a),-1,-64*cos(a),()=>{
-          s.put('lozenge',0,0,.2,17,21,5,i%2?malachite:ochre,i%2?INLAY:GOLD)
-          s.put('lozenge',0,0,-2.51,10,14,2.4,i%2?gold:tint(deep,teal,light),i%2?GOLD:INLAY)
-          if(!(i%2))s.glow(0,0,-6,11,emerald,light*.32)
+        const a=i*.18,awake=smooth(14.47,15.72,age-.095*abs(i))
+        s.group(82*sin(a),1,-82*cos(a),()=>{
+          s.cut(0,0,0,14.1,11.8,5,i%3?stone:clay,BASALT)
+          if(i%3===0){
+            s.put('lozenge',0,0,-2.8,8,8,3,ochre,ALLOY)
+            s.put('lozenge',0,0,-4,4,4,1,tint(bronze,sun,awake),LAMP)
+          }
         },0,-a)
       }
-      s.put('lozenge',0,0,-65,56,75,15,stone,BASALT)
-      s.put('lozenge',0,0,-74,49,65,9,ochre,ALLOY)
-      s.put('lozenge',0,0,-79,39,55,6,deep,BASALT)
-      s.put('jewel',0,0,-82,14,22,10,tint(0x17363b,teal,lit),PRISM,0,.25)
-      for(let d of [-1,1])s.dot(19*d,0,-78,2.3,sand,GOLD)
-      s.glow(0,0,-93,38,emerald,lit*(.37+.09*sin(t*2.04)))
     })
+    // Ferns collect on the upper ledges. Young growth trails around the
+    // temple and the ear, leaving a clean profile over the nose and eye.
+    for(let j=0;j<12;j++){
+      const a=j*.74+1,x=63*sin(a),z=56*cos(a),r=hash(j+45)
+      s.put('bush',x,-83+4*sin(j*31),z,21,12+8*r,22,tint(0x135128,0x66ac28,r),LEAF)
+      if(j%2===0)palm(s,t,x,-92,z,1.1+r*.54,j*43)
+    }
+    for(const [x,y,z,r] of [[-73,-49,-30,1.33],[-61,-47,-65,1.23],[-26,-76,-76,.93],
+      [-74,-36,35,1.14],[-64,-64,46,1.27],[-84,31,26,.94],[-82,49,-14,.66],[-67,52,-46,.72]]){
+      s.put('bush',x,y,z,12*r,6*r,12*r,0x458226,LEAF)
+      palm(s,t,x,y-3,z,r*1.03,x+45,8)
+    }
+    for(const [x,y,z,h,r] of [[-82,-39,-24,38,.55],[-77,-48,-52,63,.57],[-69,-53,-67,56,.68],
+      [-52,-67,-74,28,.42],[-22,-75,-84,16,.27],[-78,-63,47,107,.81],
+      [-84,25,22,81,.53],[-74,44,-42,53,.61],[-66,48,-49,69,.53]]){
+      vine(s,t,[x,y,z],h,r,x)
+    }
   }
   function face(s,w){
-    const {t,age,ending:e}=w
-    const awake=smooth(15.7,18.38,age),blink=1-smooth(.02,.154,abs(mod(w.travel-7.84,5.7)-.19))
-    const power=awake*(1-blink*smooth(18,19,age))
-    const focus=smooth(.1,1.92,e),lift=smooth(2.54,5.42,e)
-    const look=mix(.36+.48*sin(t*.93)+.16*cos(t*1.8),.87-.11*lift,focus)*power
-    const gaze=(2.23-3.21*lift)*focus*power
-    s.put('pod',0,-6,0,76,95,65,stone,BASALT)
-    s.put('pod',0,-23,-23,74,63,51,stone,BASALT,0,0,0,128)
-    s.put('jawStone',0,56,-36,125,91,76,0x887458,BASALT)
-    s.put('jawStone',0,51,-57,88,74,46,bronze,ALLOY)
-    s.put('jawStone',0,49,-61,79,69,45,stone,BASALT)
-    s.put('labrum',0,52,-81,68,14,13,deep,BASALT)
-    s.put('labrum',0,61,-84,56,14,16,pale,BASALT)
-    s.put('labrum',0,43,-84,65,14,18,0xbe9a70,BASALT)
-    s.put('lozenge',0,76,-82,23,28,9,bronze,GOLD)
-    s.put('lozenge',0,76,-87,15,19,4,malachite,INLAY)
-    s.put('noseStone',0,5,-84,23,60,31,0xb39c70,BASALT,-.23)
-    s.put('archStone',0,29,-91,37,14,21,stone,BASALT)
-    s.put('lozenge',0,11,-102,11,28,6,bronze,GOLD,-.23)
-    s.put('lozenge',0,11,-105,6,17,2.8,gold,GOLD,-.23)
-    for(let d of [-1,1]){
-      s.cut(11*d,33,-100,8,5,5,deep,BASALT,-.17*d)
-      s.group(41*d,26,-66,()=>{
-        s.put('cheekStone',0,2,1,44,42,29,stone,BASALT)
-        s.put('cheekStone',0,1,-13,35,36,7,ochre,ALLOY)
-        s.put('cheekStone',0,.7,-16,30,31,6,malachite,INLAY)
-        s.put('lozenge',1,-1,-19,12,19,3,gold,GOLD,0,0,.51)
-        s.put('noseStone',6,24,6,19,64,23,stone,BASALT,.34,0,.27)
-        for(let j=0;j<3;j++)s.put('lozenge',6-j*2,22+j*10,-8+j*2,10,13,6,j===1?malachite:gold,j===1?INLAY:GOLD)
-      },0,-d*.43,0,d,1,1)
-      brow(s,w,d,power,d*look,gaze)
-      ear(s,w,d)
+    const {age,ending:e}=w
+    const awake=smooth(12.72,16.13,age),charge=smooth(13.73,15.06,age)*smooth(16.7,15.41,age)
+    const focus=smooth(.19,1.92,e),lift=smooth(2.35,5.18,e)
+    const power=.26+.59*awake+.15*charge+.11*lift
+    const survey=S.glide(19.85,22.33,age)-.62*S.glide(29,32.46,age)+.37*S.glide(39.27,41.83,age)
+    const look=mix(1.3+survey*3.4,6.04,focus)
+    const gaze=mix(.73+1.15*survey,1.86-1.77*lift,focus)
+    s.put('pod',0,-3,0,75,88,70,stone,BASALT)
+    s.put('pod',0,-22,-22,74,58,45,stone,BASALT,0,0,0,128)
+    s.put('jawStone',0,0,0,1,1,1,limestone,BASALT,0,0,0,905,headUnits)
+    s.put('mouthSeam',0,0,0,1,1,1,0x141613,BASALT)
+    s.put('noseStone',0,0,0,1,1,1,0xd8c8a3,BASALT,0,0,0,916,headUnits)
+    s.put('archStone',0,0,0,1,1,1,0xc6b590,BASALT,0,0,0,918,headUnits)
+    for(const d of [-1,1]){
+      s.group(0,0,0,()=>{
+        s.put('cheekStone',0,0,0,1,1,1,limestone,BASALT,0,0,0,903+d,headUnits)
+        s.put('templeStone',0,0,0,1,1,1,0x9f9778,BASALT,0,0,0,906+d,headUnits)
+        // Bronze coupling exposed by the two separated cheek slabs.
+        s.rod([42,24,-73],[38,80,-73],4.74,basin,METAL,'drum')
+        for(let j=0;j<11;j++)s.disc(42-j*.39,26+j*4.93,-73,6.32,4.13,j%4?rust:gold,ALLOY,PI/2)
+        s.put('stoneVent',0,0,0,1,1,1,basin,BASALT)
+        s.put('stoneFissure',0,0,0,1,1,1,0x353222,BASALT)
+        s.put('templeBronze',0,0,0,1,1,1,0xcf6821,ALLOY)
+        s.line([[16,4,-91],[31,8,-86],[47,4,-77],[64,-7,-60]],.93,ochre,GOLD)
+        brow(s,w,d,power,look,gaze)
+      },0,0,0,d,1,1)
+      ear(s,w,d,power)
     }
+    s.illuminate(-134,-52,-77,193,0xfcd390,.42,.034)
     crown(s,w)
-    for(let j=0;j<10;j++){
-      const x=j*14-63,r=hash(j+45)
-      s.put('bush',x,-85+6*sin(j*31),-33+26*cos(j*2),22,14+9*r,21,tint(0x135128,0x66ac28,r),LEAF)
-      if(j%2===0)palm(s,t,x,-90,-33,1.1+r,j*43)
-      if(j<3)vine(s,t,[x-8,-81,-68],j===2?39:67+53*r,.92,j)
-    }
-    for(let j=0;j<3;j++)palm(s,t,-69,24*j-64,-32,1.06-j*.07,j*18)
   }
   // Take the attachment point in world coordinates, then let the water
   // fall vertically even as its parent turns. The lake hides the runoff.
@@ -347,13 +482,17 @@
     const {t,age,ending:e}=w
     const rise=S.glide(12.48,21.47,age,.36),lift=sin(rise*PI)
     const turn=smooth(.5,2.84,e),watch=turn-smooth(2.84,5.45,e)
-    const a=.51*(1-rise)+.046*sin(t*.8)*rise-.04*turn
-    const y=202-69*rise+rise*3.7*sin(t*1.09)
-    s.at(188+14*rise,y,761,()=>{
+    const swivel=S.glide(14.76,23.68,age,.29)
+    const bow=S.glide(35,44,age)-turn
+    const roll=-.19+.133*swivel-.032*turn+.025*bow
+    const pitch=-.237+.19*swivel+.175*watch-.15*turn+.039*bow
+    const yaw=-1.29+.21*swivel+.052*S.glide(24.7,31,age)-.22*turn
+    const y=198-77*rise-5.6*lift-2.4*turn+2.9*bow
+    s.at(157+18*rise,y,headDepth,()=>{
       shoulders(s,w)
       face(s,w)
       for(const d of [-1,1])drips(s,t,67+d,d*52,47,-87,lift)
-    },.91,-.07+.09*rise+.16*watch-.07*turn,-.89+.34*rise+.09*sin(t*.68)-.21*turn,a)
+    },1,pitch,yaw,roll)
     s.at(193,218,454,()=>{
       for(let d of [-1,1])S.foam(s,t+d,82*d,-4,0,1+lift)
       for(let j=0;j<29;j++){
@@ -367,38 +506,42 @@
     },1,0,0,0,.83,.39)
   }
 
-  // The four fingers share a hierarchy but have different rests, ranges
-  // and lengths. The next pivot is always the end of the previous bone.
+  // Supinated left hand. In palm coordinates +X goes to the fingertips,
+  // -Y is the open side and +Z goes from little finger to index and thumb.
+  // The knuckles fan out on release. Positive yaw would instead force
+  // the outer fingertips across the middle ones as the hand opens.
   S.form('fingerBone',[[-3,0,6,6],[0,0,9,9],[6,0,10,10],[14,0,9.4,9.2],[21,0,8,8],[24,0,5.4,5.3]],12,.47,2)
   S.form('stoneNail',[[-3,0,6,6],[0,0,8,8.3],[8,.3,9,9.2],[15,0,7.5,7.3],[21,-1,4.3,4],[23,-1,.1,.1]],12,.62,2)
   S.lathe('handCuff',[[.58,.79],[.58,.93],[.47,1],[.36,1],[.34,.91],[-.32,.91],[-.41,1],[-.58,1],[-.58,.79]],20)
   function finger(s,w,i,open,pour){
-    const a=i-1.5,k=1-.17*(i===0)-.045*(i===3),h=sin(w.t*.78+i)
+    const a=i-1.5,k=[.79,.96,1.05,.93][i],width=[.89,.95,1,.96][i]
     function bone(j){
       s.put('orb',0,0,0,9.3,9.45,9.2,0x453c32,ALLOY)
-      s.put(j===2?'stoneNail':'fingerBone',0,0,0,1,1,1,i===1?stone:pale,BASALT,0,0,0,14*i+j)
+      s.put(j===2?'stoneNail':'fingerBone',0,0,0,1,1,1,j===2?clay:limestone,BASALT,0,0,0,920+14*i+j,handUnits)
       s.rod([0,0,-10.1],[0,0,10.1],5.5,ochre,ALLOY,'drum')
       s.disc(0,0,-10.18,3.1,.97,gold,GOLD)
       s.disc(0,0,-10.68,1.68,.88,deep,METAL)
       if(j<2){
-        s.put('handCuff',12,0,0,10.6,10.6,7,bronze,GOLD,0,PI/2)
+        s.put('handCuff',12,0,0,11.81,11.81,6.4,bronze,GOLD,0,PI/2)
         s.put('lozenge',12,0,-10,6,7,1.8,malachite,INLAY)
-        s.group(22,0,0,()=>bone(j+1),0,-.042*a,-(.14+.2*(1-open))*(1-j*.22))
+        s.group(22,0,0,()=>bone(j+1),0,.016*a,-(.14+.23*(1-open))*(1-j*.22))
       }else{
-        s.put('lozenge',10,-8,0,17,13,3.8,bronze,GOLD,PI/2,0,.1)
-        s.put('lozenge',10,-9.87,0,11,8,2.1,malachite,INLAY,PI/2,0,.1)
+        s.put('lozenge',10,7.5,0,17,13,3.8,bronze,GOLD,PI/2,0,-.12)
+        s.put('lozenge',10,9.31,0,11,8,2.1,malachite,INLAY,PI/2,0,-.12)
         drips(s,w.t,37+i,17,4,-1,pour)
       }
     }
-    s.group(44.6-5.8*a*a,-2+i*.32,21*a,()=>{
-      s.put('bracelet',-8,2,0,37,26,21,0x957a59,BASALT)
+    s.group(48.4-4.8*a*a,-2+i*.21,22*a,()=>{
+      s.put('bracelet',-10,2,0,36,24,21,stone,BASALT)
       bone(0)
-    },0,a*(.26+.09*open),-.31-(.067+.059*open)*i+.047*h-.051*(1-open),k,1,1)
+    },0,-a*(.047+.089*open),-.09-.079*i-.15*(1-open),k,width,width)
   }
   // A flared forearm goes all the way through the surface. The joint
   // above the bracer stays visible even when the camera follows a jump.
   S.form('stoneForearm',[[-46,0,11,13],[-42,0,25,26],[-34,0,31,33],[-21,0,33,35],
     [-12,0,34,36],[9,0,34,35],[14,0,37,39],[32,0,39,41],[98,0,48,50]],16,.79,2)
+  S.form('guardianPalm',[[-75,18,4,6],[-65,14,18,29],[-48,11,23,35],
+    [-25,10,26,42],[0,7,22,45],[24,5,21,46],[38,3,17,42],[48,2,12,27],[50,2,3,12]],20,.57,2)
   function wrist(s,w,pulse,pour){
     s.group(-69,45,2,()=>{
       s.put('stoneForearm',0,0,0,1,1,1,stone,BASALT,0,0,PI/2,11)
@@ -417,39 +560,57 @@
       }
       drips(s,w.t,53,-19,1,-36,pour)
     },.088,.11,.58)
-    s.put('pod',-15,9,0,71,28,46,0x87785a,BASALT,.1,.14,-.13)
-    s.put('pod',-17,19,-20,61,18,26,bronze,ALLOY,.09,.2,-.18)
-    s.put('pod',-15,15,-32,53,15,17,0x80654b,BASALT,.08,.13,-.17)
-    s.group(-16,10,-49,()=>{
-      s.put('sunFlange',0,0,0,.48,.48,.67,bronze,ALLOY)
-      s.disc(0,0,-9,15,6,deep,METAL)
+    s.put('guardianPalm',0,0,0,1,1,1,limestone,BASALT,0,0,0,977,handUnits)
+    s.put('guardianPalm',-1,4,0,.99,.96,1.009,ochre,ALLOY)
+    s.put('guardianPalm',-2,7,0,.96,.94,.974,stone,BASALT)
+    s.group(-16,9,-43,()=>{
+      s.put('sunFlange',0,0,0,.44,.44,.6,bronze,ALLOY)
+      s.disc(0,0,-9,14,6,deep,METAL)
       s.ring(0,0,-12,12,1.6,gold,GOLD)
       s.put('jewel',0,0,-13,10,10,4,tint(jade,teal,pulse),PRISM)
-      for(let j=0;j<8;j++)s.dot(17*cos(j*PI/4),17*sin(j*PI/4),-10,1.41,sand,GOLD)
+      s.ring(0,0,-9,16.8,1.5,ochre,ALLOY)
+      for(let j=0;j<8;j++)s.dot(16.8*cos(j*PI/4),16.8*sin(j*PI/4),-10.3,1.21,sand,GOLD)
       s.glow(0,0,-19,24,emerald,.6*pulse)
-    },-.24,.09,-.2)
-    for(let j of [-2,-1,1,2]){
-      s.put('lozenge',-17+17*j,11-j*2,-48+1.1*j*j,11,12,5,gold,GOLD,-.17,-.121*j,-.22)
+    },-.12,.11,-.17)
+    for(let j of [-1,1]){
+      s.group(0,0,0,()=>{
+        s.line([[-44,-8,-24],[-24,-14,-24],[5,-13,-25],[24,-13,-25],[37,-10,-25]],1.49,rust,ALLOY)
+        s.line([[13,-15,0],[17,-15,-25],[21,-9,-41],[21,2,-45]],.74,basin,BASALT)
+        s.line([[-44,-9,-18],[-29,-16,-18],[-15,-15,-18]],.85,gold,GOLD)
+      },0,0,0,1,1,j)
     }
-    s.group(-64,-1,-28,()=>{
-      s.put('bracelet',-6,-11,0,33,41,31,stone,BASALT,0,0,-.41)
+    s.group(14,11,-45,()=>{
+      s.put('bracelet',0,0,0,31,19,6,bronze,ALLOY)
+      s.put('bracelet',0,0,-2,28,16,5,0xa89869,BASALT)
+      for(let i=-1;i<=1;i++){
+        s.put('lozenge',i*8,0,-4.7,7,10,1.7,ochre,GOLD)
+        s.put('lozenge',i*8,0,-5.48,4,6,1.1,malachite,INLAY)
+      }
+    },0,.05,-.12)
+    s.put('bush',-53,-4,-24,12,7,13,0x3b6a25,LEAF)
+    palm(s,w.t,-53,-9,-25,.5,7,6)
+    vine(s,w.t,[-50,-3,-35],34,.52,54)
+    const release=smooth(2.64,4.11,w.ending)
+    s.group(-55,0,32,()=>{
+      s.put('bracelet',-4,-11,0,32,42,30,limestone,BASALT,0,0,-.34)
       s.put('lozenge',-7,-14,-15,16,26,6,bronze,ALLOY,0,0,-.41)
-      s.group(-13,-30,0,()=>{
+      s.group(-11,-29,0,()=>{
         s.put('oval',0,0,0,12.2,12,12,deep,METAL)
         s.put('handCuff',0,-2,0,16.2,15.21,11,gold,GOLD,PI/2)
         s.put('stoneNail',0,-6,0,1.31,1.53,1.44,pale,BASALT,0,0,-PI/2)
         s.put('lozenge',1,-18,-11,14,19,4,bronze,ALLOY)
         s.put('lozenge',1,-18,-13,9,13,2,malachite,INLAY)
         drips(s,w.t,74,-3,-26,-9,pour)
-      },0,.08,.63*smooth(2.29,3.61,w.ending)+.19)
-    },.14,.24,-.52+.53*smooth(2.69,4.13,w.ending))
+      },.13,.08,.9-.47*release)
+    },-.51-.27*release,.17,.12-.39*release)
   }
   S.lathe('gemSocket',[[-4,6],[-4,13],[-2,17],[1,20],[4,20],[5,15],[3,12],[2,6]],22)
   function offering(s,w){
     const {t,ending:e}=w
     const raise=S.glide(.21,3.81,e,.35),float=S.glide(3.14,5.52,e,.41)
     const pulse=smooth(2.42,3.61,e),pour=smooth(1.94,2.61,e)*smooth(4.57,3.69,e)
-    const x=437+7*sin(t*.7),y=390-228*raise+sin(t*1.1)*3
+    const extend=S.glide(1.46,4.96,e),settle=smooth(4.15,6.5,e)
+    const x=418+28*extend-3.7*settle,y=390-231*raise+7*settle
     // Concentric waves precede the hand. Each impact has its own
     // travelling front, followed by a smaller wake around the wrist.
     s.at(x,218,361,()=>{
@@ -465,7 +626,7 @@
         s.radiance(pour,()=>S.foam(s,t+.6,45,-2,0,2.37))
       })
     },1,0,0,0,.83,.39)
-    s.at(x,y,575,()=>{
+    s.at(x,y,handDepth,()=>{
       wrist(s,w,pulse,pour)
       for(let i=0;i<4;i++)finger(s,w,i,smooth(2.37,4.45,e-i*.16),pour)
       s.put('gemSocket',0,-17,0,1,1,1,bronze,GOLD,PI/2)
@@ -507,7 +668,7 @@
         }
         s.flare(1,-11,-22,22,0xbaffde,pulse*(.88+.27*cos(t*2)))
       })
-    },.94,.21,.06,.19*(1-raise)+.036*cos(t*.7),.83,.45)
+    },.94,.19+.19*extend,.26-.14*settle,.17*(1-raise)-.057*float,.83,.45)
   }
 
 
@@ -517,11 +678,48 @@
     [3.3,3.2,2.6,2.73],[6,3.34,1.4,1.3],[8,1.97,.16,.1]],true,10,2)
   S.foil('macawWing',[[0,-2,6.3,3.1],[5,-3,9.3,2.5],[12,-1,10,1.9,-1.2],[18,.6,7.3,1.6,-1.3],[20,2,2.4,.58,-1.3]],false,10,2)
   S.foil('flightFeather',[[0,.1,.079,.047],[.18,.14,.78,.57],[.48,.1,1,.69],[.84,-.14,.62,.38],[1,-.48,.01,.01]],false,8,2)
-  function parrot(s,t,id){
+  // A beat is 1.5 seconds. The three routes hold formation through the
+  // turns, with a separate depth and choice of flight stroke per bird.
+  // Columns are X, resting / awakened / offering height, Z, glide and bank.
+  const flightRoutes=[
+    [[-271,98,81,81,181,0,0],[-120,96,74,74,153,.14,.18],[12,123,87,87,144,.91,.28],
+      [131,86,44,48,198,.13,-.28],[257,61,41,39,206,.68,-.39],[350,87,74,30,174,.96,.09],
+      [492,137,109,29,139,.38,.51],[644,64,67,61,190,.06,-.41],[771,62,57,57,221,.72,-.25],
+      [905,81,67,67,188,1,.12],[1020,85,82,82,181,.16,0],[1160,72,72,72,165,0,0]],
+    [[-351,135,127,126,121,0,0],[-210,151,141,143,125,0,0],[-85,68,71,73,124,.15,.16],
+      [36,107,109,115,143,.81,.42],[158,166,162,164,182,1,-.04],[269,173,169,177,156,.11,-.49],
+      [398,91,115,198,117,.13,.18],[535,102,68,204,144,.88,.37],[674,149,104,121,194,.21,-.39],
+      [803,78,91,80,185,.04,-.17],[923,73,68,59,142,.84,.11],[1063,91,84,86,144,.18,0]],
+    [[-443,85,94,94,154,.06,0],[-301,117,119,113,151,.26,.16],[-182,145,148,148,136,.89,.17],
+      [-62,151,128,123,125,.02,-.39],[67,83,64,63,126,.13,.09],[178,71,57,43,153,.84,.28],
+      [299,124,144,108,168,.33,-.34],[437,157,159,162,118,.18,-.42],[573,81,119,77,113,.09,-.1],
+      [713,43,52,41,151,.73,.52],[836,76,56,59,202,.85,.12],[968,65,62,66,221,0,0]]
+  ].map(knots=>S.spline(knots,36,true))
+  function sample(route,u){
+    const n=max(0,min(route.length-1,u)),i=min(route.length-2,Math.floor(n))
+    return route[i].map((a,j)=>mix(a,route[i+1][j],n-i))
+  }
+  function macawPath(t,id,awake=0,reveal=0){
+    const lap=Math.floor((t+3)/16.5),r=(t+3)/16.5-lap
+    const breeze=lap?hash(lap*29)-.5:0
+    const u=(11*r+2.9*breeze*r*(1-r))*36,route=flightRoutes[id]
+    const height=a=>mix(mix(a[1],a[2],awake),a[3],reveal)
+    const m=sample(route,u),a=sample(route,u-4),b=sample(route,u+4)
+    const dx=b[0]-a[0],dy=height(b)-height(a)
+    const cycle=t*(6.83+.35*id)+2.13*id+.014*m[0]
+    const glide=m[5],fan=smooth(.45,-.32,dy/dx)*(1-.43*glide)
+    const gust=lap?15*(hash(lap*31+id*17)-.5)*(1-.6*reveal):0
+    const y=height(m)+gust+(1-glide)*1.63*sin(cycle-.98)
+    return {x:m[0],y,z:m[4],cycle,glide,fan,
+      roll:m[6],yaw:-.58*Math.atan2(b[4]-a[4],dx),pitch:.76*Math.atan2(dy,dx)}
+  }
+  S.macawPath=macawPath
+  function parrot(s,pose,id){
     const [plumage,breast,cap,quill,bar]=[
       [0xeb2817,0xff5e16,0xbe1013,0x104ac2,0xffc210],[0x087abb,0xffae0e,0x109770,0x182986,0x03c9cd],
       [0x0aae70,0xc4e615,0xf83219,0x063e94,0x08c8c9]][id]
-    const cycle=t*(6.61+id*.23)+id,wing=sin(cycle),bend=sin(cycle-.84)
+    const {cycle,glide,fan,roll,pitch,yaw}=pose
+    const beat=1-.96*glide,wing=sin(cycle)*beat,bend=sin(cycle-.84)*beat
     s.put('macaw',0,0,0,1,1,1,plumage,MAT.LEATHER)
     s.ball(4,1.44,0,9,5.41,6.76,breast,MAT.LEATHER,-.23)
     s.group(10,-6,0,()=>{
@@ -537,7 +735,7 @@
         s.dot(4,-2.13,8.55*d,.46,0xfff6da,LAMP)
         s.dot(7.45,-2.6,3.84*d,.45,deep)
       }
-    },0,-.12-.14*sin(t*1.67),.091*cos(cycle))
+    },-.61*roll,-.29-.4*yaw,-.59*pitch+.073*beat*cos(cycle))
     for(let d of [-1,1]){
       s.group(2.38,-3,d*3,()=>s.group(0,0,0,()=>{
         s.put('macawWing',0,0,0,1,1,1,plumage,MAT.LEATHER)
@@ -548,13 +746,13 @@
             s.put('flightFeather',6.76-15*k,-.56,-3,3.38,1.56,14-4*k,bar,MAT.PLUME,0,.14-.67*k,.17)
             s.put('flightFeather',6.76-15*k,-1.02,-6,3.66,1.43,11-3*k,plumage,MAT.PLUME,0,.14-.48*k)
           }
-        },.45*(bend-wing)+.16,-.22-.16*wing)
-      },.19+.96*wing,.03,-.075),0,0,0,1,1,d)
+        },.45*(bend-wing)+.16-.31*glide,-.22-.16*wing-.11*glide)
+      },.19+.96*wing+.06*glide-d*.21*roll,.03,-.075),0,0,0,1,1,d)
       s.rod([-3,2,d*2],[-10,4,d*3],1.32,0x58413f,LEATHER,'taper')
       s.rod([-10,4,d*3],[-8,5.1,d*3],.67,deep)
       for(let i=0;i<3;i++){
         s.put('flightFeather',-9,1+i*.85,d*(1+i),2.6,1.22,37-7*i,i===1?quill:plumage,MAT.PLUME,
-          -.14+sin(cycle-.9)*.054,-PI/2-d*(.03+.078*i),.06)
+          -.14+sin(cycle-.9)*beat*.054+.37*pitch,-PI/2-d*(.03+(.052+.086*fan)*i),.06)
       }
     }
   }
@@ -565,7 +763,24 @@
     [-1,0,13,12.7],[0,.3,14.5,15],[2,.2,14.6,15.3],[2.5,0,11,11]],16,.85,2)
   S.relief('bootSole',[[-.49,.5],[-.5,-.21],[-.32,-.5],[.04,-.44],[.48,.09],[.49,.49]],.15,.23)
   S.relief('wrenchEnd',[[-.5,.1],[-.46,-.5],[-.18,-.32],[.02,.42],[-.28,.5]],.25,.27)
-  function technician(s,t,a){
+  // First pass is a running start. Pump at the right apex, then tuck
+  // just before the second crossing. One loop ends high out of frame.
+  const swing=S.spline([1.67,1.55,1.18,.8,.38,-.087,-.52,-.86,-1.13,-1.29,-1.36,
+    -1.31,-1.12,-.81,-.42,0,.47,.88,1.19,1.51,1.67].map(a=>[a]),32,true)
+  function technicianPose(e){
+    const u=e/5.9*(swing.length-1),a=sample(swing,u)[0]
+    const speed=(sample(swing,u-3)[0]-sample(swing,u+3)[0])*12
+    const approach=smooth(.88,0,e)+smooth(5.02,5.9,e)
+    const away=smooth(.4,0,e)+smooth(5.5,5.9,e)
+    const pump=smooth(1.78,2.88,e)*smooth(3.78,2.95,e)
+    const tuck=smooth(3.62,4.18,e)*smooth(4.8,4.27,e)
+    const signal=smooth(.91,1.36,e)*smooth(2.11,1.59,e)
+    const lean=-.56*a+.24*speed+.19*pump-.14*tuck
+    return {a,speed,lean,pump,tuck,signal,x:320-166*approach,y:-229-244*away}
+  }
+  S.technicianPose=technicianPose
+  function technician(s,t,pose){
+    const {a,speed,signal,tuck,pump}=pose
     const orange=0xeb5a0e,silver=0xadc6ce,pipe=0x12454e
     s.put('pod',0,-3,1,10.5,12,8,orange,LEATHER)
     s.cut(-3,-3,8,19,18,12,0x594126,LEATHER)
@@ -592,14 +807,14 @@
         s.disc(13*d,0,0,4.5,1.6,0xffba2c,ALLOY,0,PI/2)
         s.ball(4*d,-.67,-13.3,1.34,.36+2.83*smooth(.15,.31,abs(t-4)),.94,emerald,LAMP)
       }
-    },-.09,.18*sin(t*4)-.2,-.13*a)
+    },-.11-.2*signal+.17*tuck,-.21-.32*speed+.45*pump,-.27*a-.14*signal)
     // The fingers wrap from behind the hanging vine.
     s.rod([-8,-7,0],[-17,-19,-2],5,orange,LEATHER,'bell')
     s.dot(-17,-19,-2,3.9,pipe,ALLOY)
     s.rod([-17,-19,-2],[-11,-35,0],4.2,0xff921f,ALLOY,'bell')
     s.ball(-11,-36,0,5.92,6,4.6,deep,LEATHER)
     for(let j=-1;j<=1;j++)s.ball(-10.72,-36+j*2.57,-3.14,4.93,1.51,2,0x6b441e,LEATHER)
-    const swing=.57+.3*cos(t*6)
+    const raise=.36+.63*signal-.47*tuck+.29*pump
     s.group(9,-8,0,()=>{
       s.rod([-1,0,0],[12,8,-3],4.97,orange,LEATHER,'bell')
       s.ball(11.3,8,-3,3.97,3.59,3.82,deep)
@@ -613,10 +828,10 @@
         for(let d of [-1,1])s.put('wrenchEnd',d*3.5,-27,0,-d*9,11,6,silver,ALLOY)
         s.flare(7,-30,-4,11,0xffffcc,.55+.43*sin(t*11))
         for(let j=-1;j<=1;j++)s.ball(0,j*2.51,-3.51,4.45,1.44,2.19,0x855725,LEATHER)
-      },0,0,.31+.39*cos(t*4.5))
-    },0,0,-swing)
+      },0,0,.32+.43*signal+.18*speed-.47*tuck)
+    },0,0,-raise)
     for(let d of [-1,1]){
-      const k=.53*sin(3.3*t)*d
+      const k=.42*speed-d*(.36*tuck+.27*pump)-.19*a
       s.group(d*5.1,6,1,()=>{
         s.rod([0,-2,0],[0,12,-1],5.4,pipe,LEATHER,'bell')
         s.put('pod',0,11,-3,4.3,4.2,4.7,0x365a61,ALLOY)
@@ -625,26 +840,24 @@
           s.put('bootSole',1.8,12,-1,14,10,11,0x934821,LEATHER)
           s.cut(2,16.34,-1,14.5,2.86,11.3,deep,METAL)
           s.cut(0,9,-6.1,6.7,2.6,2,gold,GOLD)
-        },0,0,-.23+.42*cos(3.3*t)*d)
-      },.14*d,.12*d,-d*.31+k)
+        },0,0,-.15-.43*speed+.52*tuck-.38*pump)
+      },.14*d-.35*tuck,.12*d,-d*.31+k)
     }
   }
   function mechanic(s,w){
     const {egg:e}=w
     if(e<0||e>5.9)return
-    const approach=smooth(.88,0,e)+smooth(5.02,5.9,e)
-    const a=1.34*cos(e*tau/5.9)+.33*approach
     // The low sun can throw a shadow of the vine onto the water before
     // it enters the frame. Clear the light's view during the high return.
-    const away=smooth(.4,0,e)+smooth(5.5,5.9,e)
-    s.at(320-166*approach,-229-244*away,214,()=>s.group(0,0,0,()=>{
+    const pose=technicianPose(e),{x,y,a,lean}=pose
+    s.at(x,y,214,()=>s.group(0,0,0,()=>{
       s.rod([0,0,0],[0,361,0],2.71,0x754421,MAT.CABLE,'drum')
       for(let y=0;y<2;y++)s.rod([0,327+24*y,0],[0,337+24*y,0],3.36,0x635024,WOOD,'bell')
       for(let i=0;i<17;i++){
         const d=i%2===0?-1:1
         s.put('frond',0,144+i*11,0,d*(13+hash(i)*6),9,5.3,0x67a223,MAT.FROND,-1,0,d*(.42+.21*cos(e*4+i)))
       }
-      s.group(0,344,0,()=>s.group(11,36,0,()=>technician(s,e,a)),0,.18,-.48*a+.17*sin(e*3.17))
+      s.group(0,344,0,()=>s.group(11,36,0,()=>technician(s,e,pose)),0,.18,lean)
     },0,0,a))
   }
   S.scenes[3]=(s,w)=>{
@@ -653,17 +866,25 @@
     landscape(s,w);giant(s,w)
     if(w.reveal>0)offering(s,w)
     for(let i=0;i<3;i++){
-      const x=mod(137+t*77-i*81,1194)-127
-      // Keep the entire flock in front of the guardian, even on a bank.
-      // Split around the offering in projection as the hand comes up.
-      const around=smooth(219,401,x)*smooth(656,475,x)*w.reveal
-      const y=mix(78+27*sin(t*1.37+i)+i*24,i===0?32:139+i*17,around)
-      s.at(x,y,175-i*33,()=>parrot(s,t+i*.81,i),.72+i*.18,.09*sin(t+i),.13*cos(t+i),.21*cos(t*1.37+i))
+      const bird=macawPath(t,i,w.change,w.reveal)
+      const {x,y,z,roll,yaw,pitch}=bird
+      s.at(x,y,z,()=>parrot(s,bird,i),.72+i*.18,roll,yaw,pitch)
+      if(i===1&&y>183&&!w.low)s.at(x,223,z,()=>{
+        const wake=smooth(183,203,y)
+        for(let j=0;j<3;j++)s.light(-6-j*19,0,0,18+j*5,2+j*.58,0xb6fafa,wake*(.49-.11*j),0,6)
+      },1,0,0,0,.83,.31)
     }
     mechanic(s,w)
+    // Tumbled leaves build speed in a gust, stall in the cool spray,
+    // then drift back down. Respawn outside both camera limits.
     for(let j=0;j<43;j++){
-      const a=mod(hash(j+7)+t*(.048+.077*hash(j)),1),x=mod(hash(j+27)*850+t*44,873)-117
-      s.at(x,355*a,121+hash(j)*511,()=>s.light(0,0,0,3.1,1.88,0xdbff36,.58,sin(t*4+j),5,j))
+      const time=hash(j+7)+t*(.059+.053*hash(j)),a=mod(time,1),seed=j*73+Math.floor(time)*5
+      const k=hash(seed+19),b=hash(seed+43),push=smooth(.07+.18*k,.62+.14*k,a)
+      const x=1064*hash(seed+27)-321+149*a+122*push+11*b*sin(34*a+j)
+      const spray=smooth(111,24,abs(x-569))*smooth(.12,.44,a)
+      const y=-67+517*a-56*b*push-37*spray+5.4*sin(a*25+j)
+      s.at(x,y,129+hash(j)*471,()=>s.light(0,0,0,2.82,1.69,k<.4?0x92e641:0xffea32,
+        .31+.29*k,3*push+.84*spray+(1.4+b)*cos(a*23+j),5,j))
     }
   }
 })(globalThis.Riot.Sets)

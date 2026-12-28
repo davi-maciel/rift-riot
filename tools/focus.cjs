@@ -31,9 +31,9 @@ const edit=[
     ['mills',1,1.33,1.72],['ace',2,1.62,2.27],['humpbacks',3,1.48,1.04],
     ['fleet',2,1.34,1.77]
   ]],
-  ['World forge',[
-    ['welder',2,1.57,2.27],['tunnel',1,1.26,1.58],['firebird',2,1.73,1.39],
-    ['forge',3,1,1.25,51.23]
+  ['Midnight Masque',[
+    ['rower',2,1.57,2.27],['arcade',1,1.26,1.58],['gondolier',2,1.73,1.39],
+    ['pavone',3,1,1.25,51.23]
   ]],
   ['Close encounter',[
     ['relay',1,1,1.05],['satellite',1,2.56,2.89,1],['aurora',2,1.37,1.69],
@@ -63,10 +63,10 @@ function install({frames,fights,proof}){
   const events=window.events=[[0,{type:'music',id:'2',position:0}]]
   for(const ch of fights)for(const shot of ch.shots){
     const key={sub:'visit5',flight:'visit0',dragon:'visit1',delivery:'visit2',
-      technician:'visit3',ace:'visit4',firebird:'visit6',rescue:'visit7',forge:'encore6'}[shot.id]
+      technician:'visit3',ace:'visit4',gondolier:'visit6',rescue:'visit7',pavone:'encore6'}[shot.id]
     if(!key)continue
-    const at=shot.id==='forge'?shot.start+Math.floor((shot.end-shot.start)/2):shot.start+2
-    events.push([at/60,{type:'preview',bank:'effects',key,gain:shot.id==='forge'?-13:-18}])
+    const at=shot.id==='pavone'?shot.start+Math.floor((shot.end-shot.start)/2):shot.start+2
+    events.push([at/60,{type:'preview',bank:'effects',key,gain:shot.id==='pavone'?-13:-18}])
   }
   function graphics(ch,frame){
     const stage=stages[ch.stage],first=frame-ch.start

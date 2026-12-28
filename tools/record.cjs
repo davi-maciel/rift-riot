@@ -13,6 +13,7 @@ const listen=process.argv.includes('--listen')
 const remix=process.argv.includes('--remix')
 const classic=process.argv.includes('--classic')||remix
 const edits=[
+  ['showtime','showtime','Showtime',7890],
   ['online','linkup','Link Up',7750],
   ['pair','doubletake','Double Take',9240],
   ['focus','focus','In Focus',8050],
@@ -49,6 +50,11 @@ function chapters(){
   const file=path.join(stage,'chapters.txt')
   const blocks=[';FFMETADATA1']
   const add=(start,end,title)=>blocks.push('[CHAPTER]','TIMEBASE=1/60','START='+start,'END='+end,'title='+title)
+  if(layout==='showtime'){
+    for(const row of tour.chapters())add(...row)
+    fs.writeFileSync(file,blocks.join('\n')+'\n')
+    return ['-f','ffmetadata','-i',file,'-map_chapters','2']
+  }
   if(parade)add(0,fights[0].play,release)
   else if(fights[0].start)add(0,fights[0].start,layout==='online'?'Invite a friend':'Button prompts')
   for(const ch of fights){
@@ -105,7 +111,8 @@ async function mix(page){
   result=spawnSync('ffmpeg',['-loglevel','error','-n','-i',movie,'-i',review,...(classic?[]:chapters()),
     '-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','256k','-ar',String(rate),'-t',String(seconds),
     '-movflags','+faststart','-metadata','title=Rift Riot | '+release,'-metadata','artist=Rift Riot',
-    '-metadata',layout==='online'?'comment=Eight private WebRTC fights replayed from the inputs of two browser test players. Original stage music, voices and effects.':
+    '-metadata',layout==='showtime'?'comment=Shared team select, a confirmed Chrome and WebKit match, Midnight Masque and all 24 hypers. Original game audio.':
+      layout==='online'?'comment=Eight private WebRTC fights replayed from the inputs of two browser test players. Original stage music, voices and effects.':
       layout==='pair'?'comment=Original score: Down in Blue. Matched v12 and v13 cameras.':
       layout==='focus'?'comment=Original score: Overtime on Ninth. Eight arenas captured in WebGL 2.':
       compare?'comment=Orbit Break, Canvas 2D and WebGL 2. Original score: Slingshot.':'comment=Original music. Vocal: CHiAKi (DiffSinger).',rendered],{stdio:'inherit'})
@@ -127,6 +134,7 @@ async function record(){
     browser=run.browser
     const page=run.page
     await page.waitForFunction(()=>!!window.game)
+    if(classic||['living','second','spectrum','online','transit'].includes(layout))await page.addScriptTag({path:path.join(root,'demos/v15-rules.js')})
     if(compare)await page.addScriptTag({path:path.join(root,'demos/orbit-replay.js')})
     if(layout==='afterglow')await page.addScriptTag({path:path.join(root,'demos/light-replay.js')})
     if(layout==='pair')await page.addScriptTag({path:path.join(root,'demos/v12-stages.js')})
@@ -145,7 +153,7 @@ async function record(){
       a.sound.play('title')
       function loadFight(id,show){
         const fight=fights[id]
-        a.game=new Riot.Match(fight);a.picks=[fight.p1,fight.p2]
+        a.game=new Riot.v15.Match(fight);a.picks=[fight.p1,fight.p2]
         a.mode=2;a.watching=false
         if(id===4){
           const skip=fight.score.fin-338
@@ -225,7 +233,12 @@ async function record(){
       return
     }
     if(proof){
-      const list=layout==='pair'&&process.argv.includes('--edges')?
+      const list=layout==='showtime'?
+        [37,94,159,187,230,293,341,386,431,503,...fights.flatMap(ch=>[
+          ...(ch.start<ch.shots[0].start?Array.from({length:8},(_,i)=>ch.start+14+Math.floor(i*(ch.shots[0].start-ch.start)/8)):[]),
+          ...ch.shots.flatMap(s=>[s.start+32,s.start+s.first+5,s.start+Math.floor((s.first+s.last)/2)+3,s.start+s.last+7])
+        ]),frames-80]:
+        layout==='pair'&&process.argv.includes('--edges')?
         fights.flatMap(ch=>ch.shots.flatMap(s=>[s.start+(s.start===0?10:0),s.end-1-(s.end===frames?46:0)])):
         Array.from({length:Math.ceil(seconds)},(_,i)=>Math.min(frames-1,i*60+31))
       for(const index of list){

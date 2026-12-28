@@ -13,7 +13,7 @@
     [0x0c6bd9,0x7edef7,0x2274cd,0x8ef5e6],
     [0x142aac,0x6bdbff,0x80134b,0xff993e],
     [0x12c7dd,0x06245a,0x050c2a,0x351259],
-    [0x2c0a36,0xc53a26,0x21081b,0xf04417],
+    [0x100738,0xb54676,0x110836,0xae396a],
     [0x0b0730,0x4d1882,0x030626,0x48164e]
   ]
   function throughGate(c,p,w){
@@ -105,13 +105,11 @@
       p.circle(x,y,99,color(tint(0x8d94ff,0xfa5835,mood)),1.1)
     }
     if(s===7)throughGate(c,p,w)
-    if(s===6&&q>.25){
-      c.save()
-      c.globalAlpha=smooth(.25,.71,q)*smooth(1.57,.93,w.ending)
-      p.poly([x-246,238,x-20,y,x+26,y,x+253,234],'#400e1c')
-      for(let i=0;i<29;i++)p.poly([x-14+i,y,x-211+i*16,237],i%2?'#7f2023':'#ef521d',2)
-      p.glow(x,y,101,'#ffbc42')
-      c.restore()
+    if(s===6){
+      p.glow(x,y,139,'#93d4ff91')
+      p.circle(x,y,36,'#ddffff')
+      p.circle(x-11,y-6,34,color(tint(0x332974,0x38165b,q)))
+      p.circle(x,y,43,'#63f9ff85',.6)
     }
     if(s===3||s===4){
       for(let k=0;k<35;k++){
@@ -124,21 +122,106 @@
   function floor(c,p,w){
     const {left,y,zoom}=w.floor
     const end=axis+(y-axis)/(1+139*zoom/focal)
-    const col=[0x6b475a,0x342346,0x35234c,0x646147,0x164258,0x263253,0x452834,0x393354][w.s]
+    const col=[0x6b475a,0x342346,0x35234c,0x646147,0x164258,0x263253,0x483768,0x393354][w.s]
     p.rect(0,end,640,167,p.grad(0,end,0,360,color(shade(col,1.23)),color(col),color(shade(col,.64))))
     for(let i=-12;i<=12;i++)p.poly([left+i*51*zoom,end,left+i*75*zoom,y+77],'#10102487',.68)
     for(let z of [138,98,33,-35,-95])p.rect(0,axis+(y-axis)/(1+z*zoom/focal),640,.78,'#13153083')
   }
   const linear=new Set(['bar','drum','hub','tip','bell','taper','flutedColumn','sponge','funnel','seabedVent','guideRoller'])
   const boxes=new Set(['cut','box','pod','cloth','fall'])
-  const lit=new Set([MAT.LAMP,MAT.GEM,MAT.SIGN,MAT.SCREEN,MAT.ARCADE,MAT.PHOTON,MAT.PLASMA,MAT.BILLET])
+  const lit=new Set([MAT.LAMP,MAT.GEM,MAT.SIGN,MAT.SCREEN,MAT.ARCADE,MAT.PHOTON,MAT.PLASMA,MAT.MURANO])
+  // The guardian's plates share one pivot deep inside the head. Order
+  // their relief relative to the near eye socket as the head turns.
+  const courses={jawStone:30,archStone:26,templeStone:22,cheekStone:20,
+    mouthSeam:18,noseStone:16,stoneVent:14,stoneFissure:12,templeBronze:11}
+  const hand=new Set(['guardianPalm','fingerBone','stoneNail','stoneForearm'])
+  const titanExtent={palmLeaf:1.52,frond:1.52,karst:1.61,diamond:1,lozenge:1,flightFeather:1.68}
+  function titanOrder(item){
+    const {b,j,z}=item,{data:a,model:g}=b,n=g.name
+    // Half-density spray on the far cascades. Use each particle's
+    // permanent plume index, so the same tracks survive at every frame.
+    if(n==='light'&&z>950){
+      const k=a[j+15],track=a[j+17]
+      if((k===8||k===9)&&track%2===1)return false
+      if(k===0&&a[j+1]!==0)return false
+    }
+    if(courses[n]){
+      if(!g.carving?.both&&a[j+8]>0)return false
+      item.depth=z-35*abs(a[j+8])-77*a[j+10]+courses[n]
+    }
+    if(n==='sunLens'||n==='sunShutter'||n==='stoneIris'){
+      if(a[j+8]>0)return false
+      item.depth+=n==='sunLens'?9:n==='sunShutter'?-5:-12
+    }
+    if(n==='fingerBone'||n==='stoneNail')item.depth-=5
+    return true
+  }
+  function titanRelief(c,item,w,base){
+    const {b,j}=item,{data:a,model:g}=b,m=a.subarray(j,j+12)
+    const project=(u,v,q)=>{
+      const [x,y,z]=point(m,u,v,q),k=focal/(focal+z)
+      return [320+(x-320)*k+w.ox,axis+(y-axis)*k+w.oy,x,y,z]
+    }
+    const v=g.vertices
+    if(g.name==='stoneFissure'||g.name==='templeBronze'){
+      // The engravings are narrow quadrilateral strips on the same
+      // panels. Keep the thin joints attached to the curved surfaces.
+      c.beginPath()
+      for(let i=0;i<v.length;i+=8){
+        const [x,y]=project(v[i],v[i+1],v[i+2])
+        if(i%32===0)c.moveTo(x,y);else c.lineTo(x,y)
+      }
+      c.fillStyle=color(base);c.fill()
+      return
+    }
+    const crystal=a[j+15]===MAT.PRISM,cold=tint(0x152c3b,base,.38),lit=shade(base,1.23)
+    const delta=(u,v)=>[u[2]-v[2],u[3]-v[3],u[4]-v[4]]
+    function facet(a,b,d,e){
+      if((b[0]-a[0])*(d[1]-a[1])>(b[1]-a[1])*(d[0]-a[0]))return
+      const [nx,ny,nz]=S.norm(S.cross(delta(b,a),delta(d,a)))
+      const light=max(0,nx*.65-ny*.71-nz*.27)
+      const pigment=crystal?tint(tint(cold,base,light),0xadfff2,light**3):tint(cold,lit,light)
+      c.fillStyle=c.strokeStyle=color(pigment)
+      c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.lineTo(d[0],d[1])
+      if(e)c.lineTo(e[0],e[1])
+      c.closePath();c.fill();c.stroke()
+    }
+    c.save();c.lineWidth=.48;c.lineJoin='round'
+    if(g.carving){
+      const {rows,both}=g.carving
+      const points=rows.map(row=>row.map(v=>project(...v)))
+      for(let i=1;i<rows.length;i++){
+        const near=points[i],far=points[i-1]
+        for(let k=near.length-1;k>0;k--){
+          if(both)facet(far[k-1],near[k-1],near[k],far[k])
+          else facet(far[k-1],far[k],near[k],near[k-1])
+        }
+      }
+    }else if(hand.has(g.name)){
+      // Use alternating rings of the original loft. A flat silhouette
+      // would lose the fingertip width as each knuckle rolls over.
+      const rows=g.outline.length/2,stride=v.length/rows
+      let previous
+      for(let i=0;i<rows;i+=2){
+        const row=[]
+        for(let k=i*stride;k<(i+1)*stride;k+=16)row.push(project(v[k],v[k+1],v[k+2]))
+        if(previous)for(let j=1;j<row.length;j++)facet(previous[j-1],previous[j],row[j],row[j-1])
+        previous=row
+      }
+    }else{
+      const ids=g.indices,points=[]
+      for(let i=0;i<v.length;i+=8)points.push(project(v[i],v[i+1],v[i+2]))
+      for(let i=0;i<ids.length;i+=3)facet(points[ids[i]],points[ids[i+1]],points[ids[i+2]])
+    }
+    c.restore()
+  }
   function draw(p,c,w,item){
     const {b,j,z}=item,{data:a,model:g}=b,n=g.name
     const k=a[j+15],l=a[j+16],u=a[j+17],m=focal/max(39,z+focal)
     const x=(a[j+3]-320)*m+320+w.ox,y=(a[j+7]-axis)*m+axis+w.oy
     let X=a[j]*m,Y=a[j+4]*m,A=a[j+1]*m,B=a[j+5]*m,Z=a[j+2]*m,V=a[j+6]*m
     const sx=hypot(X,Y,a[j+8]*m),sy=hypot(A,B,a[j+9]*m),sz=hypot(Z,V,a[j+10]*m)
-    const rad=max(sx,sy,sz)*(g.extent||(g.outline?187:1))
+    const rad=max(sx,sy,sz)*(g.extent||w.s===3&&titanExtent[n]||(g.outline?187:1))
     if(x+rad< -8||x-rad>648||y+rad< -8||y-rad>368||rad<.32)return
     let base=hue(a,j+12)
     if(k===MAT.CANOPY){
@@ -158,7 +241,16 @@
       const r=max(sx,sy),val=color(base)
       c.globalAlpha=smooth(.025,.15,l)*min(1,l)*(k===5||k===1?.74:.42)
       if(w.s===2)c.globalAlpha*=1-w.params.illumination[2]*.8
-      if(k===0||k===8||k===3||k===9){
+      if(w.s===3&&k===9&&r<8){
+        // At the waterline the smallest foam bubbles would otherwise
+        // each need their own canvas transform and radial gradient.
+        c.globalAlpha*=.55
+        p.circle(x,y,sx*.82,val,0,sy/sx)
+      }else if(w.s===3&&k===8&&sx<2.2&&sy>3){
+        // Water spray. Hundreds of these narrow streaks travel in
+        // parallel, and the whole curtain already has a soft gradient.
+        p.poly([x-A,y-B,x+X,y+Y,x+A,y+B,x-X,y-Y],val)
+      }else if(k===0||k===8||k===3||k===9){
         if(abs(sx-sy)<1)p.glow(x,y,r,val)
         else{
           c.save()
@@ -172,29 +264,102 @@
       c.globalAlpha=1
       return
     }
-    if(k===MAT.SEA||k===MAT.LAVA){
-      p.rect(0,l,640,234,p.grad(0,l,0,310,color(shade(base,1.22)),color(base),color(shade(base,.44))))
+    if(k===MAT.SEA||k===MAT.LAGOON){
+      const water=w.s===3?p.grad(0,l,0,l+63,'#93f3ea','#239aa7','#086481','#06385e'):
+        p.grad(0,l,0,310,color(shade(base,1.22)),color(base),color(shade(base,.44)))
+      p.rect(0,l,640,234,water)
+      if(w.s===3){
+        for(const name of ['jawStone','guardianPalm']){
+          const b=w.list.passes[0].get(name)
+          if(!b?.count)continue
+          const a=b.data,k=focal/(focal+a[11]),x=320+(a[3]-320)*k+w.ox
+          const power=smooth(l+17,l-20,axis+(a[7]-axis)*k+w.oy)
+          if(!power)continue
+          for(let i=0;i<22;i++){
+            const r=(1-i/30)*power*92*(.67+hash(i)*.45)
+            const u=x+14*sin(i*1.4+w.t*2.7)+6*cos(i*2-w.t)
+            p.rect(u-r,l+i*2.8,2*r,3,'#153b482b')
+          }
+        }
+      }
       for(let i=0;i<170;i++){
         const xx=mod(817*hash(i)-w.t*23,740)-61,yy=l+hash(i*27)*86+1.51*sin(w.t*1.61+24*i)
-        p.rect(xx,yy,4+hash(i+31)*31,.84,k===MAT.LAVA?'#ffbf66':'#c1ebff70')
+        p.rect(xx,yy,4+hash(i+31)*31,.84,k===MAT.LAGOON?'#ffbf66':'#c1ebff70')
       }
       return
     }
     if(w.s===2)base=shade(base,1-w.params.illumination[2]*.78)
     if(!lit.has(k)&&z>180)base=tint(base,hue(w.params.haze,0),min(.62,z*w.params.haze[3]*.47))
-    const css=color(base)
+    let css=color(base)
+    if(w.s===3){
+      if(courses[n]||hand.has(n)||n==='jewel'&&sx>7)return titanRelief(c,item,w,base)
+      if(n==='pod'&&sx>17){
+        if(sz<11)return
+        const w=hypot(X,A,Z),h=hypot(Y,B,V)
+        p.circle(x,y,w,p.grad(x-w,y+h,x+w,y-h,'#223e46',css,color(shade(base,1.19))),0,h/w)
+        return
+      }
+      if(n==='sunLens'&&k===MAT.IRIS)css=p.grad(x-15,y+6,x+18,y-7,'#782608','#ffac20','#ffef84')
+      if(n==='stoneIris'){
+        p.glow(x,y,23+8*l,color(0xff9c1d)+(l>.55?'a2':'50'))
+        c.save()
+        c.translate(x-2.35*Z,y-2.35*V)
+        c.transform(X,Y,A,B,0,0)
+        p.circle(0,0,1.14,'#7d360a')
+        p.circle(0,0,1.04,'#ffe962')
+        p.circle(0,0,.81,'#f4a908')
+        p.circle(0,0,.4,'#401804')
+        p.circle(-.25,-.22,.15,'#fff8c1')
+        c.restore();return
+      }
+      if(n==='karst')css=p.grad(x,y-sy,x,y+sy,color(shade(base,1.14)),css,color(shade(base,.47)))
+      if(n==='fall')css=p.grad(x-.5*X,y,x+.5*X,y,'#adf7ff',css,color(shade(base,.94)),'#aefaff')
+    }
     // Differential of the perspective divide. The front edge of a hatch
     // sits lower than its back edge, even with a level camera. Use exact
     // endpoint depth below for rods and large curved silhouettes.
     const dx=(x-320-w.ox)/focal,dy=(y-axis-w.oy)/focal
     const zx=a[j+8]*m,za=a[j+9]*m,zz=a[j+10]*m
     X-=dx*zx;Y-=dy*zx;A-=dx*za;B-=dy*za;Z-=dx*zz;V-=dy*zz
+    if(k===MAT.SCREEN&&l===1&&globalThis.Riot.broadcastFeed){
+      const R=globalThis.Riot
+      c.save()
+      c.transform(X,Y,A,B,x,y)
+      c.imageSmoothingEnabled=false
+      c.drawImage(R.broadcastFeed(p.img,w.g,R.broadcastStyle,w.low),-.5,-.5,1,1)
+      c.restore()
+      return
+    }
+    if(n==='trainVane'){
+      // Ink the eyes directly on the rotated vane in the fallback.
+      // The fan tilts in depth before it opens. Project the vane and
+      // the iridescent rings with the same perspective divide.
+      const edge=(a,b)=>{
+        const q=1/max(.1,1+(a*zx+b*za)/focal)
+        c.lineTo(x+(a*X+b*A)*q,y+(a*Y+b*B)*q)
+      }
+      c.beginPath()
+      for(const pt of g.outline)edge(pt[0],pt[1])
+      c.fillStyle=p.grad(x,y,x-A,y-B,'#38243f','#06545e',l%2?'#06949e':'#147b83');c.fill()
+      c.strokeStyle='#c39952';c.lineWidth=.46;c.stroke()
+      if(l<62)for(const [r,ink] of [[.98,'#dda659'],[.85,'#0c365e'],[.67,'#60f9ea'],[.51,'#2332b7'],[.33,'#0a113f'],[.12,'#a6ffff']]){
+        c.beginPath()
+        for(let i=0;i<20;i++){
+          const a=i*tau/20
+          edge(cos(a)*r,-.82+sin(a)*r*.13)
+        }
+        c.fillStyle=ink;c.fill()
+      }
+      return
+    }
     if(n==='torus'||n==='hoop'||n==='loop'){
       if(sx*abs(u)<.36)return
       c.beginPath()
-      const m=sx>15?28:12
+      const arc=w.s===3&&n==='torus'?item.start:0
+      const offset=arc?atan2(za,zx)-arc*tau*.25:0,span=arc?tau*.5:tau
+      const m=arc?20:sx>15?28:12
       for(let i=0;i<=m;i++){
-        const ca=cos(tau*i/m),sa=sin(tau*i/m)
+        const ca=cos(offset+span*i/m),sa=sin(offset+span*i/m)
         const f=1/max(.1,1+(ca*zx+sa*za)/focal)
         c.lineTo(x+(ca*X+sa*A)*f,y+(ca*Y+sa*B)*f)
       }
@@ -288,7 +453,10 @@
     }else if(g.outline){
       c.beginPath()
       const span=item.end-item.start+1
-      for(let i=0;i<(span?2*span:g.outline.length);i++){
+      // Far island foliage only needs the eight contour knots. Keep
+      // the interpolated curve on the larger foreground fronds.
+      const step=w.s===3&&n==='palmLeaf'?2:1
+      for(let i=0;i<(span?2*span:g.outline.length);i+=step){
         const q=g.outline[!span?i:i<span?item.start+i:g.outline.length-item.end-1+i-span]
         const v=q[0],d=q[1]
         const offset=a[j+18]===1?S.spine(v,a[j+19]):0
@@ -317,7 +485,7 @@
       for(let i=0;i<b.count;i++){
         const j=S.stride*i,a=b.data,z=a[j+11]
         if(z< -444)continue
-        if(b.pass===2&&b.model.name==='box'&&a[j]>740&&a[j+10]>187&&a[j+15]!==MAT.SEA&&a[j+15]!==MAT.LAVA)continue
+        if(b.pass===2&&b.model.name==='box'&&a[j]>740&&a[j+10]>187&&a[j+15]!==MAT.SEA&&a[j+15]!==MAT.LAGOON)continue
         const curve=b.model.curve
         if(curve){
           // A long arm can pass behind the head, curl toward camera and
@@ -334,7 +502,22 @@
         }else{
           const item=list[items.length]||(list[items.length]={})
           item.b=b;item.j=j;item.z=z;item.depth=z;item.start=0;item.end=-1
+          if(w.s===3&&!titanOrder(item))continue
+          // Each turning ring passes both in front of and behind the
+          // stone it carries. Split where the ring crosses its centre depth.
+          if(w.s===3&&b.model.name==='torus'&&z>385){
+            const reach=hypot(a[j+8],a[j+9])*.63
+            if(reach>8){
+              item.start=1;item.depth=z+reach;items.push(item)
+              const front=list[items.length]||(list[items.length]={})
+              front.b=b;front.j=j;front.z=z;front.depth=z-reach;front.start=-1;front.end=-1
+              items.push(front);continue
+            }
+          }
           if(b.model.name==='blinkShell')item.depth-=hypot(a[j+2],a[j+6],a[j+10])
+          // Aurora's windows wrap around each deck. Order the nested
+          // shells at the near wall so a bank cannot hide the glazing.
+          if(b.model.name==='citadel')item.depth-=abs(a[j+10])
           // Deck inlays at the same elevation must stay above the tiles
           // even when the inlay spans several depth rows.
           if(b.pass===2&&w.s===3&&b.model.name==='cut'&&a[j+10]>45&&a[j]>78)item.depth=134*w.z

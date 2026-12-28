@@ -1,78 +1,183 @@
 # Stage Tour
 
-[Play offline](Rift%20Riot.html) · [Watch Full Spectrum](demos/Rift%20Riot%20v06%20-%20Full%20Spectrum.mp4) · [Watch Living Arenas](demos/Rift%20Riot%20v03%20-%20Living%20Arenas.mp4) · [Watch Second Wind](demos/Rift%20Riot%20v04%20-%20Second%20Wind.mp4) · [Compare versions](demos/index.html)
+[Play offline](Rift%20Riot.html) · [Watch Showtime and earlier demos](demos/index.html) · [Open the model viewer](demos/models.html#pavone) · [See eight fights](docs/models-v16/fights.webp) · [Find the visitors](#find-the-visitors)
 
-Try a fight on **Hadal Lift**. Watch the depth marks go by on the cables. Coral ledges slide up past you as the water darkens. When the first fighter goes down, the next teammate enters over a trench full of glowing vents. Watch for the arms rising behind the deck.
+For the shortest trip through v16, open Stage Tour and go left twice from Sunset Line. In **Midnight Masque**, choose **The crossing**. Watch the lamps overhead as the marble floor glides from the canal into the opera house. Jump to **The unveiling** to see the clockwork peacock open its tail. Then try [Hadal Lift](#hadal-lift) for the dive into the trench or [Neon Ward](#ward-tv) for a second view of the fight.
 
 ## Look around
 
-Press **B** on the title screen or at arena select. You can jump to every chapter without unlocking it. If you enter from arena select, the arena you land on stays selected when you return.
+Press **B** on the title screen or at arena select. Every chapter is available immediately. If you enter from arena select, the arena you land on stays selected when you return. The [title screen](src/home.js) itself rotates through all eight arenas, one fighter per four bars of music.
 
-| Action | Keyboard | Controller | Touch or mouse |
+| Action | Keyboard | DualShock 4 / Xbox | Touch or mouse |
 |---|---|---|---|
 | Open Stage Tour | B | R1 / RB | Tour |
-| Switch rendering modes | G | L2 / LT | Scenery badge |
+| Switch lighting modes | G | L2 / LT | Scenery badge |
 | Change arena | A / D or left / right | Left / right | Arrows beside the scene |
 | Change chapter | W / S or up / down | Up / down | Chapter name |
-| Change speed or resume | C | □ / X | Speed or Play |
+| Cycle full, half and quarter speed or resume | C | □ / X | Speed or Play |
 | Advance one frame and hold | V | L1 / LB | Step |
 | Hide or show controls | Enter | ✕ / A | Hide UI, then tap anywhere |
+| Change the Neon Ward broadcast | O | R2 / RT | TV badge |
 | Replay a discovered visitor | R | △ / Y | Replay secret |
 | Return | Esc or B | ○ / B | Back |
 
-In a fight, press Esc and set **Motion** to **Reduced** to turn off deck bobbing, camera shake and close particles. Distant scenery scrolls more slowly. The same controls, movement and damage apply in both settings. Your browser remembers this preference when local storage is available.
+In a local fight, press Esc or Options and set **Motion** to **Reduced** to turn off deck bobbing, camera shake and close particles. Distant scenery slows down. This preference also applies to the tour and survives a restart when local storage is available. Movement, hit detection and damage stay the same.
+
+## Moving platforms
+
+### Midnight Masque
+
+[![One camera at the canal and again in the opera house. The left pane shows the v12 foundry and the right pane shows v16.](docs/models-v16/masque.webp)](demos/models.html#pavone)
+
+Midnight Masque replaces Furnace Rush in the seventh slot. The music is still [Redline Boogie](assets/audio/6.mp3). Listen for the [new canal ambience and stereo effects](AUDIO.md#hear-the-arenas). The [older stage sheet](docs/platforms.webp) and recordings through v15 keep the foundry.
+
+| Stage Tour clock | Chapter | Look and listen |
+|---|---|---|
+| 0 s | [Grand canal](demos/models.html#canal) | A moonlit regatta passes copper domes, a rose window and the bell towers of Laguna di Stelle. Watch the [rower](demos/models.html#rower) turn the oar flat before the next stroke. |
+| 16 s | [The crossing](demos/models.html#arcade) | The boat passes under a long arcade. At about 17.62 s the wash of water echoes under the arch. The gold trim follows each vault as it passes overhead. |
+| 24 s | [Opera house](demos/models.html#gallery) | Masked spectators applaud or open fans in the boxes. Look up past the [crystal pendants](demos/models.html#murano) to the [two hands of the clock](demos/models.html#orologio). |
+| 48 s | [The unveiling](demos/models.html#pavone) | The curtains part. The clock rises, the organ appears and a gilded float lifts a mechanical bird out of the water. At 51.23 s the fan reaches full spread. Follow the clicks and the light sweeping across its [sapphire and emerald eyes](demos/models.html#ocelli). |
+
+These are tour times. A knockout can bring the finale forward in a match. Look for a white mask on a [winged gondola](demos/models.html#gondolier) dipping toward the balcony when either team earns the visitor. The [canal and boats](src/regatta.js) share the water with the [opera and automaton](src/masque.js).
+
+### Hadal Lift
+
+[![The deep-sea angler and Leviathan at matched v12 and v16 camera positions](docs/models-v16/hadal.webp)](demos/models.html#leviathan)
+
+The paired [depth gauges](demos/models.html#descent) start at **75 m**. They count one meter at a time, keeping the original lift’s 25 m calibration. Backlit digits and downward chevrons sit on the guides above the deck. The readout advances with simulation time. Super jumps, hits and reduced motion leave its rate steady. At least one panel stays in view at either wall.
+
+A [whale shark](demos/models.html#shark) steers with lateral tail sweeps and three [rays](demos/models.html#mantas) dive in succession. Jellyfish contract their bells, then coast upward. In the wreck field an [angler](demos/models.html#angler) holds still with the lure extended. The shoal breaks around its rush and closes behind it. A [visiting sub](demos/models.html#sub) can stop to sweep the seabed. Its bubbles stay where the propeller released them.
+
+At **Leviathan**, follow the long outer arms up from the vents. All eight pull from a common web. The [sucker rows](demos/models.html#suckers) follow the inside of each coil while the luminous ridges face outward. The eyes lead each turn of the head. See the [engraving and anatomy references](MODELS.md#hadal-lift) behind the redesign.
+
+### Cloud Express
+
+Above [the mills](demos/models.html#mills) the airship adjusts its trim in an updraft. Gulls flap, dive and glide while the train crosses the bridge. After the clouds clear, the [adult whale](demos/models.html#humpbacks) drives a dive with its flukes, banks, coasts and climbs to blow. The [calf](demos/models.html#calf) follows with quicker strokes. In the storm, each [clipper](demos/models.html#fleet) leans into a different gust. The visiting [ace](demos/models.html#bank) pulls into a loop and rolls out.
+
+### Orbit Break
+
+The satellite turns its panels as it corrects course. The deck clears the [launch tower](demos/models.html#gantry) and flies through [Relay Seven](demos/models.html#relay). The liner banks, its escorts split and tumbling rocks pass on separate inclines. At the horizon the [racers](demos/models.html#racers) exchange lines each lap. Reduced motion keeps the third pilot from making a full roll. Watch the [saucer](demos/models.html#rescue) match the astronaut’s drift before the hatch opens.
+
+## Original arenas
+
+### Sunset Line
+
+The local brakes for the station while the blue express accelerates through it. Follow the [pickup shoe](demos/models.html#pantograph) along the wire as the carriage settles over a rail joint. The ferry and [paddle steamer](demos/models.html#harbor) pitch with the swell. The paddle follows the hull’s speed and the [bandleader](demos/models.html#band) keeps the beat. The visiting blimp slows to show the best combo.
+
+### Moonfall
+
+The [fox](demos/models.html#leap) crouches before a leap, tucks its paws and turns on the rail. Six jumps connect three perches over 22 seconds. Pilgrims shorten their steps uphill. Gusts catch the paper lanterns and petals. Two schools of [koi](demos/models.html#koi) breach in groups, rolling and splashing down in sequence. The [river dragon](demos/models.html#dragon) sweeps low, climbs and corkscrews with its whiskers trailing the turn.
+
+### Neon Ward
+
+The [air taxi](demos/models.html#cab) tilts its fans for a short hover. Searchlights stop and reverse out of step during the blackout. The lead driver brakes and cuts across a lane before the [interceptor](demos/models.html#chase) closes the gap. Both cars settle over the same pavement joints. The [courier](demos/models.html#delivery) looks into the turn, skirts the traffic and accelerates out.
+
+#### Ward TV
+
+[Compare the broadcasts](demos/ward.html) · [Find the screen above the street](demos/models.html#broadcast) · [Open Neon Ward in the source game](index.html#ward)
+
+At arena select, in Stage Tour or in the online room, highlight Neon Ward and press **O** or **R2 / RT**, or tap **TV**. Your browser remembers the choice locally. This setting changes the display hanging over the street. Each player can choose a different look online.
+
+| Station | Picture |
+|---|---|
+| [Harbor Heat](art/evolution/broadcast/ward-tv-0.png) | A colorful 320 × 144 coastal arcade scene with a ship, cranes and a pier |
+| [Crimson Gate](art/evolution/broadcast/ward-tv-1.png) | A 320 × 144 sunset shrine in red, blue-black ink and warm paper tones |
+| [Pocket Circuit](art/evolution/broadcast/ward-tv-2.png) | A four-tone handheld display with its own 160 × 72 grid and segmented health bars |
+
+During **On the air**, the [broadcast](src/broadcast.js) draws the actual poses, tags, assists, shadows, projectiles and hits through its own lens. [Each station](src/telecast.js) has its own backdrop and scoreboard. The comparison player runs the same move on all three sets. Choose the fighters and move, then pause and step through the hit.
+
+In previews and Stage Tour, the TV plays a short exhibition. Kairo finishes Supernova and Rook recovers before the station name dissolves in. The screen keeps each station’s palette through the cut, including Pocket Circuit’s four colors. Reduced motion holds the exhibition still. The [broadcast test](tools/broadcastcheck.cjs) checks each station before and after the repeat point, then compares the live characters, shots and effects against their positions in the game.
+
+### Titan Falls
+
+Look at the [original guardian](assets/world/guardian.webp), then follow the new [carved face](demos/models.html#eyes) out of the pool. The eyes open beneath stone shutters. Vines hang over a stepped crown and bronze inlays catch the light when the guardian bows to the [offering](demos/models.html#offering). Its left palm turns upward, fingers uncurl and three bands spin clear of the knuckles. The simplified Canvas view preserves the carving and the rings.
+
+The red [macaw](demos/models.html#parrots) scouts high, the blue one skims the water and the green one dives into a bank. The [technician](demos/models.html#technician) swings from a fixed vine, tucks both boots and signals with a wrench. Watch the pack lag behind the swing.
+
+See [the crossing guide](docs/crossings.md) for individual routes in all eight arenas. The [early arena sheet](docs/landmarks.webp) preserves the previous designs of the four original stages.
+
+## Find the visitors
+
+Arena select shows a hint for each undiscovered sighting. Either team can trigger one in Quick Fight, Arcade, Local Versus, Online Versus or Training. A gold notice identifies the visitor and a diamond marks the discovery at arena select. Online, the game records the event once both inputs are confirmed. Watching the CPU, a combo demonstration or Stage Tour leaves the log alone.
+
+The browser saves discoveries locally when storage is available. If you played an earlier build, the seven returning visitors carry over. The masked gondolier has a fresh slot. The old game keeps its firebird record.
+
+<details>
+<summary>Show all eight triggers and rewards</summary>
+
+| Arena | Trigger | Look for |
+|---|---|---|
+| Sunset Line | Land six hits in a combo | A mascot airship showing the match’s longest combo |
+| Moonfall | Use a hyper | A river dragon winding past the shrine |
+| Neon Ward | Tag a teammate in manually | A delivery rider with a passenger |
+| Titan Falls | Super jump | A mechanic swinging in with a wrench |
+| Cloud Express | Call an assist | A small ace pilot trailing smoke |
+| Hadal Lift | Use a hyper | A curious explorer in a yellow sub |
+| Midnight Masque | Cause a wall bounce or land eight hits in a combo | A masked gondolier flying a winged boat from left to right |
+| Orbit Break | Land seven hits in a combo | A rescue from a passing saucer |
+
+For Player 1, **Q** calls an assist, **S + Q** tags and tapping **S** before **W** super jumps. With one bar in Arcade controls, roll down to forward and press **L** or **R1** for the first hyper. With Quick controls, tap **O** or **R2** instead. A stage can call its visitor again after 15 seconds. Once logged, replay it in Stage Tour with **R** or **△**.
+
+</details>
+
+## How the stages move
+
+The floor, fighters, shadows and collision boxes share a camera transform. Deck motion is visual. Every arena has the same combat space. Distant panoramas shift less than nearby rails, trees, cables, traffic and debris. At a wall, a high jump widens the view. The camera moves inward to keep the edges of the arena on screen. Background parallax follows the players’ horizontal motion separately so the lens adjustment leaves the skyline steady.
+
+Combat runs at 60 ticks per simulation second. Hits, hypers, wall bounces, bursts and knockouts earn extra travel time. The scenery ramps up and brakes gradually, reaching at most 2.16× in open stretches and 1.4× in the middle of the first crossing. It can gain up to 13 seconds on the match. A new destination gets at least six stage seconds before the finale. After a teammate goes down, the finale waits at least 69 ticks for the handoff. With no knockout, the finale starts after 48 seconds in a fight, Training or Stage Tour. Pausing stops the clocks. The scenery has its own random sequence.
+
+The [scene clock](src/engine.js) and [timings](src/data.js) feed the [camera](src/stages.js) and [mesh builder](src/sculpt.js). The [shared deck](src/decks.js) uses the same ground transform as the fighters. The [older art catalog](docs/stage-prompts.md) and [Full Spectrum art notes](docs/evolution-art.md) document the bitmap era. Those historical scenery files stay out of the offline game.
 
 ## In Focus
 
-[Watch the side-by-side film](demos/Rift%20Riot%20v14%20-%20Double%20Take.mp4) · [Watch v13](demos/Rift%20Riot%20v13%20-%20In%20Focus.mp4) · [Compare the models](demos/models.html#angler) · [Browse the checklist](MODELS.md) · [Inspect the mesh tables](docs/meshes.md)
+[Compare v12 and v16](demos/models.html#pavone) · [Browse the illustrated checklist](MODELS.md) · [Inspect the mesh tables](docs/meshes.md) · [Watch v14 · Double Take](demos/Rift%20Riot%20v14%20-%20Double%20Take.mp4) · [Watch v13 · In Focus](demos/Rift%20Riot%20v13%20-%20In%20Focus.mp4)
 
-Start with [the angler’s bite](demos/models.html#teeth). Its upper teeth sit inside a curved gum. The lower row shares a hinge with the jaw. Step through the bite and watch the two rows interleave. The [Leviathan](demos/models.html#leviathan) can raise a tip before its eyes appear. All eight arms begin under the same mantle. Their two rows of suction cups roll with the skin as each arm twists.
+Open [the standalone viewer](Rift%20Riot%20-%20In%20Focus.html) or [the version in the extracted repository](demos/models.html). On GitHub choose **Download raw file** for the standalone viewer. Both pair the v12 and v16 models in all eight stage slots. **/** or **Share** opens the searchable list. **1–8** or **L1 / R1** changes arenas. Press **Space** or **✕** to animate a shot. The left and right arrows and the D-pad step one tick at a time. **V** or **□** cycles the comparison layouts. **Z** or **△** fits the whole arena. **P** or **R3** saves a PNG. **Controls** lists the other shortcuts.
 
-| Arena | What to watch for |
-|---|---|
-| Sunset Line | Follow the [pickup shoe](demos/models.html#pantograph) along the wire. On the paddle steamer, look for the [bandleader’s downbeat](demos/models.html#band). |
-| Moonfall | Step through the [fox’s leap](demos/models.html#leap) and watch the paws land. The [dragon’s whiskers](demos/models.html#whiskers) trail the turn of its head. |
-| Neon Ward | Compare the [interceptor](demos/models.html#chase) and [taxi](demos/models.html#cab). Look for the rider’s [passenger](demos/models.html#delivery) and the [live fight](demos/models.html#broadcast) above the street. |
-| Titan Falls | Watch the [guardian’s fingers](demos/models.html#fingers) hinge as the [three bands](demos/models.html#offering) rotate over the palm. |
-| Cloud Express | Follow [the whale’s throat pleats](demos/models.html#pleats) back to the flukes. Look up under the [airship](demos/models.html#airship) for the suspension and propellers. |
-| Hadal Lift | Follow a [single arm](demos/models.html#suckers) through its curl and compare the swimming strokes of the [shark](demos/models.html#shark) and [rays](demos/models.html#mantas). |
-| Furnace Rush | Check the gear teeth at [the tunnel entrance](demos/models.html#tunnel), then follow the [screw threads](demos/models.html#threads) to the [press](demos/models.html#steel). |
-| Orbit Break | Track an [exhaust plume](demos/models.html#nozzle) as the ship banks. Watch the [astronaut’s pack](demos/models.html#hatch) clear the hatch. |
-
-Open [the standalone viewer](Rift%20Riot%20-%20In%20Focus.html) or [the version in the extracted repository](demos/models.html). On GitHub choose **Download raw file** for the standalone viewer. Both include all eight stages and the previous models. **/** or **Share** opens the searchable list. **1–8** or **L1 / R1** changes arenas. Press **Space** or **✕** to animate a shot. The left and right arrows and the D-pad step one tick at a time. **V** or **□** cycles the comparison layouts. **Z** or **△** fits the whole arena. **P** or **R3** saves a PNG. **Controls** lists the other shortcuts.
-
-In **Model list**, switch from **Shots** to **Meshes**. Filter by stage and search by part, material or builder. Try [Hadal Lift](demos/models.html#angler/list) and type **enamel** or **kraken arm**. The number beside **Peak** is the largest copy count in the sample. The inspector counts the copies in the current pose, including those outside the crop. On a controller, press **□** while the list is open to switch tabs.
+In **Model list**, switch from **Shots** to **Meshes**. Filter by stage and search by part, material or builder. Try [Hadal Lift](demos/models.html#angler/list) and type **fang enamel** or **kraken arm**. The number beside **Peak** is the largest copy count in the sample. The inspector counts the copies in the current pose, including those outside the crop. On a controller, press **□** while the list is open to switch tabs.
 
 Select **Inspect** or press **I** to pause on the new meshes. Click a solid part to see its material and triangle count. Cyan shows the exposed part and amber stripes show the area behind other surfaces. Select **All** to highlight every instance of that mesh. The menu lists all the meshes on the stage. Choosing one from **Other shots** jumps to a frame that has it. **Locate** frames the selected part. The transparent canopy and tractor beam are in the menu so you can click through them to pick what’s inside. Zoom out with **Z** for the whole stage. A DualShock 4 can use **L2 + □** or a touchpad press to enter inspection, **✕** to pick at the center and **○** to exit.
 
-The [104 cameras](demos/lenses.js) use the same clock, visitor timing and crop on both sides. Each renderer keeps its own geometry, lighting and animation buffers. The viewer opens at a chosen pose. In a real fight, hits and knockouts change when it appears. The game loads only the current renderer. The v11 and v12 halves of [In Transit](demos/transit.html) use their archived renderers.
+The [104 cameras](demos/lenses.js) use the same clock, visitor timing and crop on both sides. Each renderer keeps its own geometry, lighting and animation buffers. The [mesh inventory](docs/meshes.md) lists 369 opaque shapes, two transparent surfaces and a shared light quad for **372 distinct meshes**. The viewer offers **519 links** because shared parts can be inspected on each stage that uses them. The light quad stays in the inventory. The [illustrated guide](MODELS.md) covers the sky and lighting effects as well.
 
-The [model tests](tests/models.test.cjs) check the positions of moving parts in 3D. They cover all 27 tooth roots, all 256 suction cups, arm clearance, gear engagement, rail contact, the orbital rescue and more. On Hadal Lift, the tests check each arm around its full base. In 144 poses, 19,008 points along those rims sat inside the moving mantle. The tests use the front and back triangles of the actual shell.
-
-The [mesh inventory](docs/meshes.md) accounts for 347 opaque meshes, two transparent meshes and a shared light quad. It lists the materials, moving surfaces and peak instance counts measured on each stage. Effects drawn directly by the sky and lighting shaders appear in the [art checklist](MODELS.md).
-
-An [attachment check](tools/attachments.cjs) sampled 2,086,767 solid instances across 544 poses. It projects transformed vertices onto 13 axes and flags visible gaps in assemblies that should touch. Its control pose moves one tooth out of the gum to check detection. Small, hidden and independently moving parts can pass that screen, so the model tests also check roots, hinges and clearances in local coordinates.
-
-The [animated surface check](tools/skincheck.cjs) reads positions and normals back from the game's WebGL vertex shader. It tested 31 meshes at 96 poses each. None of the 3,354,432 sampled triangles collapsed or turned inward. The CPU tests separately exercise the flexible arm meshes, animated clearances and mirrored parts.
+Try the [angler’s bite](demos/models.html#teeth/fang). The upper row seats in a curved gum and the lower row moves with the jaw. The [attachment views](docs/models-v16/attachments.webp) also show a single arm reaching into the Leviathan’s mantle. In the [peacock view](demos/models.html#pavone/trainVane) you can inspect the two layers of vanes behind the bird.
 
 ### Checking the models in motion
 
-The [motion test](tools/transitioncheck.cjs) compares neighboring frames, then looks for a change that stands out from the movement around it. It checks the whole picture and each region in a 12 × 12 grid. [How the measurement works](#reading-the-numbers) describes the scale. A small score can still miss a misplaced part that moves smoothly, which is why there are separate checks for the jaws, hinges, perches and other joints.
+The [viewer check](tools/modelcheck.cjs) visits all 104 camera positions and compares the stage catalog with the measured inventory. It checks the thumbnail grids, picking, hidden surfaces, saved PNGs, search filters, controller navigation and mobile layout. Run `node tools/modelcheck.cjs` on the source and repeat with `--portable` to test the standalone viewer offline.
 
-| Run on the current game | Frames | Largest isolated change | Arena | Limit |
+The [geometry tests](tests/models.test.cjs) check all 27 fang roots, the bite, the bases of all eight arms, rail contact and the orbital rescue. The [Hadal and Cloud tests](tests/sea-and-sky.test.cjs) check the side of the arm that each of the 256 cups occupies, both gauges at jump height, the whale strokes and the pilot’s loop. The [island tests](tests/isles.test.cjs) check hand anatomy and spinning ring clearance. The [shrine tests](tests/moonfall.test.cjs) check separation between koi and spacing along the dragon’s spine. The [traffic tests](tests/crossings.test.cjs) cover paths at both walls and alignment at the rescue hatch.
+
+[Attachment checks](tools/attachments.cjs) project transformed vertices onto 13 axes to find gaps. A control pose moves one tooth clear of the gum. The [animated surface check](tools/skincheck.cjs) reads positions and normals from the WebGL vertex shader to catch collapsed or inward-facing triangles. A separate [motion test](tools/transitioncheck.cjs) looks for an isolated visual jump in the whole frame and in each region of a 12 × 12 grid. [Reading the numbers](#reading-the-numbers) describes that scale.
+
+**Showtime · v16.** The attachment check sampled 2,121,026 solid instances in 544 poses. It detected the deliberately detached control fang. The shader check sampled 3,354,432 triangles over 96 poses with no failures.
+
+| Standalone game | Frames | Largest isolated change across the frame | Largest isolated change inside one tile |
+| --- | ---: | ---: | ---: |
+| [Stage Tour at normal speed](docs/showtime/tour.json) | 11,536 | 1.729 | 31.414 |
+| [Moving cameras, jumps and early knockouts](docs/showtime/knockouts.json) | 16,328 | 2.319 | 32.914 |
+| [Canvas fallback during crossings and finales](docs/showtime/vector.json) | 11,536 | 0.861 | 23.569 |
+
+The [frame comparison](#reading-the-numbers) flagged a reset on Neon Ward’s TV during an early knockout. Its four-second preview cut away during Supernova. Giving the move time to finish and adding the station name over the restart lowered the largest isolated change in one tile on that stage from 61.403 to 32.914 in the same test.
+
+On Canvas, Aurora’s windows used to disappear when the ship banked. Sorting the four window bands by the near wall of each deck lowered the largest isolated tile change in Orbit Break from 65.229 to 13.509. In Midnight Masque the clock bezel now stays open as it passes the camera. That brought the same measure down from 47.081 to 8.829. [Both regression tests](tests/models.test.cjs) run with `npm test`.
+
+**Archived v13 measurements.** The attachment check sampled 2,086,767 solid instances across 544 poses. The shader check covered 31 meshes at 96 poses each. None of the 3,354,432 sampled triangles collapsed or turned inward. These reports preserve the earlier lineup, including the foundry.
+
+| Recorded v13 run | Frames | Largest isolated change | Arena | Limit |
 |---|---:|---:|---|---:|
 | [Two minutes per stage, five visitor calls each](docs/models-motion.json) | 57,608 | 1.828 | Cloud Express | 5 |
 | [Both walls, jumps and early knockouts](docs/models-stress.json) | 16,328 | 2.640 | Cloud Express | 8 |
 | [Vector fallback through the crossings and finales](docs/models-vector.json) | 11,536 | 1.043 | Orbit Break | 8 |
 | [Reduced motion on the eight match timelines](docs/models-reel.json) | 9,135 | 0.782 | Hadal Lift | 5 |
 
-To repeat a run, use `npm run transitioncheck -- --portable` and append `--long`, `--stress`, `--vector` or `--low --reel` respectively. The last pass follows the camera and event timings from In Transit with the new scenery. The [archived comparison](demos/transit.html) stays on v11 and v12.
+To run these checks on your current build, use `npm run transitioncheck -- --portable` and append `--long`, `--stress`, `--vector` or `--low --reel` respectively. The last pass follows the camera and event timings from In Transit with the new scenery. The [archived comparison](demos/transit.html) stays on v11 and v12.
 
 ### Model performance
 
-[View all eight fights](docs/models-v13/fights.webp) at 1280 × 720 per panel. The [capture tool](tools/stagebook.cjs) replays both teams’ inputs from [In Transit](demos/transit-events.js) in the current game with the regular match camera, HUD and Cinema lighting. The tick under each image is the simulation frame in that match.
+[View the eight v16 fights](docs/models-v16/fights.webp) at 1280 × 720 per panel or [compare the v13 sheet](docs/models-v13/fights.webp). The [capture tool](tools/stagebook.cjs) replays both teams’ inputs from [In Transit](demos/transit-events.js) under the [archived combat rules](demos/v15-rules.js). The new sheet uses current scenery, the regular match camera, HUD and Cinema lighting. The tick under each image is the simulation frame in that match.
 
-The [first run](docs/models-playback.json) and [reverse order](docs/models-reverse.json) timed 48 fights on the portable build. The tests used headless Chrome 159.0.8154.110 and ANGLE Metal on an Apple M1. Each fight includes both CPU teams, Cinema lighting, the HUD and audio. The comparison viewer renders two scenes and has a different cost.
+**Archived v13 performance.** The [first run](docs/models-playback.json) and [reverse order](docs/models-reverse.json) timed 48 fights on the portable build. The tests used headless Chrome 159.0.8154.110 and ANGLE Metal on an Apple M1. Each fight includes both CPU teams, Cinema lighting, the HUD and audio. The comparison viewer renders two scenes and has a different cost.
 
 | Game output | Frames per second | Individual fight averages | Final scenery width | Intervals over 25 ms | Longest interval |
 |---|---:|---:|---:|---:|---:|
@@ -88,9 +193,9 @@ In a [separate 720p run in a desktop window](docs/models-window.json), the eight
 
 That desktop run and a [headless repeat](docs/models-probe.json) used `--probe`. A separate timer checks WebGL completion while waiting for the next frame. For intervals over 75 ms, `timing.gaps` lists the JavaScript draw durations on each side of the gap and the number of checks. A null `readyAfter` means the test didn't observe completion before the next callback. On Cloud Express both delays had pending GPU work at the last check. The draws themselves took 1.8–2.1 ms. Similar pauses occurred in the archived v12 game. This test can't separate time waiting in the browser's graphics queue from time spent on the GPU.
 
-The [renderer](src/sculpt.js) now looks up each mesh by draw pass and name without creating a string for every copy. It writes the common camera-facing lights directly into the instance buffer. A comparison of 2,280 stage poses produced identical instance data and moving vertices before and after this change. The [billboard test](tests/models.test.cjs) checks the pivots and radii against the general transform, including a mirrored group and both sides of a moving deck.
+The [renderer](src/sculpt.js) looks up each mesh by draw pass and name without creating a string for every copy. It writes the common camera-facing lights directly into the instance buffer. A comparison of 2,280 stage poses produced identical instance data and moving vertices before and after this change. The [billboard test](tests/models.test.cjs) checks the pivots and radii against the general transform, including a mirrored group and both sides of a moving deck.
 
-To repeat the measurements, run `npm run stagepace -- --portable --transit --sizes`, then run it again with `7 6 5 4 3 2 1 0` appended. Add `--out report.json` to save an individual run. For the desktop test, run `npm run stagepace -- --portable --transit --probe --window 4 5 6 7 3 1 2 0`. The game runs its normal sound code with output muted in that window. The diagnostic inserts GPU fences, so keep its numbers separate from ordinary gameplay timings.
+To time your build with the same workload, run `npm run stagepace -- --portable --transit --sizes`, then run it again with `7 6 5 4 3 2 1 0` appended. Add `--out report.json` to save an individual run. For the desktop test, run `npm run stagepace -- --portable --transit --probe --window 4 5 6 7 3 1 2 0`. The game runs its normal sound code with output muted in that window. The diagnostic inserts GPU fences, so keep its numbers separate from ordinary gameplay timings.
 
 ## Stage transitions
 
@@ -98,7 +203,7 @@ To repeat the measurements, run `npm run stagepace -- --portable --transit --siz
 
 In a fight each change happens in the arena itself. Follow the train, the moon or the edge of a cloud. The platform and fighters share the same camera throughout. A deliberate chapter jump in Stage Tour uses an 18-frame wipe between two moving views. When stepping frame by frame or using reduced motion, a jump goes straight to the requested frame.
 
-Hits, supers and knockouts move the journey forward. The [stage clock](src/engine.js) eases up to speed and brakes ahead of the main crossing. In the middle half of that passage it runs at most 1.4× as fast as real time. The first knockout can start the finale once the new location has had time to settle. The 48-second cue still works if nobody goes down. Combat runs on its own 60 Hz clock.
+The [stage clock](#how-the-stages-move) follows combat. The [In Transit comparison](demos/transit.html) preserves v11 and v12 with their eight historical arenas, including Furnace Rush. It uses one saved fight to drive both views.
 
 In the live comparison, select **Both** or drag the divider in **Wipe**. Each arena has four chapter buttons. Press **[** or **]** to change chapter, **L** to loop it, **C** to cycle the speed and **←** or **→** to step one frame. On a PS4 controller use **L1 / R1**, **R3**, **L2** and the D-pad. **R2** switches the recording audio on or off. The Up and Down buttons switch arenas. During a blind test, L1 and R1 vote for the left and right versions.
 
@@ -137,7 +242,7 @@ On a busy GPU, asking the browser to confirm a new framebuffer can hold up an en
 
 ### Transition performance
 
-These measurements cover the archived v12 stages. See [Model performance](#model-performance) for the current game.
+These measurements cover the archived v12 stages. [Model performance](#model-performance) has the later v13 measurements and the commands to time a current build.
 
 The [first run](docs/transition-playback.json) and [second run](docs/transition-reverse.json) cover 48 CPU fights in the v12 portable game. The second run reverses the arena order. Both used headless Chrome 159.0.8154.59 with ANGLE Metal on an Apple M1. Each sample includes all four chapters with Cinema lighting, the fighters, HUD, music and sound effects. It measures a single game view after a short warmup.
 
@@ -151,13 +256,13 @@ The table counts a display interval over 25 ms as late. The crossing and finale 
 
 The simulation averaged 59.69–60 ticks per second. There were still occasional hitches. At 720p the Cloud Express crossing had a 150 ms gap on one run and a maximum of 16.8 ms on the repeat. The longest interval overall was 183.3 ms in the third chapter of Titan Falls at 1080p. The same chapter peaked at 33.4 ms on the repeat. These measurements vary with the machine and its workload.
 
-To repeat the test, run `npm run stagepace -- --portable --transit --sizes`. Add `7 6 5 4 3 2 1 0` for the second order. The [timing script](tools/stagepace.cjs) checks the crossing and finale ticks against the recording and reports each chapter separately.
+To run this test on your build, use `npm run stagepace -- --portable --transit --sizes`. Add `7 6 5 4 3 2 1 0` for the second order. The [timing script](tools/stagepace.cjs) checks the crossing and finale ticks against the recording and reports each chapter separately.
 
 ## Eight arenas in WebGL 2
 
 Press **G** or **L2 / LT** on the title screen to start in orbit. The same button at arena select, in the tour or in a paused fight cycles through **Cinema**, **Split** and **Base**. The game remembers the last full view. It can use Base on devices that cannot run the additional lighting passes. If WebGL becomes unavailable, the vector renderer continues the scene with simpler shapes.
 
-[World Tour](demos/Rift%20Riot%20v10%20-%20World%20Tour.mp4) shows all eight stages. The [device](src/device.js) draws procedural skies, solid meshes, water, platforms and light. Waves and polished surfaces pick up moving objects from the current frame. The geometry and all its moving parts come from code. Even the small stage covers in the menus come from the active renderer.
+The [v10 World Tour](demos/Rift%20Riot%20v10%20-%20World%20Tour.mp4) preserves the first complete WebGL lineup. The [v16 model sheet](docs/models-v16/overview.webp) shows the current arenas beside v12. The [device](src/device.js) draws procedural skies, solid meshes, water, platforms and light. Waves and polished surfaces pick up moving objects from the current frame. The geometry and its moving parts come from code. Ward TV uses [a separate display](#ward-tv) for its live picture. Even the small stage covers in the menus come from the active renderer.
 
 ### Lighting in motion
 
@@ -165,7 +270,7 @@ Press **G** or **L2 / LT** on the title screen to start in orbit. The same butto
 
 [![Sunset Line in the in-game Split view](docs/split.webp)](docs/afterglow.webp)
 
-Open `demos/lighting.html` in the extracted repository. Each side redraws the same simulated frame using the [replay inputs](demos/light-replay.js). The MP4 supplies optional sound. The desk opens paused at 720p per side. Try 1440p for a close look at a still. Use **Solo** to draw one full view while playing. **Both** and **Wipe** draw both views.
+The following controls and scene times describe the v11 lighting study. Open `demos/lighting.html` in the extracted repository. Each side redraws the same simulated frame using the [replay inputs](demos/light-replay.js). The MP4 supplies optional sound. The desk opens paused at 720p per side. Try 1440p for a close look at a still. Use **Solo** to draw one full view while playing. **Both** and **Wipe** draw both views.
 
 | Control | Keyboard or pointer | DualShock 4 |
 |---|---|---|
@@ -186,7 +291,7 @@ Open `demos/lighting.html` in the extracted repository. Each side redraws the sa
 
 Try dragging a cyan light from the train up to Kairo’s face. Flip it behind him and look at his jacket. **Power** controls the lamp’s strength. The light stays with the viewer as you scrub. Changing layouts or starting a blind test removes it. The experiment leaves your match and settings alone.
 
-| Arena | First look in the reel | What to watch |
+| v11 arena | First look in the reel | What to watch |
 |---|---:|---|
 | Sunset Line | 0:00 | Long sunset shadows track each foot and separate from the fighter during a jump. |
 | Moonfall | 0:11 | Moonlight breaks across the gate and the fox. Warm lanterns light the edges of the rail. |
@@ -205,7 +310,7 @@ The match runs at 60 simulation ticks per second. If display frames start arrivi
 
 ### Lighting performance
 
-These [measurements](docs/lighting-timings.json) come from the portable game in headless Chrome 158.0.8127.108 using ANGLE Metal on an Apple M1. Two CPU teams fought on every stage with Cinema enabled. Each sample skips 70 frames for initial adjustment. The ranges below cover all eight arenas.
+These [measurements](docs/lighting-timings.json) come from the v11 portable game in headless Chrome 158.0.8127.108 using ANGLE Metal on an Apple M1. Two CPU teams fought on every stage with Cinema enabled. Each sample skips 70 frames for initial adjustment. The ranges below cover all eight arenas.
 
 | Output | Starting stage clock | Frames per arena | Average display fps by arena | Scenery width at the end | Intervals over 25 ms |
 |---|---:|---:|---:|---:|---:|
@@ -243,11 +348,11 @@ The [live viewer](demos/orbit.html) draws each frame with the game code. Choose 
 
 [Watch v09 · Orbital Velocity](demos/Rift%20Riot%20v09%20-%20Orbital%20Velocity%20%28Canvas%20vs%20WebGL%29.mp4) · [Inspect six pairs of stills](docs/orbital-velocity.webp) · [Compare v09 with v08](demos/index.html#v09+v08)
 
-The original [v08 prototype](demos/Rift%20Riot%20v08%20-%20Orbit%20Break%20%28Canvas%20vs%20WebGL%29.mp4) stretched a 640 × 360 WebGL background to fill 1280 × 720. The current stage draws at the canvas dimensions in both modes. The new video has two complete 1280 × 720 frames with separate captions above and below. The recorder checks the drawing buffers, floor and zoom on all 2,319 frames. It takes PNG frames into one H.264 encode at 60 fps. The live version avoids that compression.
+The original [v08 prototype](demos/Rift%20Riot%20v08%20-%20Orbit%20Break%20%28Canvas%20vs%20WebGL%29.mp4) stretched a 640 × 360 WebGL background to fill 1280 × 720. The v09 player draws at the canvas dimensions in both modes. The v09 video has two complete 1280 × 720 frames with separate captions above and below. The recorder checks the drawing buffers, floor and zoom on all 2,319 frames. It takes PNG frames into one H.264 encode at 60 fps. The live version avoids that compression.
 
 ### What changes between the two views
 
-The [same replay](demos/orbit-replay.js) supplies every input, hit, camera movement and scenery cue. The [shared flight plan](src/flight.js) positions the gate, fleet, meteors and deck. The same fighter sprites, hit effects, shadows, deck lights and animated rescue appear on both sides. Only Orbit Break has an alternate renderer. Choose the artwork and motion you prefer at the size you play.
+The [same replay](demos/orbit-replay.js) supplies every input, hit, camera movement and scenery cue. The [shared flight plan](src/flight.js) positions the gate, fleet, meteors and deck. The same fighter sprites, hit effects, shadows, deck lights and animated rescue appear on both sides. Orbit Break was the only arena with this alternate renderer in v09. Choose the artwork and motion you prefer at the size you play.
 
 | Watch at | Canvas 2D | WebGL 2 |
 |---|---|---|
@@ -276,62 +381,10 @@ Canvas had the lower median in all three sessions at 1080p and 1440p. The order 
 
 The [benchmark](tools/orbitcheck.cjs) warms up six positions, repeats the same 60 simulation steps four times per position and alternates which renderer runs first. Times include the simulation, stage, fighters, HUD and one readback of the composited image per batch. The transition into the black hole was the most expensive section in both modes. These times measure throughput on this machine. A single slow frame can be hidden by a batch average.
 
-Run `npm run orbitcheck -- --portable --pace` to check the cadence of the 1440p replay. This test draws every frame, one view at a time, and measures the interval between browser animation callbacks. The first implementation occasionally stalled on the first appearance of the gate tunnel. The [loader](src/load.js) now keeps the decoded orbital textures in memory.
+Run `npm run orbitcheck -- --portable --pace` to check the cadence of the 1440p replay. This test draws every frame, one view at a time, and measures the interval between browser animation callbacks. The first implementation occasionally stalled on the first appearance of the gate tunnel. The v09 fix kept the decoded orbital textures in memory.
 
 After that change, each renderer completed two runs of 2,319 frames, one after the throughput test and one in a new browser. Both had a median interval of 16.7 ms, a maximum of 16.8 ms and zero intervals over 25 ms. This test excludes loading and shader compilation. It cannot measure physical display or controller latency. The live viewer draws both backgrounds simultaneously and can cost more than a match.
 
 That experiment covered one arena on one computer. The v10 rebuild carried the WebGL approach into the other seven arenas. The original painted scene remains available in the v09 viewer.
 
-## Moving platforms
-
-[![Four traveling arenas at four moments in the fight](docs/platforms.webp)](docs/platforms.webp)
-
-| Arena | What to watch for |
-|---|---|
-| **Cloud Express** | Propellers turn over a chain of islands. Bridge cables race by the carriage as the railway disappears into the clouds. A skywhale and calf swim past the sunset terminal. Look for a puff of spray as the adult finishes a stroke. Sky clippers sail through a midnight squall. |
-| **Hadal Lift** | A whale shark threads the ruins in the shallows. Jellyfish drift past the spotlights. A luminous lure emerges near the wreck. As the lift descends, the Leviathan’s curled tips appear above the vents. Follow all eight arms back to the mantle. |
-| **Furnace Rush** | Ladles swing over a rail line. The hauler runs through a gear train and out over the lava. The final press drops between spinning flywheels and kicks sparks across the hall. |
-| **Orbit Break** | The deck pulls clear of the launch tower. A rotating gate expands until you pass through it. A fleet threads the rings of a planet. Near the black hole, rocks spiral in while racers skim over the disk. |
-
-## Original arenas
-
-[![Four original arenas at four moments in the fight](docs/landmarks.webp)](docs/landmarks.webp)
-
-| Arena | What to watch for |
-|---|---|
-| **Sunset Line** | A ferry leaves a wake behind the railway. The lights come on across the bay. Fireworks burst above the skyline as a paddle steamer brings a tiny jazz band into port. |
-| **Moonfall** | Petals drift in front of the shrine. Lanterns rise between the waterfalls as the moon turns red. Watch the three-tailed fox land on the railing, turn and leap past the pillars. Then follow the arc of the luminous koi through the gate. |
-| **Neon Ward** | Taxis pass above the night market. A blackout gives way to patrol lights, a chase and a live screen. The little fighters on Ward TV follow the real players, including tags and attacks. |
-| **Titan Falls** | Parrots fly past a giant overgrown head. The guardian breaks the surface, blinks, looks around and raises a relic. Look for the reflection of its fingers in the pool. |
-
-## Find the visitors
-
-Arena select shows a hint for each undiscovered sighting. Either team can trigger one in Quick Fight, Arcade, Local Versus or Training. A gold notice at the bottom of the screen names each new visitor and shows your total. Watching a CPU match, a combo demonstration or Stage Tour leaves the discovery log alone. A gold diamond marks each found visitor. This record is local to your browser when it allows storage.
-
-<details>
-<summary>Show all eight triggers and their rewards</summary>
-
-| Arena | Trigger | Look for |
-|---|---|---|
-| Sunset Line | Land six hits in a combo | A mascot airship showing the match's longest combo |
-| Moonfall | Use a hyper | A river dragon winding past the shrine |
-| Neon Ward | Tag a teammate in manually | A delivery rider with a passenger |
-| Titan Falls | Super jump | A mechanic swinging in with a wrench |
-| Cloud Express | Call an assist | A small ace pilot trailing smoke |
-| Hadal Lift | Use a hyper | A curious explorer in a yellow sub |
-| Furnace Rush | Cause a wall bounce or land an eight-hit combo | A brass firebird with hinged wings |
-| Orbit Break | Land seven hits in a combo | A rescue from a passing saucer |
-
-With Player 1 controls, **Q** calls an assist, **S + Q** tags, tapping **S** before **W** super jumps, and **O** spends one bar for a hyper. In Training, try the air chase in the [combo guide](README.md#build-a-combo). Wait 15 seconds between visits in a match. Once logged, a visitor can be replayed on demand in Stage Tour.
-
-</details>
-
-## How the stages move
-
-The [swimming rigs](src/ocean.js) send a wave down each animal's spine. The skywhale drives its flukes vertically while the whale shark sweeps its tail from side to side. The calf sets its own rhythm. The [shrine fox](src/spirits.js) moves around Moonfall on a [22-second route](src/shrine.js) with six jumps, three perches and a shadow that stays on the wood.
-
-The floor, fighters, shadows and collision boxes share a camera transform. Deck motion is visual. Every arena has the same combat space. Distant panoramas shift less than nearby rails, trees, cables, traffic and debris. At a wall, a high jump widens the view. The camera moves inward to keep the edges of the arena on screen. Background parallax now follows the players’ horizontal motion separately so that lens adjustment no longer pulls the skyline sideways. Reflections sample narrow moving strips from the water. The orbital gate projects stars outward from a vanishing point.
-
-A match runs at 60 simulation ticks per second. Hits, hypers, wall bounces, bursts and knockouts earn extra travel time. The scenery ramps up and brakes gradually, reaching at most 2.16× in open stretches and 1.4× in the middle of the first crossing. It can gain up to 13 seconds on the match. A new destination gets at least six stage seconds before the finale. When a fighter goes down the finale waits at least 69 ticks for the next teammate. The clock also starts the finale after 48 seconds in a stalemate, Training or Stage Tour. Pausing stops these clocks. The scenery never consumes the combat random sequence.
-
-The [scene clock](src/engine.js) and [timings](src/data.js) feed the [camera](src/stages.js) and [mesh builder](src/sculpt.js). Each arena has its own sky, cast and timeline. The [shared deck](src/decks.js) uses the same ground transform as the fighters. The [older art catalog](docs/stage-prompts.md) and [Full Spectrum](docs/evolution-art.md) document the bitmap era. Those scenery files stay out of the offline game.
+Earlier tours show the painted stages in motion. Watch [v03 · Living Arenas](demos/Rift%20Riot%20v03%20-%20Living%20Arenas.mp4), [v04 · Second Wind](demos/Rift%20Riot%20v04%20-%20Second%20Wind.mp4) and [v06 · Full Spectrum](demos/Rift%20Riot%20v06%20-%20Full%20Spectrum.mp4) or [compare versions](demos/index.html).

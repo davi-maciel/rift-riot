@@ -1,30 +1,32 @@
 # Rift Riot sound effects
 
-The effects bank contains 163 one-shots. It pairs 90 shared sounds with individual releases for 32 specials, eight command normals, eight hypers and the team attack. Another 24 cues follow the action in the scenery. Each arena has its own stereo loop.
+The effects bank contains 321 one-shots. There are 56 special releases, eight command normals and 142 clips for 24 solo hypers. The remaining sounds cover movement, contact, the team move, menus and 24 events in the scenery. Each arena also has its own stereo loop.
 
 ## Inside the bank
 
 - **Contact.** A jab puts a fast crack over a short resonant body. Kicks have a wider second impact. The heavy variants add fractured wood and low air pressure. Rapid strings use six shorter takes with fabric sweeps alternating between hands. Blocks add a metal transient and ringing plate.
 - **Movement and menus.** Shoes and cloth carry the small movements. The larger swings add a moving whistle. The controls combine physical switches, finger snaps, metal tines and vinyl. The two sides of the versus screen hit together near frame 13 of the 15-frame portrait slide.
-- **Attacks.** The `move_` keys follow move IDs in [the game data](src/data.js). The `hyper` and `team` cues build through the cut-in and wind-up. Each release starts on its first active frame. Akari's volley has one short sound per flower.
+- **Attacks.** The `move_` keys follow move IDs in [the game data](src/data.js). Each release starts on the first active frame. Heavy versions play more slowly with a slight lift in level. Existing named voice lines stay with their moves. The newcomers pair the cast’s own battle cries with new releases.
+- **Hypers.** Each has a dedicated `start_` cue for the cut-in and a `move_` release. Most rotate three `strike_` takes with different timing and emphasis on contact. Rook’s suplex has one catch followed by a separate slam. The last unblocked hit fires the `finish_` cue. The team attack keeps its shared wind-up. Each member then plays their own release and contacts at a lower level. The original generic wind-up remains in the Sound Lab under Power for comparison.
 - **Arenas.** Sunset Line has a train passing over waves and seabirds. Moonfall has insects, dry leaves and a distant bell. Neon Ward has two layers of rain and passing traffic. At Titan Falls, birds and old machinery carry over the waterfall. Each 18-second loop joins two seconds of overlapping material with an equal-power crossfade.
-- **Moving platforms.** [The travel score](tools/foley/travel.py) filters those four environments and adds the rhythm of rail joints, distant rotors, pressure creaks, sonar, furnace vents and a thruster drone. Two linked pitches make the kraken's call. The forge press combines a low impact with a pair of bronze resonances. Each of the eight stage crossings, hidden visitors and fourth chapters has a separate stereo cue.
-- **In play.** The Arena ambience slider controls the loops and all 24 triggered cues. To hear them in isolation, press N on the title screen, then C for Effects. Move past the fighters to Locations, Encores or Sightings.
+- **Moving platforms.** [The travel effects](tools/foley/travel.py) add the rhythm of rail joints, distant rotors, pressure creaks, sonar and a thruster drone. Two linked pitches make the Leviathan’s call. Each crossing, hidden visitor and finale has a separate stereo cue.
+- **[Midnight Masque](tools/foley/masque.py).** Oarlocks and a distant bell echo across the canal. The boat’s wake reverberates under a stone arch before the curtains sweep apart. The gondola beats its wings three times as it crosses from left to right. Seventeen pairs of vanes click into place across the stereo field when the clockwork peacock fans its tail.
+- **In play.** Press N on the title screen, then C for SFX. Each fighter’s collection includes the seven specials, command normal, then each hyper in playback order. Use the clip selector to hear the wind-up, release, contacts and finish separately. Move past the fighters for shared sounds and the arena collections. The Arena ambience slider controls the loops and all 24 scenery events in play.
 
 | Fighter | Signature sounds |
 | --- | --- |
-| Kairo | Fireplace crackle, dry leaves, thunder and pitched air |
-| Nyx | Splitting ice, glass splinters and high resonant modes |
-| Brass | Metal latches, vents and alternating piston strokes |
-| Zuri | Turntable cuts, a warped drum break, short plucked chords and stereo echoes |
-| Rook | Three staggered metallic slashes and a growl made from slowed scrapes |
-| Akari | Folding paper, rustling leaves and temple bells |
-| Hex | Flanged air, reversed metal and slowly detuning glass harmonics |
-| Volt | Recorded welding arcs, electrical buzz and short, irregular discharges |
+| Kairo | Fireplace crackle, whistling meteors, fractured stone and rising steam |
+| Nyx | Splitting ice, ricochets between glass facets and a clock ticking in reverse |
+| Brass | Moving pistons, a passing steam whistle and chain links taking up slack |
+| Zuri | Turntable cuts, rattling speaker grilles and kicks echoed across the stereo field |
+| Rook | Slashes, padded paw strikes and growls made with modelled vocal folds and slowed scrapes |
+| Akari | Folding paper, articulated wing beats, temple bells and unfolding blades |
+| Hex | Flanged air, ringing scythe sweeps and portals bending pitch in opposite directions |
+| Volt | Welding arcs, spring-loaded bumpers and bursts of collapsing air bubbles |
 
 ## Rebuild
 
-The game uses the packaged files in `assets/audio/effects/`. Only the offline build needs Python, curl, bsdtar and FFmpeg with libmp3lame. The build was tested with Python 3.13 on macOS, where the system `tar` is bsdtar. On Linux, install libarchive's `bsdtar` to read the two 7z archives.
+The game uses the packaged files in `assets/audio/effects/`. Rebuilding them needs Python, Node.js, curl, bsdtar and FFmpeg with libmp3lame. The build was tested with Python 3.13 on macOS, where the system `tar` is bsdtar. On Linux, install libarchive's `bsdtar` to read the two 7z archives.
 
 Run from the repository root. The first build fetches roughly 205 MiB of CC0 recordings into the cache. [The source manifest](tools/foley/sources.py) records each download URL and SHA-256 digest. Rendering uses seeded variations and works offline once the cache is populated.
 
@@ -34,9 +36,15 @@ python3 -m venv "$FOLEY_CACHE/env"
 "$FOLEY_CACHE/env/bin/python" -m pip install -r tools/foley/requirements.txt
 "$FOLEY_CACHE/env/bin/python" tools/foley/build.py
 "$FOLEY_CACHE/env/bin/python" tools/pack-effects.py "$FOLEY_CACHE/export"
+"$FOLEY_CACHE/env/bin/python" tools/audio-timing.py
+npm run build
 ```
 
-`build.py --only techniques` rebuilds the fighter releases. The other groups are `impacts`, `motion`, `interface`, `combat`, `scenes` and `travel`. Render `scenes` before `travel` because the four newer environments use the first four stereo masters as inputs. Use `build.py --check` to verify an existing render without downloading or changing any files. The checks cover the cue list, duplicate waveforms, onset, release, peak level, loop length, channel separation and seam continuity.
+`build.py --only techniques` renders the original fighter releases. The [hyper pass](tools/foley/hypers.py) and [additional specials](tools/foley/extensions.py) use short fragments of those lossless masters, contact sounds and movement alongside new synthesis. After the first build, use `build.py --only hypers` and `build.py --only extensions` to rebuild those groups offline. The other groups are `impacts`, `motion`, `interface`, `combat`, `scenes` and `travel`.
+
+Render `scenes`, `interface` and `techniques` before `travel`. Cloud Express, Hadal Lift and Orbit Break use material from the first four environments. Midnight Masque also uses small cuts of switches, paper and water from the menu and fighter sounds. Once those masters exist, `"$FOLEY_CACHE/env/bin/python" tools/foley/masque.py` renders just the canal and its three events offline.
+
+Use `build.py --check` to verify an existing render without downloading or changing any files. The checks cover the cue list, duplicate waveforms, onset, release, peak level, loop length, channel separation and seam continuity. `npm run soundcheck` then exercises the packaged clips through the browser mixer.
 
 The intermediate WAVs are 48 kHz, 16-bit PCM with sample peaks at −1 dBFS. The packer adds guard time between clips, writes the MP3 bank and its timing index, and encodes each ambience loop separately. Raw third-party recordings stay in the cache.
 

@@ -3,7 +3,7 @@ const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const {clips,frames}=require('../tools/linkup.cjs')
 const games=clips()
-const {stages,fighters,Match,checksum}=Riot
+const {stages,fighters,Match,checksum}=Riot.v15
 
 test('Link Up includes eight contiguous fight cuts, a private invite walkthrough and a result',()=>{
   assert.equal(frames,5805)

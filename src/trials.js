@@ -1,8 +1,8 @@
 'use strict'
 ;((R)=>{
   const {B,fighters,moves}=R
-  // The lesson player submits the same button edges used by a human.
-  // Each entry specifies the buttons, displayed keys and expected hit.
+  // Resolve each step to a full input sequence. The last frame is the
+  // original cancel point. Roll the directions during the preceding hit.
   const common={
     lp:[B.lp,'J'],mp:[B.lp,'J'],lk:[B.lk,'K'],hp:[B.hp,'U'],hk:[B.hk,'I'],
     clp:[B.down|B.lp,'S+J'],clk:[B.down|B.lk,'S+K'],chp:[B.down|B.hp,'S+U'],
@@ -21,7 +21,7 @@
   const signatures=[
     [['lp lk cmd forward',[1,9,19,37]],['clk hp hk down hyper',[1,14,29,45,62]]],
     [['clk cmd back',[1,14,30]],['lp mp forward hyper',[1,9,17,33]]],
-    [['lk cmd hk down',[1,12,36,54]],['lp lk hp forward hyper',[1,9,19,34,50]]],
+    [['lk cmd hk down',[1,9,36,54]],['lp lk hp forward hyper',[1,9,19,34,50]]],
     [['lp lk cmd hk',[1,9,19,43]],['lp mp lk hp forward hyper',[1,9,17,27,41,57]]],
     [['clp lk cmd forward',[1,9,19,38]],['clk hp down hyper',[1,15,31,54]]],
     [['clk cmd down',[1,13,35]],['lp lk hp neutral hyper',[1,9,19,34,56]]],
@@ -42,9 +42,11 @@
     return [...base,...unique,...team].map(([name,path,times],index)=>{
       const steps=path.split(' ').map((key,j)=>{
         const [buttons,label,id=key]=keys[key]
-        return {buttons,label,id,at:times[j]}
+        const code=R.motionById[id]
+        const inputs=code?R.motionSequence(code):[id==='trinity'?B.down|B.a1|B.a2:buttons]
+        return {buttons:inputs.at(-1),quick:buttons,label,id,code,inputs,at:times[j]}
       })
-      const inputs=Object.fromEntries(steps.map(s=>[s.at,s.buttons]))
+      const inputs=Object.fromEntries(steps.flatMap(s=>s.inputs.map((b,i)=>[s.at-s.inputs.length+1+i,b])))
       return {index,name,steps,inputs,key:f.id+'-'+index}
     })
   })

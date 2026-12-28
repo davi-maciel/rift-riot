@@ -4,6 +4,7 @@
 ;((R)=>{
   const {B,ink,cream,aqua,pink,gold}=R
   const commands=['Light punch','Light kick','Heavy punch','Heavy kick','Special','Hyper','Assist 1','Assist 2','Dash','Throw']
+  const actionNames=quick=>quick?commands:commands.map((n,i)=>i===4?'Both punches':i===5?'Both kicks':n)
   // Same order as R.keys after the four direction bits.
   const controls={
     keyboard:['J','K','U','I','L','O','Q','E','Space','H'],
@@ -33,6 +34,23 @@
     const buttons=controls[method].filter((_,i)=>bits&(16<<i))
     if(arrow)buttons.unshift(arrow)
     return buttons
+  }
+  // Arrow runs represent a sequence, + is reserved for buttons pressed
+  // together. A gold bracket marks a half-second charge. The last input
+  // can show the physical PP or KK macro in the arcade layout.
+  function notation(entry,method,dir=1,quick=false,heavy=false){
+    const {code}=entry
+    if(!code||quick&&!heavy&&entry.quick){
+      const bits=quick&&entry.quick||entry.buttons
+      return {roll:[],keys:chord(bits,method,dir)}
+    }
+    const moves=code.replace(/[PK]/g,''),hold=moves[0]==='['
+    const digits=moves.replace(/[\[\]]/g,'')
+    const arrows=[null,'downLeft','down','downRight','left',null,'right','upLeft','up','upRight']
+    const roll=[...digits].map(n=>arrows[dir===1?+n:+n+2*(1-(n-1)%3)])
+    const bits=code.endsWith('PP')&&!quick?B.skill:code.endsWith('KK')&&!quick?B.hyper:
+      heavy?R.motionSequence(code,true).at(-1):entry.buttons
+    return {roll,keys:chord(bits&~15,method),hold}
   }
   const cap=(key,h)=>h*(key in face||key in arrows?1:
     ['dpad','horizontal','vertical','expand'].includes(key)?1.15:
@@ -86,6 +104,21 @@
       c.restore()
     }
     chordWidth(tokens,h){return tokens.reduce((v,k)=>v+cap(k,h),0)+Math.max(tokens.length-1,0)*.58*h}
+    inputWidth({roll,hold,keys},h){
+      return this.chordWidth(keys,h)+(roll.length?roll.length*.88+.58+(hold?.36:0):0)*h
+    }
+    sequence(input,x,y,h=16,limit=Infinity){
+      const {roll,hold,keys}=input
+      h=Math.min(h,limit/this.inputWidth(input,1))
+      for(const [i,key] of roll.entries()){
+        const held=!i&&hold
+        if(held){this.pill(x,y-.49*h,1.23*h,h,2,'#c78214');x+=h*.18}
+        this.glyph(key,x+.44*h,y,h)
+        x+=h*(held?1.06:.88)
+      }
+      if(roll.length){this.label('+',x+h*.29,y,h*.65,aqua,'center');x+=h*.58}
+      return this.chord(keys,x,y,h)
+    }
     chord(tokens,x,y,h=16,limit=Infinity){
       const w=this.chordWidth(tokens,h)
       if(w>limit)h*=limit/w
@@ -126,105 +159,72 @@
       this.bar(442,301,178,25,ink+'ed',8)
       this.bar(438,301,3,25,aqua,8)
       this.glyph(binding('P',this.scheme),461,313.8,15)
-      this.label('Button prompts',477,313.5,9.4,cream,'left',87)
-      this.label(labels[a.input.prompts],611,313.5,9.5,gold,'right',43)
+      this.label('Controls',477,313.5,9.5,cream,'left',49)
+      const style=a.input.quick?'Quick':'Arcade'
+      this.label(style+' / '+labels[a.input.prompts],611,313.5,9.5,gold,'right',78)
       this.zone(437,299,191,31,'prompts')
     }
-    padPreview(method,x,y){
-      const c=this.c,ps=method==='ps4',keys=controls[method]
-      c.save();c.translate(x,y);c.scale(.94,.94)
-      for(const side of [-1,1]){
-        const u=83*side
-        this.pill(u-19,-65,38,25,8,'#202642')
-        this.pill(u-22,-58,44,16,7,'#687497')
-        this.label(keys[side>0?5:7],u,-60,9,cream,'center')
-        this.pill(u-21,-54,42,13,5,'#2f3858')
-        this.label(keys[side>0?4:6],u,-48.2,9,cream,'center')
-      }
-      // Mirrored shoulders, hand grips and a central bridge.
-      const shell=new Path2D('M 0 -41 L 79 -45 C 115 -49 122 -10 133 34 Q 142 80 116 73 C 101 71 95 47 75 29 Q 43 37 19 21 L -19 21 Q -43 37 -75 29 C -95 47 -101 71 -116 73 Q -142 80 -133 34 C -122 -10 -115 -49 -79 -45 Z')
-      c.fillStyle=this.grad(0,-42,0,71,'#656f93','#303958','#131933','#151734')
-      c.fill(shell);c.lineWidth=2;c.strokeStyle='#9099c5';c.stroke(shell)
-      for(const side of [-1,1]){
-        c.save();c.scale(side,1)
-        this.poly([94,27,118,9,129,41,128,59,120,67,112,64],ink+'65')
-        this.circle(84,-7,34,'#181e38')
-        this.circle(84,-7,32,'#3d4769')
-        c.restore()
-      }
-      if(ps){
-        this.pill(-37,-37,74,36,6,'#171c34')
-        this.pill(-34,-34,68,30,5,'#242a47')
-        for(let a=-30;a<33;a+=4)for(let b=-30;b<-6;b+=4)this.rect(a,b,1,1,'#414866')
-        this.rect(-27,-38,54,2,aqua)
-        for(const d of [-1,1])this.pill(d*46-3,-32,6,12,3,'#16192f')
-      }else{
-        for(const d of [-1,1])this.pill(d*21-6,-11,12,7,4,'#111630')
-        this.circle(0,-26,10,ink)
-      }
-      this.circle(0,ps?11:-26,7,aqua)
-      this.poly([-1,-6,4,-6,-1,0,3,0,-3,6,-1,1,-4,1].map((v,i)=>i%2?v+(ps?11:-26):v),ink)
-      const stick=(u,v,label)=>{
-        this.circle(u,v,19,'#151931');this.circle(u,v,17,'#606989')
-        this.circle(u,v,15,'#1f2741');this.circle(u,v,12,'#0b1029')
-        this.label(label,u,v,9.2,cream,'center')
-      }
-      stick(39,22,keys[8]);stick(ps?-39:-84,ps?22:-7,keys[9])
-      const dx=ps?-84:-40,dy=ps?-7:21
-      this.circle(dx,dy,23,ink);this.glyph('dpad',dx,dy,31)
-      ;[[66,-7],[84,11],[84,-25],[102,-7]].forEach(([u,v],i)=>this.glyph(keys[i],u,v,21.6))
-      c.restore()
-    }
-    keysPreview(method,x,y){
-      const c=this.c,touch=method==='touch'
-      c.save();c.translate(x,y)
-      this.pill(-143,-49,286,108,14,'#171933')
-      this.pill(-143,-54,286,108,14,'#454e77')
-      this.pill(-138,-49,276,98,11,'#242947')
-      if(touch){
-        this.glyph('dpad',-88,0,55)
-        controls.touch.forEach((key,i)=>this.glyph(key,-20+i%5*34,i<5?-17:17,12.4))
-      }else{
-        for(const [i,row] of ['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].entries()){
-          for(const [j,k] of [...row].entries()){
-            const l=-115+j*25+i*8,t=-32+i*22
-            const lit='QWEASDUIOHJKL'.includes(k)
-            this.pill(l-11,t-9,22,19,3,lit?cream:'#484e74')
-            this.label(k,l,t,10.5,lit?ink:'#abb3d4','center')
-          }
-        }
-        this.pill(-72,25,139,17,3,cream);this.label('Space',-2.5,34,10,ink,'center')
-      }
-      c.restore()
-    }
     prompts(a){
-      const choice=R.promptModes[a.index],method=a.input.resolve(choice)
-      const n=a.input.layouts.length,keys=controls[method]
-      this.menuBG('#364bbf')
-      this.header('Button prompts',n?n+(n>1?' controllers connected':' controller connected'):'Press a controller button to connect')
-      this.bar(22,55,205,24,ink+'c0')
-      this.label('Current',36,67,10,aqua)
-      this.label(names[a.input.prompts],212,67,10.4,cream,'right')
-      R.promptModes.forEach((mode,i)=>this.option(names[mode],24,91+i*35,186,a.index===i,i,29))
-      this.big(choice==='auto'?'Auto detect':'Fixed icons',27,255,17,gold)
-      const lines=choice==='auto'?['Prompts follow the last device','you used.']:['Keep these buttons on screen','even when you switch devices.']
-      lines.forEach((line,i)=>this.text(line,28,277+i*15,12,cream,'left','Condensed'))
-      this.label('All controls stay active',28,315,10,aqua)
-      this.bar(241,53,364,264,'#0b1235e6',16)
-      this.bar(243,53,359,146,this.grad(300,55,543,201,'#242e61','#353f83','#20285d'),10)
-      this.bar(254,53,364,2,aqua,1)
-      this.label('Preview',273,71,9.5,aqua)
-      this.label(labels[method],597,71,9.5,cream,'right')
-      if(R.isPad(method))this.padPreview(method,431,123)
-      else this.keysPreview(method,431,127)
-      for(const [i,name] of commands.entries()){
-        const x=i<5?284:458,y=217+(i%5)*21
-        if(i%2===0)this.bar(x-22,y-9,160,18,'#30346882',3)
-        this.glyph(keys[i],x,y,16)
-        this.label(name,x+24,y,10.6,cream)
+      const input=a.input,h=input.haptics,choice=R.promptModes[a.index],method=input.resolve(choice)
+      const touch=method==='touch',quick=touch||input.quick
+      const test=input.check&&{bits:input.tested,stick:input.check.stick}
+      this.menuBG('#27377b')
+      this.bar(-10,9,134,28,ink,9)
+      this.bar(-4,9,7,28,pink,9)
+      this.big('Controls',17,24,21.8)
+      ;[gold,aqua,aqua].forEach((col,i)=>this.bar(120+i*6,9,4,28,col,9))
+      const option=(x,w,key,action,name,value)=>{
+        this.bar(x,9,w,28,ink+'eb',8)
+        this.glyph(binding(key,this.scheme),x+21,23.5,17)
+        this.label(name,x+39,23,10.2,cream)
+        if(value)this.big(value,x+w-8,23.8,13.4,action==='haptics'&&h.mode==='Off'?'#aaaec6':aqua,'right')
+        this.zone(x,7,w+5,32,action)
       }
-      this.footer([['W S','Choose'],['Enter','Apply','ok'],['Esc','Cancel','back']])
+      if(test){
+        this.bar(148,9,472,28,ink+'ed',8)
+        this.circle(167,23,4,test.bits?gold:aqua)
+        this.big('Check buttons',179,24,14,aqua)
+        this.label('Press a button or tap an action to light it up',611,23.5,10.4,cream,'right',317)
+      }else{
+        option(148,153,'V','style',touch?'Pad style':'Style',input.quick?'Quick':'Arcade')
+        option(306,176,'R','haptics','Haptics',h.mode)
+        option(487,133,'C','test','Test rumble')
+      }
+      this.label('Button prompts',15,58.5,10.2,cream,'left',103)
+      for(const [i,mode] of R.promptModes.entries()){
+        const x=122+i*125,y=46,active=i===a.index,applied=mode===input.prompts
+        if(active)this.bar(x-1,y+2,120,25,pink,8)
+        this.bar(x,y,120,25,active?gold:ink+'d6',8)
+        if(applied){
+          this.poly([x+12,y+13,x+15,y+16,x+21,y+9],active?ink:aqua,2.2)
+        }
+        const caption=mode==='auto'?'Auto / '+labels[input.last]:names[mode]
+        this.big(caption,x+(applied?69:64),y+13,13.1,active?ink:cream,'center',0,applied?89:106)
+        if(!test)this.zone(x+2,y-1,124,28,'choice',i)
+      }
+      this.controlMap(method,quick,test)
+      const keys=controls[method],special=keys[4],hyper=keys[5]
+      const hint=quick?
+        [['Special','Direction + '+special],['Hyper',hyper+' alone, forward or back + '+hyper],['Team','Down + '+hyper]]:
+        [['Special','Motion + punch or kick'],['Hyper','Motion + two punches or two kicks'],['Team','Down + both assists']]
+      this.rect(0,292,640,37,'#090a25d9')
+      const starts=[15,214,472,639]
+      hint.forEach(([title,detail],i)=>{
+        const x=starts[i],w=starts[i+1]-x
+        if(i)this.bar(x-10,301,2,18,'#54588b',4)
+        this.big(title,x,311,12.6,gold)
+        const offset=[51,44,37][i]
+        this.text(detail,x+offset,311,11.1,cream,'left','Condensed',0,0,w-offset-17)
+      })
+      if(test){
+        this.rect(0,332,640,28,'#07071bf7')
+        const pad=R.isPad(input.last)
+        this.glyph(pad?options(input.last):'Esc',38,346,15)
+        this.label('Finish check',71,346,10.3,cream)
+        this.zone(0,332,175,28,'check')
+      }else this.footer([['A D','Device'],['Enter','Apply icons','ok'],['G','Check buttons','check'],['Esc','Back','back']])
+      this.label(h.status,623,346,9.6,input.layouts.length?aqua:'#bdc3df','right',200)
     }
   }
-  Object.assign(R,{PromptPaint,controls,commands,chord,binding,options,share,promptNames:names})
+  Object.assign(R,{PromptPaint,controls,commands,actionNames,chord,notation,binding,options,share,promptNames:names})
 })(globalThis.Riot)

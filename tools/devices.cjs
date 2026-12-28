@@ -77,7 +77,7 @@ const exercise=async()=>{
       await touches('touchMove',[{x:(right.x+down.x)/2,y:(right.y+down.y)/2}]);await step()
       assert.equal(await page.evaluate(()=>game.game.teams[0].buttons===(Riot.B.right|Riot.B.down)),true)
       await touches('touchMove',[right]);await step()
-      await touches('touchStart',[right,await point('lp')]);await step()
+      await touches('touchStart',[right,await point('lp')]);await step(2)
       assert.equal(await page.evaluate(()=>game.game.teams[0].lastMove.id===game.game.point(0).def.skills[0]),true)
       await touches('touchEnd');await step(100)
       await zone('reset')
@@ -93,6 +93,22 @@ const exercise=async()=>{
     }
     await tap('pause');await zone('choice',9)
     assert.equal(await page.evaluate(()=>game.screen),'home')
+    await zone('choice',2)
+    const card=(action,index)=>page.evaluate(({action,index})=>{
+      const z=game.paint.zones.find(p=>p.action===action&&p.index===index)
+      const b=game.input.canvas.getBoundingClientRect()
+      return {x:Math.round(b.x+(z.x+z.w/2)*b.width/640),y:Math.round(b.y+(z.y+z.h/2)*b.height/360)}
+    },{action,index})
+    await touches('touchStart',[await card('focus',0),await card('focus',1)])
+    await touches('touchMove',[await card('pick',1),await card('pick',7)])
+    await step()
+    assert.deepEqual(await page.evaluate(()=>game.selection.cursor),[1,7])
+    await touches('touchEnd');await step()
+    assert.deepEqual(await page.evaluate(()=>game.picks),[[1],[7]])
+    await save('two-fingers')
+    await zone('leave');await zone('leave')
+    await zone('choice',3)
+    await zone('back')
     const pads=await page.evaluate(()=>{
       // The browser still processes all menu, movement and attack states.
       let connected=1,btns=[],axes=[0,0]
@@ -113,12 +129,20 @@ const exercise=async()=>{
       const tour=game.screen==='tour'&&game.index===1&&game.clean&&Riot.phaseAt(game.index,game.tourTick/60)===3
       press(1)
       // Training -> local versus, fill teams and start the fight.
-      press(12);press(0);press(3);press(3);press(15);press(0);press(0)
+      press(12);press(0);press(0)
+      const only=JSON.stringify(game.picks)
+      connected=2
+      pad([[15],[15]]);pad();pad([[0],[0]]);pad()
+      const dual=JSON.stringify(game.picks)
+      pad([[3],[3]]);pad([],undefined,39)
+      connected=1
+      press(15);press(0);press(0)
       pad([],undefined,108)
       const g=game.game,oldX=g.point(1).x
       pad([],[[-.95,0]],9)
       const moved=g.point(1).x<oldX
-      press(5)
+      // Roll toward the left-facing P2's opponent, then light punch.
+      pad([[13]]);pad([[13,14]]);pad([[14,2]]);pad()
       const special=g.teams[1].lastMove?.id===g.point(1).def.skills[0]
       press(9)
       const paused=game.screen==='pause'
@@ -126,9 +150,10 @@ const exercise=async()=>{
       connected=2
       pad([[2],[]])
       const lead=g.teams[0].lastMove?.id
-      return {mixer,effects,tour,mode:game.mode,moved,special,paused,lead,screen:game.screen}
+      return {mixer,effects,tour,mode:game.mode,moved,special,paused,lead,screen:game.screen,only,dual}
     })
-    assert.deepEqual(pads,{mixer:true,effects:true,tour:true,mode:2,moved:true,special:true,paused:true,lead:'lp',screen:'fight'})
+    assert.deepEqual(pads,{mixer:true,effects:true,tour:true,mode:2,moved:true,special:true,paused:true,lead:'lp',screen:'fight',
+      only:'[[],[4]]',dual:'[[1],[4,6]]'})
     await page.setViewportSize({width:1280,height:720})
     const connect=async()=>{
       await page.reload()
@@ -193,7 +218,10 @@ const exercise=async()=>{
     await press(3) // Triangle watches the highlighted attack
     assert.equal(await page.evaluate(()=>game.screen),'preview')
     const previewKeys=await icons()
-    assert.ok(['R1','cross','square','triangle','circle'].every(k=>previewKeys.includes(k)))
+    assert.ok(['down','downRight','right','L1','cross','square','triangle','circle'].every(k=>previewKeys.includes(k)))
+    await press(4)
+    assert.ok(await page.evaluate(()=>game.preview.heavy))
+    await press(4)
     await step(33);await press(0)
     const frame=()=>page.evaluate(()=>game.preview.game.tick)
     const held=await frame()
@@ -207,19 +235,19 @@ const exercise=async()=>{
     await press(15,13)
     assert.equal(await page.evaluate(()=>game.preview.entry.move.id),'glide')
     await press(1)
-    await zone('preview',5)
+    await zone('preview',8)
     await step(71);await save('ps4-watch')
     assert.equal(await page.evaluate(()=>game.preview.entry.move.id),'zero')
     await zone('right')
     await zone('face',6)
-    assert.deepEqual(await page.evaluate(()=>[game.preview.id,game.preview.row]),[6,6])
+    assert.deepEqual(await page.evaluate(()=>[game.preview.id,game.preview.row]),[6,9])
     await press(1,15)
     const comboKeys=await icons()
-    assert.ok(['square','cross','triangle','circle','R1','R2','L1','R3'].every(k=>comboKeys.includes(k)))
+    assert.ok(['square','cross','triangle','circle','R1','L1','L2','R3'].every(k=>comboKeys.includes(k)))
     await save('ps4-combos')
     await press(15,15)
     const styles=await icons()
-    assert.ok(['square','cross','triangle','circle','L1','L2','down','R2'].every(k=>styles.includes(k)))
+    assert.ok(['square','cross','triangle','circle','L1','L2','down'].every(k=>styles.includes(k)))
     await save('ps4-style')
     await press(1,13,13,13,0,0,0,0,0) // Circle, Training, three fighters, arena
     assert.equal(await page.evaluate(()=>game.screen),'fight')
@@ -228,9 +256,9 @@ const exercise=async()=>{
     await press(8) // Share resets the training positions
     assert.equal(await page.evaluate(()=>game.game.point(0).dash),0)
     await page.evaluate(()=>{
-      for(const i of [13,7])pad.buttons[i].pressed=true
+      for(const i of [13,4,6])pad.buttons[i].pressed=true
       game.update()
-      for(const i of [13,7])pad.buttons[i].pressed=false
+      for(const i of [13,4,6])pad.buttons[i].pressed=false
     })
     await step()
     assert.deepEqual(await page.evaluate(()=>game.game.teams[0].units.map(u=>u.action?.m.id)),['nova','zero','piston'])

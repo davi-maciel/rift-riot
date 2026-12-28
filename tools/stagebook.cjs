@@ -7,7 +7,7 @@ const fights=process.argv.includes('--fights'),proof=process.argv.includes('--pr
 // Reuse the recorded inputs and the normal match screen. The archived
 // stage renderers and the panning camera from the film are never loaded.
 async function matches(page){
-  for(const file of ['transit-events','transit-replay']){
+  for(const file of ['v15-rules','transit-events','transit-replay']){
     await page.addScriptTag({path:resolve(__dirname,'../demos/'+file+'.js')})
   }
   await page.evaluate(()=>{
@@ -41,12 +41,12 @@ async function matches(page){
     window.matchPage=frames=>{
       const board=document.createElement('canvas'),c=board.getContext('2d'),ui=new Paint(c,p.img)
       const pad=28,span=1280+pad,row=720+72+pad,top=162
-      const width=board.width=span*2+pad,height=board.height=top+4*row
+      const width=board.width=span*2+pad,height=board.height=top+Math.ceil(stages.length/2)*row
       ui.rect(0,0,width,height,ui.grad(0,0,width,height,'#15133c','#06061b','#1a1743'))
       ui.rect(0,0,width,140,ink)
       c.drawImage(p.img.logo,27,0,208,139)
       ui.big('Fight camera',284,74,80,cream)
-      ui.label('v13    /    CPU matches    /    1280 × 720',width-42,72,35,aqua,'right')
+      ui.label('v16 stages    /    CPU matches    /    1280 × 720',width-42,72,35,aqua,'right')
       if(frames.length!==stages.length)throw Error('Incomplete stage list')
       for(const [id,n] of frames.entries()){
         const {name,phases,tint}=stages[id],{canvas,phase,tick}=frame(id,n)
@@ -74,17 +74,25 @@ async function matches(page){
     }
     return
   }
-  const frames=[251,1737,3055,3423,5232,6785,7117,8926]
+  const frames=[251,1737,3055,3423,5232,6748,7865,8926]
   const data=await page.evaluate(f=>window.matchPage(f),frames)
-  const dest=resolve(__dirname,'../docs/models-v13/fights.webp')
+  const dest=resolve(__dirname,'../docs/models-v16/fights.webp')
   fs.mkdirSync(resolve(dest,'..'),{recursive:true})
   fs.writeFileSync(dest,Buffer.from(data,'base64'))
   console.log(dest)
 }
 async function render(){
-  const {browser,page}=await open(pathToFileURL(resolve(__dirname,'../Rift Riot.html')).href+'#capture')
+  // Source textures need a common HTTP origin for readable fight captures.
+  const server=process.argv.includes('--source')?require('./serve.cjs')(0):null
+  let browser
   try{
+    if(server)await require('node:events').once(server,'listening')
+    const url=server?'http://127.0.0.1:'+server.address().port+'/':pathToFileURL(resolve(__dirname,'../Rift Riot.html')).href
+    const run=await open(url+'#capture')
+    browser=run.browser
+    const {page}=run
     await page.waitForFunction(()=>!!window.game)
+    if(!await page.evaluate(()=>Riot.Sets.models.has('pavoneHead')))throw Error('Build the v16 stages before capturing them.')
     for(const offset of fights||proof?[]:[0,4]){
       const result=await page.evaluate(start=>{
         const {gold,cream,aqua,ink,Paint,viewStage,stages,phaseAt}=Riot
@@ -133,6 +141,6 @@ async function render(){
       console.log(dest)
     }
     await matches(page)
-  }finally{await browser.close()}
+  }finally{server?.close();await browser?.close()}
 }
 render().catch(e=>{console.error(e);process.exitCode=1})

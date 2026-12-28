@@ -22,13 +22,36 @@
     ['3','Cascada!','Titan Falls',152,56],
     ['4','A Mile Above','Cloud Express',136,48],
     ['5','Down in Blue','Hadal Lift',114,40],
-    ['6','Redline Boogie','Furnace Rush',144,48],
+    ['6','Redline Boogie','Midnight Masque',144,48],
     ['7','Slingshot','Orbit Break',174,64],
     ['win','Take It Higher','Victory',116,16],
     ['loss','One More Credit','Continue',92,12]
   ].map(([id,title,scene,bpm,bars])=>({id,title,scene,bpm,duration:240*bars/bpm}))
   const cast=R.fighters.map(f=>f.name.toLowerCase())
   const impactful=new Set(['hit','kick','heavy','heavykick','crash','spike','throw','snap','launcher','flurry'])
+  // The named calls belong to the original moves. Each added move gets a
+  // performance from that fighter's own recording, fitted to the action.
+  const calls={
+    meteor:'throw',caldera:'intro',cinder:'cast',tail:'break',comet:'rush',
+    prism:'intro',mirror:'rush',lance:'assist',sleet:'cast',flutter:'tag',
+    rail:'intro',anvil:'throw',exhaust:'break',hook:'assist',booster:'rush',
+    anthem:'pick',encore:'last',cymbal:'cast',sub:'throw',solo:'assist',
+    pack:'pick',summit:'throw',tusk:'cast',stalk:'rush',tremor:'break',
+    dragon:'intro',lotus:'pick',needles:'rush',shoji:'break',feather:'throw',
+    reaper:'rush',gate:'last',snag:'throw',omen:'tag',snare:'break',
+    pinball:'intro',bubble:'throw',tongue:'assist',spring:'rush',pond:'cast'
+  }
+  const hyperCuts={}
+  for(const f of R.fighters)for(const id of f.hypers){
+    const strike='strike_'+id,finish='finish_'+id
+    const contacts=[strike]
+    if(id!=='summit'){
+      contacts.push(strike+'2',strike+'3')
+      variants[strike]=contacts.length
+    }
+    impactful.add(strike);impactful.add(finish)
+    hyperCuts[id]=['start_'+id,'move_'+id,...contacts,finish]
+  }
   const clamp=(n,a,b)=>Math.max(a,Math.min(n,b))
   class CueSheet{
     constructor(){
@@ -103,6 +126,19 @@
       }
       const speak=(id,priority,gain,opts)=>voice(name+'.'+id,priority,gain,opts)
       const ann=(key,gain=0,delay=.025,priority=7)=>voice('ann.'+key,priority,gain,{delay,force:priority>=5})
+      // Contacts arrive from the simulation, independently of the release.
+      // A blocked or interrupted hyper never plays its finishing blow.
+      if(hyperCuts[e.move]&&impactful.has(type)){
+        const last=e.last??(type==='crash'),hit=e.hit||1
+        const key=(last?'finish_':'strike_')+e.move
+        // A single swing can reach the opposing point and both assists. Do
+        // not stack three phase-locked copies on the same simulation tick.
+        if(!this.available(key+side,t,.025))return out
+        const gain=last?-3.8:hit%4===1?-10.65:-13.1
+        const rate=last?1:.933+.042*(hit%4)
+        fx(key,gain-(e.team?3.5:0),rate,pan*(last?.49:.88))
+        return out
+      }
       switch(type){
         case 'encore':
         case 'arrival':
@@ -111,7 +147,9 @@
           const key=(arrived?'route':type==='encore'?'encore':'visit')+id
           // These are environmental events. Even a hyper-triggered encounter
           // belongs on the ambience fader, away from voices and impact slots.
-          const gain=arrived?[-16,-17,-17,-14,-15,-14,-16,-10][id]:type==='encore'?[-19,-16,-17,-15,-14,-14,-13,-13][id]:-17.5
+          const gain=arrived?[-16,-17,-17,-14,-15,-14,-14,-10][id]
+            :type==='encore'?[-19,-16,-17,-15,-14,-14,-10.5,-13][id]
+            :id===6?-14:-17.5
           out.push({bank:'effects',bus:'ambience',key,slot:type,at:t,gain,rate:1,pan:0})
           break
         }
@@ -145,13 +183,14 @@
         case 'attack':{
           const m=R.moves[e.move]
           if(m.cost){
-            speak(m.cost===3?'team':e.move,6,.94,{force:true,delay:.049,duck:3.7})
+            speak(m.id==='trinity'?'team':calls[e.move]||e.move,6,.94,{force:true,delay:.049,duck:3.7})
           }else if(m.style||m.id.startsWith('cmd')){
             if(this.available('call'+side,t,.53)){
               const id=name+'.'+m.id
               // Use the short bark on repeated casts, then return to the name.
               const repeat=t-(this.called[id]??-20)<8
-              const line=repeat?(m.projectile?'cast':m.throw?'throw':'rush'):m.id
+              let line=calls[m.id]||m.id
+              if(repeat)line=calls[m.id]?this.take('atk',5,true):m.projectile?'cast':m.throw?'throw':'rush'
               speak(line,4,-.76,{rate:1.012,delay:.007})
               if(out.length)this.called[id]=repeat?-20:t
             }
@@ -165,7 +204,11 @@
         }
         case 'technique':{
           const m=R.moves[e.move],volley=e.volley||0
-          fx('move_'+e.move,(e.group?-9.2:m.cost?-5.75:m.rank<5?-7.85:-6.23)-(volley?5:0),1+volley*.046,pan*.9)
+          // These two releases already contain the whole spray. Keep the
+          // separate projectiles but avoid playing 3–4 sprays at once.
+          if(volley&&(m.id==='cinder'||m.id==='needles'))break
+          const gain=e.group?-10.8:m.cost?-6.32:m.rank<5?-7.85:-6.23
+          fx('move_'+e.move,gain-(volley?5:0)+(e.heavy?.6:0),(e.heavy?.893:1)+volley*.046,pan*(m.cost?.47:.9))
           break
         }
         case 'hurt':
@@ -207,9 +250,12 @@
           if(!e.draw&&name)speak('win',8,-.15,{delay:R.banks.voices['ann.'+call][1]+.23,force:true,pan:0})
           break
         }
-        case 'hyper':case 'team':
-          fx(type,gains[type],1,pan*.42)
+        case 'hyper':
+          // A v15 replay can still emit the original event with no move ID.
+          if(hyperCuts[e.move])fx('start_'+e.move,-7.31,1,pan*.42)
+          else fx('hyper',gains.hyper,1,pan*.42)
           break
+        case 'team':fx('team',gains.team,1,pan*.42);break
         case 'jump':fx(type,e.high?-8.2:-10.4,e.high?.90:e.air?1.1:1);break
         case 'dash':fx(type,gains.dash,e.air?1.08:1);break
         case 'step':if(this.available('walk'+side,t,.12))fx('step');break
@@ -223,5 +269,5 @@
       return out
     }
   }
-  Object.assign(R,{CueSheet,tracks,busNames,variants,gains})
+  Object.assign(R,{CueSheet,tracks,busNames,variants,gains,hyperCuts})
 })(globalThis.Riot)

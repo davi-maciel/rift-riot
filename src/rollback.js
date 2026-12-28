@@ -2,7 +2,7 @@
 ;((R)=>{
   const {Match}=R
   const predict=12,history=32,header=10
-  const immutable=new Set([...R.fighters,...Object.values(R.moves)])
+  const immutable=new Set([...R.fighters,...Object.values(R.moves),...Object.values(R.heavies)])
   // A projectile may outlive its action. Several attacks can share the same
   // team hyper, and Maps use actual fighter objects as keys. Preserve all of
   // those identities, including the prototypes of Match and Scene.
@@ -24,7 +24,7 @@
   function checksum(g){
     const state=JSON.stringify(g,(key,v)=>{
       if(['sounds','fx','discoveredAt','shadow','camera','shake','light'].includes(key))return
-      if(key==='def'||key==='m')return v?.id
+      if(key==='def'||key==='m')return v?.heavy?'heavy_'+v.id:v?.id
       if(v instanceof Map)return Array.from(v,([f,c])=>[f.side,f.id,c])
       if(typeof v==='number')return Math.round(v*1e6)
       return v

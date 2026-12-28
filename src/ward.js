@@ -93,7 +93,8 @@
         }
       }
     })
-    S.train(s,w,mod(t*172+338,1720)-123,154,1158,5,.46,true)
+    const metro=S.crossings.railway(t,true)
+    S.train(s,w,metro.x,154,1158,5,.46,true,1,metro.speed)
   }
   // Tube paths in sign units, fitted into the brackets on each storefront.
   const kana={
@@ -537,85 +538,8 @@
     })
   }
 
-  // A tiny live broadcast. The same joint chain reaches to the hand or
-  // boot target, so an extension never separates a glove from its elbow.
-  function puppet(s,t,f,x,y,a,dir,col){
-    const id=f?.id??(dir>0?0:4),second=f?Number.parseInt(f.def.accent.slice(1),16):lemon
-    const color=f?.flash?0xfffdbe:col,stun=f?.stun?1:0,air=f?f.y>0:y<19
-    const kick=a&&(a.m?/k$/.test(a.m.id):dir<0),guard=!!f?.block,down=!!f?.down
-    const action=a?.m?smooth(0,a.m.start,a.t)*smooth(a.m.start+a.m.active+5,a.m.start+a.m.active,a.t):Number(!!a)
-    const beat=sin(5*t+.04*x),lean=stun?-3:guard?-1:2.1*action+.41*beat
-    const sink=(f?.crouch?6:0)+.65*beat+stun
-    const sea=shade(col,.38),heavy=id===2
-    s.group(x,y,0,()=>{
-      const limb=(from,to,joint,c,d,thickness)=>{
-        s.rod(from,joint,thickness,c,SCREEN,'bell')
-        s.dot(...joint,thickness*.81,sea,SCREEN)
-        s.rod(to,joint,thickness,d,SCREEN,'bell')
-      }
-      for(let d of [-1,1]){
-        const lift=kick&&d===1?action:0
-        const foot=[d*(7+lift*12),-2-lift*14-(air&&d===-1?5:0),-d]
-        const knee=[d*(5+lift*6)+1.6,-7+sink*.38-9*lift-(air?3:0),-d]
-        limb([0,-11+sink,-d],foot,knee,sea,color,heavy?3.13:2.16)
-        s.put('pod',foot[0]+1,foot[1],-d,3.68,1.9,2.28,second,SCREEN)
-      }
-      s.group(lean,sink,0,()=>{
-        s.put('pod',0,-12,0,5.1,2.61,3.81,sea,SCREEN)
-        s.put('pod',0,-16,0,heavy?7.3:5.22,6.1,4.3,color,SCREEN)
-        s.put('lozenge',0,-15,-4,4.6,6.4,2,second,SCREEN)
-        s.put('pod',1,-23,0,5.17,5.21,4.27,color,SCREEN)
-        s.put('pod',3,-23,-2,4.41,2.85,3.37,ink,SCREEN)
-        s.cut(4,-23,-5,4.67,1.36,1,ice,LAMP)
-        if(id===0){
-          s.put('prow',5,-21,-3,7,3,3,color,SCREEN)
-          for(let i=0;i<3;i++)s.rod([-1,-26+3*i,0],[-10,-31+4*i+beat,0],3,i===1?red:second,SCREEN,'tip')
-        }else if(id===1){
-          for(let j=0;j<2;j++)s.put('wing',-9,-17+7*j,4,17,7,2,second,SCREEN,0,.53*sin(t*7),.51-j)
-          s.line([[-2,-25,1],[-8,-29,1],[-13,-25+beat,1],[-15,-16+3*beat,1]],1.87,color,SCREEN)
-        }else if(id===2){
-          for(let d of [-1,1])s.cut(d*6,-18,0,8,8,7,color,SCREEN)
-          s.ring(0,-15,-4,3.2,.93,second,SIGN)
-          s.dot(0,-15,-5,1.71,ice,LAMP)
-        }else if(id===3){
-          for(let j=0;j<4;j++)s.ball(j*2.6-7,-26+2*cos(j),1,4.4,4.3,3.1,color,SCREEN)
-          s.ring(-5,-17,4,10.3,1,second,SCREEN)
-          s.ring(-3,-21,-4,2.14,.71,lemon,LAMP)
-        }else if(id===4){
-          for(let d of [-1,1])s.dot(d*4,-27,0,2.6,color,SCREEN)
-          s.put('oval',4,-20,-4,4.1,2.31,1.6,second,SCREEN)
-          s.line([[-4,-12,1],[-13,-9,1],[-18,-13+beat*3,1]],1.73,color,SCREEN)
-          for(let j=0;j<3;j++)s.cut(-4,-15-j*3,-4,4,1.3,1,ink,SCREEN,.41)
-        }else if(id===5){
-          for(let d of [-1,1]){
-            s.rod([-2,-25,0],[-6+d*4,-31,1],3,second,SCREEN,'tip')
-            s.put('diamond',-8+d*5,-13+3*beat,-1,5,9,1,second,SCREEN,0,0,.43*d)
-          }
-          s.ball(-6,-19,2,5,10,3,ink)
-        }else if(id===6){
-          s.rod([0,-21,1],[-5,-33,1],7,color,SCREEN,'tip')
-          s.put('wing',-8,-11,2,16,15,2,color,SCREEN,0,0,-.75+.14*beat)
-          s.ring(3,-23,-4,4.1,.67,second,SCREEN)
-        }else{
-          for(let d of [-1,1]){
-            s.dot(d*4,-26,0,3.49,color,SCREEN)
-            s.dot(d*4+1,-26,-2.26,1.81,lemon,LAMP)
-          }
-          s.line([[-1,-18,1],[-8,-16,1],[-12,-20+beat,1],[-19,-18,1]],1.51,second,SCREEN)
-        }
-        for(let d of [1,-1]){
-          const hit=d===1&&!kick?action:0
-          const hand=[(guard?7:d>0?8:-4)+hit*11,-18+beat+d-hit*1.9-(guard?4:0),d>0?-2:-6]
-          const elbow=[6*d+hit*5,-12+beat-6*hit,hand[2]]
-          limb([d*3,-17,-2],hand,elbow,second,color,heavy?3.04:1.99)
-          s.dot(...hand,heavy?3.83:2.64,second,SCREEN)
-        }
-        if(action>.27)s.light(19,kick?-16:-20,-4,13,8,lemon,.84*action,0,4)
-      })
-    },0,0,down?-1.41:-.23*stun,dir*.86,.86,.86)
-  }
   function broadcast(s,w){
-    const {t,late,scene,g,low}=w
+    const {t,late,low}=w
     const down=S.glide(0,1.94,late,.29),brake=max(0,late-1.52)
     const damp=smooth(0,.39,brake)*Math.exp(-1.83*brake)*(low?.18:1)
     // The shadow reaches the road well before the sign enters the shot.
@@ -642,54 +566,21 @@
       s.cut(0,0,0,191,94,16,ink,METAL)
       s.cut(0,0,-8,181,88,5,tint(0x462044,pink,on),SIGN)
       s.cut(0,0,-11.5,177,84,3.7,0x070726)
-      s.box(0,0,-14,164,73,3,0x36236b,SCREEN)
-      s.box(0,28,-16,164,17,1.3,0x170e47,SCREEN)
-      for(let i=-6;i<=6;i++)s.rod([11*i,20,-17],[14*i,36,-17],.33,pink,SCREEN)
-      for(let i=0;i<3;i++)s.box(0,20+i*6,-17,163,.74,1,blue,SCREEN)
-      s.cut(0,-31,-16.13,164,12,3.41,ink)
-      s.dot(-72,-31,-18,2.31,tint(0x5b1639,red,.5+.5*cos(t*4)),LAMP)
-      s.text('LIVE',-53,-31,-18,7.3,ice)
-      s.text(scene.best?(scene.best===1?'1 HIT':scene.best+' HITS'):'WARD TV',71,-31,-18,7.3,aqua,LAMP,1)
-      for(let j of [0,1]){
-        const f=g.teams?g.point(j):null,d=j===0?-1:1
-        const life=f?max(0,f.hp/f.def.hp):.83+.14*sin(t*1.85+j*3)
-        s.box(40*d,-23,-16.47,71,1.47,2.81,ink)
-        if(life>.002)s.box((75-life*35)*d,-23,-18,70*life,1.41,.81,j?pink:aqua,LAMP)
-      }
-      s.light(-36,0,-17,74,36,aqua,.24*picture)
-      s.light(49,0,-17,68,36,pink,.26*picture)
-      s.illuminate(0,0,-42,221,0x8477ff,.5*picture,.37)
-      if(g.teams){
-        const left=g.point(0),right=g.point(1)
-        const focus=(left.x+right.x)*.5,zoom=min(.29,105/max(1,abs(left.x-right.x)))
-        for(const f of g.cast()){
-          const x=(f.x-focus)*zoom,y=21-min(f.y*.111,14)
-          if(abs(x)>61)continue
-          const col=Number.parseInt(f.def.color.slice(1),16)
-          s.group(0,0,-23,()=>puppet(s,t,f,x,y,f.action,f.dir,col))
-        }
-        for(const shot of g.shots)if(abs((shot.x-focus)*zoom)<75){
-          const x=(shot.x-focus)*zoom,y=21-min(shot.y*.11,41)
-          s.put('oval',x,y,-31,4.7,1.97,1.77,lemon,LAMP)
-          s.glow(x,y,-32,11,lemon,1.)
-        }
-      }else{
-        for(let d of [-1,1]){
-          const u=mod(t+.67*d,2.6)
-          s.group(0,0,-23,()=>puppet(s,t,null,-d*(27+15*cos(t*2.2)),21-(u<.9?14*sin(u*PI/.9):0),u>1.81,d,d>0?aqua:pink))
-        }
-      }
-      // A narrow line of light opens out to reveal the live picture.
-      // Behind it the miniature fighters keep their real poses and timing.
+      // The whole front face is one display plane. The renderer uploads a
+      // 320 x 144 live picture before opaque geometry and reflections.
+      s.box(0,0,-14.6,168,75.6,1.8,0x11102e,SCREEN,0,0,0,1)
+      const glow=[0x73d7ff,0xff8241,0xa5df77][globalThis.Riot.broadcastStyle]||aqua
+      s.illuminate(0,0,-42,221,glow,.5*picture,.37)
+      // A narrow line opens out to reveal the picture as the hoist brakes.
       if(picture<1){
-        const h=34.5*(1-picture)
+        const h=37.8*(1-picture)
         for(let d of [-1,1]){
-          s.box(0,d*(34.5-h*.5),-43,159,h,.61,0x0a0921)
-          s.light(0,d*34.5*picture,-45,93,2.5,ice,.88*on*(1-picture))
+          s.box(0,d*(37.8-h*.5),-17,168,h,.61,0x0a0921)
+          s.light(0,d*37.8*picture,-18,93,2.5,ice,.88*on*(1-picture))
         }
       }
-      const line=mod(t*27,69)-34
-      s.light(0,line,-28,88,3,ice,.21*picture*smooth(34,26,abs(line)))
+      const line=mod(t*27,76)-38
+      s.light(0,line,-18,88,2.4,ice,.15*picture*smooth(38,29,abs(line)))
       for(let j=-1;j<=1;j++){
         s.cut(j*63,45,0,24,8,17,iron,METAL)
         s.cut(j*63,45,-9,19,5.7,2.2,ink,GRATE)
@@ -700,24 +591,24 @@
   }
   function traffic(s,w){
     const {travel,t,low}=w
-    const taxi=866-mod(t*94+412,1208)
-    s.at(taxi,125+12*sin(t*1.64),427,()=>s.group(0,0,0,()=>S.taxi(s,t),0,0,0,-1,1,1),.55,.074*cos(t),0,-.054*cos(t))
-    function drive(x,j=0){
+    const paths=S.crossings,taxi=paths.taxi(t)
+    s.at(taxi.x,taxi.y,taxi.z,()=>s.group(0,0,0,()=>S.taxi(s,t,taxi),0,0,0,-1,1,1),
+      taxi.size,taxi.bank,taxi.yaw,taxi.pitch)
+    function drive(pose,j=0){
+      const {x,z,yaw}=pose
       if(x<=-362||x>=1012)return
-      const z=266+71*j,size=.91-j*.15
+      const size=.91-j*.15
       const light=smooth(-362,-138,x)*smooth(1012,803,x)
       s.at(x,atRoad(w,z)-22.6*size,z,()=>{
-        s.radiance(light,()=>S.car(s,t,j,x,size))
-      },size,0,.049*cos(t))
+        s.radiance(light,()=>S.car(s,t,j,size,pose))
+      },size,0,yaw)
     }
     // No car changes routes mid-pass. The two civilian runs have time
     // to exit before the siren, even on the fastest combat clock.
-    drive(218+316*t)
-    if(!low)drive(1040+(w.age-Riot.crossing[2])*264)
+    drive(paths.drive(218+316*t))
+    if(!low)drive(paths.drive(1040+(w.age-Riot.crossing[2])*264))
     if(travel<0)return
-    const start=mod(travel/w.motion*(low?149:315),2410)-366
-    drive(start)
-    drive(start-267,1)
+    paths.chase(travel,low).forEach(drive)
   }
   S.scenes[2]=(s,w)=>{
     const {t,age,low,reveal,egg}=w
@@ -752,16 +643,17 @@
     })
     traffic(s,w)
     if(alarm>.01){
+      const spots=S.crossings.spots(t)
       for(let d of [-1,1]){
-        const end=320+202*sin(t*1.54+d*1.58),x=320+d*207
+        const end=spots[d>0?1:0],x=320+d*207
         const a=Math.atan((x-end)/324)
         s.at((end+x)*.5,137,328,()=>s.light(0,0,0,78,178/Math.cos(a),d<0?blue:pink,alarm*.67,a,2))
       }
     }
     if(egg>=0&&egg<9.4){
-      const x=egg*108-130-53*smooth(1.19,0,egg)
-      s.at(x,atRoad(w,192)-14.47*1.22,192,
-        ()=>s.radiance(smooth(0,.53,egg)*smooth(9.4,8.62,egg),()=>S.courier(s,t,x)),1.22,0,.12)
+      const bike=S.crossings.delivery(egg)
+      s.at(bike.x,atRoad(w,bike.z)-14.47*1.22,bike.z,
+        ()=>s.radiance(smooth(0,.53,egg)*smooth(9.4,8.62,egg),()=>S.courier(s,t,bike)),1.22,0,bike.yaw)
     }
     if(reveal>0)broadcast(s,w)
     for(let i=0;i<(low?84:412);i++){

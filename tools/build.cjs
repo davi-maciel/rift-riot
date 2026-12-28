@@ -30,7 +30,7 @@ fs.writeFileSync(path.join(root,'assets/orbit/local.js'),'globalThis.RiftSky='+J
 // Only the two transparent combat planes get uploaded to the lighting
 // shaders. Loading those PNGs through data URLs keeps file:// origin-clean.
 const cast=Object.fromEntries(Object.entries(files).filter(([name])=>
-  /^(?:(?:fighters|stances|spirits|travel)\/\w+|effects|signatures)\.png$/.test(name)))
+  /^(?:(?:fighters|stances|spirits|travel)\/\w+|effects|signatures|hypers)\.png$/.test(name)))
 fs.writeFileSync(path.join(root,'assets/cast.js'),'globalThis.RiftCast='+JSON.stringify(cast)+'\n')
 const css=get('style.css').replace(/url\((assets\/[\w/.-]+)\)/g,(_,p)=>'url('+embed(p)+')')
 // Scenery in the game is entirely procedural. The archive keeps its own maps.
@@ -75,7 +75,7 @@ const transit=desk
   .replace('Step <kbd>□','Step <span id="shoulders"><kbd>L1 R1</kbd> Chapter </span><kbd>L2</kbd> Speed <kbd>R2</kbd> Sound <kbd>L3</kbd> Fight <kbd>□')
   .replace('demos/light-replay.js','demos/v11-stages.js')
   .replace('<script src="demos/desk.js"></script>',
-    '<script src="demos/v12-stages.js"></script><script src="demos/transit-events.js"></script><script src="demos/transit-replay.js"></script>')
+    '<script src="demos/v12-stages.js"></script><script src="demos/v15-rules.js"></script><script src="demos/transit-events.js"></script><script src="demos/transit-replay.js"></script>')
 fs.writeFileSync(path.join(root,'demos/transit.html'),transit)
 const viewer=get('demos/models.html').replace(/<!-- Stage sources -->[\s\S]*?<!-- End stage sources -->/,
   ()=>'<!-- Stage sources -->\n'+engine.slice(0,engine.indexOf('<script src="src/load.js"')).replaceAll('src="src/','src="../src/')+'<!-- End stage sources -->')

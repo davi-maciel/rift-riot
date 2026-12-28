@@ -2,8 +2,8 @@
 // stretch of a standard fight. Only controller inputs are recorded, at 60 Hz.
 require('../src/data.js')
 require('../src/engine.js')
-require('../src/bot.js')
-const {Match,Bot,crossing}=globalThis.Riot
+require('../demos/v15-rules.js')
+const {Match,Bot,crossing}=Riot.v15
 // stage, rhythm, measures, teams, seed
 const cards=[
   [4,136,10,[0,3,5],[1,2,4],18],
@@ -68,7 +68,7 @@ function install({fights,frames}){
   a.mode=2;a.watching=false
   function run(rec,frame){
     if(!frame){
-      a.game=new Riot.Match(rec)
+      a.game=new Riot.v15.Match(rec)
       for(let i=0;i<rec.first;i++)a.game.step(...rec.sequence[i])
       a.sound.cut()
     }

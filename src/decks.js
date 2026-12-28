@@ -263,29 +263,6 @@
       }
     }
   }
-  function heatShield(s,w){
-    // Segmented heat shields leave expansion gaps either side of the
-    // central tread. Use inset wedge locks so the surface stays walkable.
-    const steel=0x83727c
-    for(let i=-6;i<=6;i++){
-      const x=108*i
-      s.cut(x,-.51,0,105.7,1.54,73,0x5b4552,DECK)
-      for(const d of [-1,1]){
-        const h=.39+.19*sin(w.t*2.91+d+i*7)+.33*w.params.illumination[0]
-        s.cut(x,-1.11,d*35,101,1.56,3.2,0x633f38,MAT.FOUNDRY)
-        s.box(x,-1.91,d*35,64,.59,.93,0xff7631,LAMP,0,0,0,h)
-        s.cut(x,-1.34,d*53,49,1.47,22,steel,MAT.FOUNDRY)
-        s.cut(x+49*d,-1.08,0,9,1.5,35,0x392a38,MAT.METAL)
-        for(const k of [-1,1]){
-          s.put('bar',x+47*d,-1.86,k*11,2.22,2.22,1.5,bronze,MAT.ALLOY,PI/2)
-          s.cut(x+31*k,-1.13,d*53,12,1.9,20,iron,MAT.METAL,0,-k*.34)
-          s.put('bar',x+31*k,-2.06,d*53,2.49,2.49,2.1,steel,MAT.ALLOY,PI/2)
-        }
-        s.light(x,-4,d*53,31,6,0xff5c12,h*.7)
-      }
-    }
-  }
-
   S.lathe('padBezel',[[-.11,71],[.53,71],[1.2,72],[1.41,75],[1.14,76],[.43,76.6],[.19,76.6]],96).aperture=71
   S.relief('padWing',[[0,0],[41,-17],[22,2],[3,10]],.074,.23)
   S.relief('flushLock',[[-15,-3],[-10,-7],[8,-7],[14,-4],[14,4],[8,7],[-10,7],[-15,3]],.17,.21)
@@ -332,11 +309,10 @@
     s.put('lozenge',0,-1.13,2,14,47,.61,steel,METAL,PI/2)
   }
   function traveling(s,w){
-    const d=w.s,l=d===5,f=d===6,o=d===7,t=w.t
+    const d=w.s,l=d===5,o=d===7,t=w.t
     const top=covers[d],lip=borders[d]
     s.box(0,6,-4,1664,12,288,top,DECK)
     if(l)pressureDeck(s,w)
-    if(f)heatShield(s,w)
     for(const side of [-1,1]){
       const z=side>0?115:-106
       s.cut(0,1,z,1676,7,63,black,METAL)
@@ -347,14 +323,8 @@
       for(let i=-6;i<=6;i++){
         const x=i*108,k=hash(i+32)
         s.cut(x,-3,z,105,2.6,17,0x211d34,GRATE)
-        s.cut(x,-3,z-17*side,104,2.1,9,f?0xd57114:0x524760,f?STRIPE:METAL)
-        if(f){
-          for(let k of [-1,1]){
-            s.cut(x+38*k,-4.86,z,9,3,21,iron,MAT.FOUNDRY)
-            s.put('bar',x+38*k,-6.51,z,2.49,2.49,2.71,bronze,MAT.ALLOY,PI/2)
-            s.box(x+21*k,-4.42,z,19,1.14,2.89,0xff6523,LAMP)
-          }
-        }else{
+        s.cut(x,-3,z-17*side,104,2.1,9,0x524760,METAL)
+        {
           s.cut(x,-4,z,74,1.1,2.83,lip,LAMP)
           s.light(x,-6,z-4,52,3,lip,.36+.18*sin(2.61*t+k*42))
           for(let n of [-1,1]){
@@ -362,8 +332,8 @@
             s.dot(x+n*46,-5,z,1.58,0xd7c593,METAL)
           }
         }
-        if(f||l){
-          const h=f?-1.52:-.5
+        if(l){
+          const h=-.5
           s.box(x,h,side*53,42,2,17,0x171836,GRATE)
           for(let j=-4;j<=4;j++)s.box(x+j*4,h-1.11,side*53,1,1.1,13,lip,LAMP,0,0,0,.87)
         }
@@ -385,7 +355,7 @@
       for(const y of [5,11])s.box(x,y,front-19.5,65,1.6,1.4,lip,LAMP,0,0,0,.82)
       for(let side of [-1,1])s.disc(x+side*46,8,front-19,3.5,3.5,bronze,GOLD)
       if(i%2===0||d===4)continue
-      const r=o?1:f?.8:1.16
+      const r=o?1:1.16
       s.group(x,-4,136,()=>{
         s.cut(0,-1,0,40,9,20,top,METAL)
         s.cut(0,-6,0,26,9,16,iron,METAL)
@@ -404,11 +374,6 @@
             s.cut(17*d,-1,0,4.33,8,14,bronze,GOLD)
           }
         }
-        if(f){
-          s.cut(0,-4,-10,21,5,4,brass,STRIPE)
-          s.cut(0,-14,-2,18,2,12,0x68546a,MAT.FOUNDRY)
-          s.cut(0,-15,-1,11,3,8,black,GRATE)
-        }
         for(const d of [-1,1]){
           s.cut(14*d,-5,0,4,12,16,iron,METAL,.24*d)
           s.dot(13*d,-5,-8,1.31,brass,MAT.ALLOY)
@@ -425,6 +390,7 @@
       if(w.s<4)s.box(0,44,-144,1550,74,29,0x28233d,METAL)
       if(w.s<=3)[skyline,shrine,street,temple][w.s](s,w)
       else{
+        if(w.s===6)return S.galaDeck(s,w)
         traveling(s,w)
         if(w.s===4)express(s,w)
       }

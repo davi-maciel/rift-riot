@@ -14,9 +14,9 @@
       ['platform','Station platform',9,269,295,2.56],
       ['fireworks','Harbor lights',31],
       ['band','Brass section',55.8,355,152,4.31,-1,71],
-      ['comet','Racing monoplane',1.13,515,112,4.65,-1,72,-10,1.04],
-      ['blue','Blue express',20.27,310,223,3.2,-1,257,0,.85],
-      ['pantograph','Roof pickup',21.4,319,204,5,-1,268,0,.9],
+      ['comet','Racing monoplane',1.13,515,112,4.25,-1,72,-10,.69],
+      ['blue','Blue express',20.27,310,223,3.2,-1,257,0,.73],
+      ['pantograph','Roof pickup',21.4,319,204,5,-1,268,0,.6],
       ['ferry','Night ferry',26,378,179,4.04,-1,44]
     ],[
       ['halls','Temple roofs',18,491,96,2.51],
@@ -36,27 +36,27 @@
       ['city','Sector 09',6.22,302,116,1.55],
       ['market','Arcade cabinets',5.78,534,210,2.99],
       ['neon','Lucky cat',6.8,107,86,2.61],
-      ['traffic','High pursuit',54.42,318,225,1.36,-1,311,0,.66],
+      ['traffic','High pursuit',54.31,318,225,1.32,-1,311,0,.39],
       ['delivery','Express courier',29,322,205,2.67,4.2,108],
       ['broadcast','Ward TV',55.18,320,114,2.38],
       ['road','Rain & roadwork',32,313,284,2.3],
       ['power','Blackout',15.27],
       ['cab','Air taxi',27.12,320,125,3.16,-1,-94],
       ['ramen','Noodle bar',8.69,128,206,3.04],
-      ['chase','Police interceptor',54.95,358,226,3.04,-1,315,0,.74],
+      ['chase','Police interceptor',54.95,385,226,3.04,-1,315,0,.42],
       ['regular','Arcade regular',15.27,577,198,5.92,-1,0,0,2.78],
       ['chef','Noodle chef',8.68,86,183,5.8]
     ],[
       ['islands','Sky islands',3.61,227,94,2.02],
       ['basin','Rainbow falls',6,547,162,1.98],
-      ['titan','Awakened guardian',27,197,138,1.64],
+      ['titan','Awakened guardian',27,165,117,1.58],
       ['offering','The offering',55,443,137,1.49],
       ['parrots','Macaws',5.2,330,121,2.30,-1,77],
       ['technician','Field technician',30,329,141,2.39,4.425,0,0,.54],
       ['temple','Inlaid sun seal',20.8,321,299,2.96],
       ['mist','Mist & sunlight',16.2],
-      ['eyes','Guardian optics',22,196,117,2.8],
-      ['fingers','Wrist & knuckles',56.4,477,176,2.49],
+      ['eyes','Guardian optics',22,193,114,2.62],
+      ['fingers','Wrist & knuckles',56.4,448,158,2.49],
       ['wings','Flight feathers',5.82,285,111,4.46,-1,77]
     ],[
       ['mills','Windmill',6.98,363,138,1.78,-1,-57],
@@ -90,26 +90,26 @@
       ['rise','First contact',51.4,307,162,1.06],
       ['crown','Mantle & eyes',56.4,289,117,2.07,-1,9]
     ],[
-      ['works','Blast furnaces',7.2,396,139,1.56],
-      ['transport','Pouring ladle',6.31,267,104,2.28,-1,-90],
-      ['tunnel','Gear train',20.65,320,152,1.37],
-      ['caldera','Eruption',29.6,320,123,1.46],
-      ['forge','Power hammer',51.73,320,139,1.24],
-      ['firebird','Firebird',28,280,124,2.01,5.18,92],
-      ['welder','Welder drone',3.3,315,165,2.36,-1,76],
-      ['plates','Heat shields',9.63,338,304,2.87],
-      ['embers','Ash & embers',25.76],
-      ['threads','Twin screws',54.15,497,126,2.23],
-      ['steel','Impact',51.57,325,191,1.86,-1,0,0,.81],
-      ['engagement','Gear teeth',20.65,336,47,4.51,-1,-405,0,.54]
+      ['canal','Grand canal',4.3,335,144,1.18],
+      ['rower','Gondola',9.55,399,205,3.05,-1,52,0,.98],
+      ['basilica','Rose window',14,549,112,2.96,-1,-29],
+      ['arcade','Bridge vaults',20,320,104,1.64,-1,-355,0,0.72],
+      ['gallery','Opera boxes',26,49,114,3.03],
+      ['murano','Chandelier',28,120,39,4.13],
+      ['orologio','Midnight clock',31,320,106,1.76],
+      ['gondolier','Masked gondolier',28,306,136,2.11,4.37,0,0,1.73],
+      ['ballroom','Marble ballroom',4.55,308,303,2.34],
+      ['pavone','Clockwork peacock',52.2,320,141,1.04,-1,0,0,2.1],
+      ['regalia','Crown and mask',55.5,327,78,3.71],
+      ['ocelli','Peacock eyes',54.2,494,109,3.18]
     ],[
       ['gantry','Launch gantry',4,96,133,2.04],
       ['relay','Relay Seven',16.3,311,142,1.25],
-      ['racers','Racing squadron',53.82,355,127,1.82,-1,123,-8],
+      ['racers','Racing squadron',53.57,327,144,1.62,-1,123,-8,.92],
       ['aurora','Aurora',27.26,314,118,1.76,-1,51],
       ['satellite','Satellite',.75,494.3,113,3.51,-1,31,0,.74],
       ['rocks','Asteroid belt',32,340,103,2.68,-1,-82],
-      ['rescue','Orbital rescue',34.1,324,146,1.91,5.48,-10],
+      ['rescue','Orbital rescue',34.1,324,146,1.82,5.48,-10,0,1.23],
       ['flight-deck','Flight deck',24,315,300,2.81],
       ['horizon','Event horizon',55.6],
       ['pilot','Visitor cockpit',34,323,89,4.43,5.99,0,0,1.24],
@@ -130,27 +130,136 @@
   function track(v,delta,zoom=v.zoom){
     const dt=delta/60,u=v.guest+dt
     let x=v.x+v.vx*dt,y=v.y+v.vy*dt
-    if(v.id==='technician'){
-      const a=1.34*Math.cos(u*2*Math.PI/5.9)
-      x=329-374*Math.sin(a);y=-229+373*Math.cos(a)
+    // Follow the same acceleration, lane changes and banked turns as the
+    // live scenery. A fixed speed crop drifts off a braking car or a diver.
+    if(v.stage===0){
+      const t=(v.tick+delta)/60,c=R.Sets.crossings
+      if(v.id==='trains'||v.id==='blue'||v.id==='pantograph'){
+        x=c.railway(t).x-(v.id==='pantograph'?351:57)
+      }else if(v.id==='comet'){
+        const plane=c.comet(t,0)
+        x=plane.x-5;y=plane.y
+      }else if(v.id==='flight'){
+        const blimp=c.blimps(t-R.crossing[0],u).guest
+        x=blimp.x;y=blimp.y-14
+      }else if(v.id==='ferry'||v.id==='harbor'||v.id==='band'){
+        const boat=c.boat(t,t-R.encoreAt,v.id!=='ferry')
+        x=boat.x+(v.id==='band'?20:0)
+        y=boat.y-(v.id==='ferry'?23:v.id==='band'?51:68)
+      }
+    }else if(v.stage===2){
+      const t=(v.tick+delta)/60,c=R.Sets.crossings
+      if(v.id==='traffic'||v.id==='chase'){
+        const [car,cop]=c.chase(t-R.crossing[2],false)
+        x=v.id==='chase'?cop.x:(car.x+cop.x)*.5
+      }else if(v.id==='delivery'){
+        const bike=c.delivery(u)
+        x=bike.x-2;y=205-bike.shock
+      }else if(v.id==='cab'){
+        const cab=c.taxi(t)
+        x=cab.x;y=cab.y-6
+      }
+    }else if(v.stage===7){
+      const t=(v.tick+delta)/60,c=R.Sets.crossings
+      if(v.id==='satellite'){
+        const sat=c.satellite(t,0)
+        x=sat.x;y=sat.y
+      }else if(v.id==='nozzle'){
+        const ship=c.launch(t,0)
+        x=ship.x-7;y=ship.y
+      }else if(v.id==='aurora'){
+        const ship=c.carrier(t-R.crossing[7],1,0)
+        x=ship.x-5;y=ship.y+3
+      }else if(v.id==='rocks'){
+        const rock=c.rock(12,t,0,1)
+        x=rock.x-32;y=rock.y
+      }else if(v.id==='racers'){
+        const a=c.squadron(t-R.encoreAt,0),b=c.squadron(t-R.encoreAt,1),d=c.squadron(t-R.encoreAt,2)
+        x=(a.x+d.x)/2;y=(a.y+b.y+d.y)/3
+      }else if(v.id==='rescue'||v.id==='pilot'||v.id==='hatch'){
+        const craft=c.rescue(u)
+        x=craft.x;y=craft.y+(v.id==='rescue'?53:v.id==='pilot'?-8:craft.py+10)
+      }
+    }else if(v.id==='technician'){
+      const pose=R.Sets.technicianPose(u),a=pose.a,b=a+pose.lean
+      x=pose.x-344*Math.sin(a)+11*Math.cos(b)-36*Math.sin(b)
+      y=pose.y+344*Math.cos(a)+11*Math.sin(b)+36*Math.cos(b)
     }else if(v.id==='whiskers'||v.id==='dragon'){
-      y=100+(42*Math.sin(u*1.57+.4)-13*Math.sin(3*u))*(v.id==='dragon'?.32:.93)
-    }else if(v.id==='bank')y=102+29*Math.sin(2.2*u)
-    else if(v.id==='calf'){
-      const t=v.tick/60+dt
-      x=(t-19)*62-420-7*Math.cos(t*.71)
-      y=183+27*Math.cos((t-19)*.61-.83)
-    }else if(v.id==='wings')y=119+27*Math.sin((v.tick/60+dt)*1.37+2)
-    else if(v.id==='mantas')y=77+18*Math.cos((v.tick/60+dt)*1.28)
-    else if(v.id==='hatch')y=162+5*Math.sin(2.3*u)-54*R.Sets.smooth(5,7.2,u)
-    else if(v.id==='firebird')y=116+32*Math.cos(u*1.47)
-    else if(v.id==='sub')y=139+Math.sin(u*1.56)*19+40*Math.cos(u*.9)
-    else if(v.id==='teeth'||v.id==='angler'){
-      const a=1.2*(v.tick/60+dt-19.85)
-      y=(v.id==='teeth'?155:137)+21*Math.sin(a)
-    }else if(v.id==='koi'){
+      const [dx,dy]=R.Sets.dragonPath(u)
+      x=dx+(v.id==='dragon'?-73:5)
+      y=v.id==='dragon'?90+(dy-90)*.45:dy
+    }else if(v.stage===4){
+      const p=R.Sets.expressPaths,t=v.tick/60+dt
+      if(v.id==='ace'||v.id==='bank'){
+        const plane=p.ace(u)
+        x=plane.x;y=plane.y
+        if(v.id==='bank'){
+          x-=9*Math.cos(plane.pitch)-7*Math.sin(plane.pitch)
+          y-=9*Math.sin(plane.pitch)+7*Math.cos(plane.pitch)
+        }
+      }else if(v.id==='airship'){
+        const ship=p.ship(t)
+        x=ship.x;y=ship.y+9
+      }else if(v.id==='fleet'){
+        const ship=p.clipper(t-R.encoreAt)
+        x=ship.x;y=ship.y-27
+      }else if(v.id==='calf'||v.id==='pleats'||v.id==='humpbacks'){
+        const whale=p.whale(t-R.crossing[4],v.id==='calf')
+        x=whale.x-6;y=whale.y
+        if(v.id==='humpbacks'){
+          const calf=p.whale(t-R.crossing[4],true)
+          x=(whale.x+calf.x)*.5+7;y=(whale.y+calf.y)*.5
+        }
+      }
+    }else if(v.id==='wings'||v.id==='parrots'){
+      const t=v.tick/60+dt,tail=R.Sets.macawPath(t,2)
+      if(v.id==='wings'){x=tail.x-8;y=tail.y-3}
+      else {
+        const head=R.Sets.macawPath(t,0),blue=R.Sets.macawPath(t,1)
+        x=(head.x+tail.x)/2-7;y=(head.y+tail.y+blue.y)/3-4
+      }
+    }
+    else if(v.stage===5){
+      const p=R.Sets.hadalPaths,t=v.tick/60+dt
+      if(v.id==='mantas'){
+        const ray=p.ray(t)
+        x=ray.x+8;y=ray.y
+      }else if(v.id==='shark'){
+        const fish=p.shark(t)
+        x=fish.x-9;y=fish.y
+      }else if(v.id==='shoals'){
+        const group=p.shoal(t)
+        x=group.x+61;y=group.y
+      }else if(v.id==='jellies'){
+        const jelly=p.jelly(t)
+        x=jelly.x;y=jelly.y+14
+      }else if(v.id==='sub'){
+        const boat=p.sub(u)
+        x=boat.x;y=boat.y
+      }else if(v.id==='teeth'||v.id==='angler'){
+        const a=p.angler(t-R.crossing[5])
+        if(v.id==='teeth'){
+          x=a.x-61*Math.cos(a.pitch)-14*Math.sin(a.pitch)
+          y=a.y+14*Math.cos(a.pitch)-61*Math.sin(a.pitch)
+        }else{x=a.x;y=a.y-12}
+      }
+    }
+    else if(v.stage===6){
+      const gala=R.Sets.regatta,time=v.tick/60+dt
+      if(v.id==='gondolier'){
+        const a=gala.visitState(u)
+        x=a.x+2;y=a.y-25
+      }else if(v.id==='rower'){
+        const a=gala.boatState(time,0)
+        x=a.x;y=a.y-17
+      }else if(v.id==='arcade'){
+        x=gala.cuedX({leg:(time-16)/8},0)
+      }
+    }
+    else if(v.id==='koi'){
       const a=(v.tick/60+dt-48.9)/6.4
-      y=231-4*a*(1-a)*(151+8*Math.sin(8*a))
+      const fish=R.Sets.koiPath(0,a)
+      x=fish.x;y=fish.y+8
     }else if(v.id==='leap'){
       const fox=R.Sets.foxPath(v.tick/60+dt)
       x=320+fox.x*.81;y=146+(141+fox.y)*.81

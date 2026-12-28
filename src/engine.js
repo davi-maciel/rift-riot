@@ -26,6 +26,57 @@
   R.FrameClock=FrameClock
   const toward=(f,side=1)=>f.dir*side>0?B.right:B.left
   const signX=bits=>Number(!!(bits&B.right))-Number(!!(bits&B.left))
+  // Numpad notation always faces the opponent. This builds the same button
+  // sequence for the viewer, lessons and CPU that the live buffer recognizes.
+  const pairs={P:B.lp|B.hp,K:B.lk|B.hk}
+  const directions=[0,B.down|B.left,B.down,B.down|B.right,B.left,0,B.right,B.up|B.left,B.up,B.up|B.right]
+  function motionSequence(code,heavy=false,dir=1){
+    const suffix=code.match(/[PK]+$/)[0]
+    let digits=code.slice(0,-suffix.length)
+    const bits=suffix.length===2?pairs[suffix[0]]:suffix==='K'?heavy?B.hk:B.lk:heavy?B.hp:B.lp
+    const orient=n=>directions[dir===1?+n:+n+2*(1-(n-1)%3)]
+    const result=[]
+    if(digits[0]==='['){
+      // Charge back from a crouch to keep the chosen spacing.
+      for(let i=0;i<R.chargeFrames;i++)result.push(orient(digits[1])|B.down)
+      digits=digits.slice(3)
+    }
+    if(digits==='22')digits='252'
+    for(const digit of digits)result.push(orient(digit))
+    result[result.length-1]|=bits
+    return result
+  }
+  R.motionSequence=motionSequence
+  // A neutral gap of up to three frames is legal for keyboard rolls. No
+  // directions are discarded in the middle of a half circle or reversal.
+  function readMotion(t,f,family,now){
+    const history=t.history,kit=f.def.inputs,latest=history.at(-1)
+    let end=history.length-1
+    if(latest.input===5&&now-latest.at<=3)end--
+    if(end<0||now-history[end].at>7)return
+    const dir=history[end].input
+    const test=prefix=>kit[prefix+family]
+    if(dir===6&&now<=t.backCharge&&test('[4]6'))return test('[4]6')
+    if(dir>=7&&now<=t.lowCharge&&test('[2]8'))return test('[2]8')
+    if(dir===2&&end>=2&&history[end-1].input===5&&history[end-2].input===2&&
+      now-history[end-2].at<=15&&test('22'))return test('22')
+    let s=''
+    // A held first direction counts right up to the release. The attack
+    // still needs a fresh ending direction, checked above. An old crouch
+    // therefore cannot retrigger on its own.
+    for(let j=end;j>=0&&(j===end||now-history[j+1].at<=18);j--){
+      const d=history[j].input
+      if(d===5&&history[j+1]?.at-history[j].at<=3)continue
+      s=d+s
+    }
+    if(/41?23?6$/.test(s)&&test('41236'))return test('41236')
+    if(/63?21?4$/.test(s)&&test('63214'))return test('63214')
+    // An uppercut ends on the diagonal. Walking forward into a complete
+    // quarter circle must still produce a projectile.
+    if(/63?23$/.test(s)&&test('623'))return test('623')
+    if(/23?6$/.test(s))return test('236')
+    if(/21?4$/.test(s))return test('214')
+  }
   const gravity=.5, width=960, ceiling=252
   // Ease toward the projected apex, using the 119px open landing cel plus
   // a small margin. Don't feed discrete cel changes back into the camera.
@@ -38,7 +89,7 @@
     const def=fighters[id]
     return {def,id,side,x,assist:assist||def.assist,dir:side?-1:1,hp:def.hp,red:def.hp,trail:def.hp,cool:0,
       role:'bench',y:0,vx:0,vy:0,action:null,stun:0,block:0,fall:false,down:0,
-      flash:0,inv:0,walk:0,stride:0,planted:true,stepAt:-60,crouch:false,jumps:0,superJump:false,wallSpring:false,ice:0,airdash:0,dash:0,enter:0,flight:null,invThrow:0,
+      flash:0,inv:0,walk:0,stride:0,planted:true,stepAt:-60,crouch:false,jumps:0,superJump:false,wallSpring:false,rose:false,ice:0,airdash:0,dash:0,enter:0,flight:null,invThrow:0,
       shadow:[],hurt:0,lock:0,bounce:false,exit:0,home:0}
   }
   function team(ids,side,assists){
@@ -46,7 +97,8 @@
     units[0].role='point'
     return {units,side,meter:1,buttons:0,old:0,queue:[],history:[],combo:0,airHits:0,damage:0,best:0,
       recent:0,readout:0,comboTime:0,call:'',callTime:0,tagLock:0,assistLock:0,
-      lastMove:null,route:[],lead:ids[0],up:0,downAt:-100,high:false,inputLog:[],throwAt:-100,resetUsed:false}
+      lastMove:null,route:[],lead:ids[0],up:0,downAt:-100,high:false,inputLog:[],throwAt:-100,resetUsed:false,launched:false,
+      backSince:null,lowSince:null,backCharge:-1,lowCharge:-1,pair:null}
   }
   function makeAction(m){
     return {m,t:0,hit:false,confirmed:false,armor:m.armor||0,contacts:new Map(),target:null}
@@ -73,13 +125,40 @@
     if(!active(a))return
     const m=a.m
     if(m.projectile||m.counter&&!a.reversal)return
-    const reach=(m.reach+(f.def.scale-1)*(m.throw?10:58))
+    const reach=(m.reach+(f.def.scale-1)*(m.throw?10:58)),age=a.t-m.start
     let left=-8,right=reach,lo=f.y+m.low,hi=f.y+m.high
-    if(m.type==='beam'){left=0;right=700}
-    if(m.target)return {x:a.target,y:hi/2,w:m.type?84:50,h:hi/2}
-    if(m.pillar||m.type==='spin')left=-right
+    // Ranges are in world units. Pixel art, replay, debug boxes, and both
+    // local and remote defenders see the same moving fronts and safe lanes.
+    const field=(x,w,top,base=0)=>({x,w,y:(base+top)/2,h:(top-base)/2})
+    switch(m.type){
+      case 'beam':left=0;right=700;break
+      case 'meteor':return field(a.target,age>43?115:72,356)
+      case 'caldera':return field(f.x,640,54)
+      case 'prism':return field(width/2,width/2,age%20<10?173:321,age%20<10?0:52)
+      case 'mirror':return field(f.x,a.reversal?614:161,a.reversal?343:152)
+      case 'anvil':return field(a.target,age>21?120:87,342)
+      case 'anthem':right=Math.min(670,117+age*25);lo=f.y+7;break
+      case 'encore':return field(a.target,114,182)
+      case 'pack':right=Math.min(675,118+age*21);break
+      case 'dragon':right=Math.min(683,139+age*27);break
+      case 'lotus':return field(a.target,76+age*2,Math.min(292,60+age*6))
+      case 'reaper':right=Math.min(633,254+age*34);lo=0;break
+      case 'gate':return field(a.target,Math.max(88,227-age*3),317)
+      case 'bubble':{
+        const {center,radius}=bubble(f,a)
+        return field(center,radius,86+radius,Math.max(0,86-radius))
+      }
+    }
+    if(m.target)return field(a.target,m.zone||(m.type?84:50),m.high)
+    if(m.pillar||m.sweep||m.type==='spin')left=-right
     return {x:f.x+f.dir*(left+right)/2,y:(lo+hi)/2,w:(right-left)/2,h:(hi-lo)/2}
   }
+  function bubble(f,a){
+    const t=Math.max(0,a.t-a.m.start)
+    return {center:clamp(f.x+f.dir*(111+Math.min(t,31)*5),32,width-32),
+      radius:Math.min(411,47+t*3+Math.max(0,t-41)*10)}
+  }
+  R.bubble=bubble
   const touch=(a,b)=>a&&b&&Math.abs(a.x-b.x)<=a.w+b.w&&Math.abs(a.y-b.y)<=a.h+b.h
   // The scenery follows simulation time, including hit stop. It never reads
   // the match RNG. Big exchanges bring the next location closer, smoothly.
@@ -159,7 +238,7 @@
       this.clock=99*60
       this.frame=0;this.tick=0;this.intro=skip||training?0:102
       this.freeze=0;this.cinema=null;this.ko=0;this.winner=null;this.done=false
-      this.shots=[];this.fx=[];this.sounds=[]
+      this.shots=[];this.fx=[];this.sounds=[];this.clinch=null
       this.shake=0;this.light=0;this.first=true
       this.camera={x:480,track:480,y:0,zoom:1}
     }
@@ -188,24 +267,50 @@
         t.inputLog.unshift({b,at:this.tick})
         t.inputLog.length=Math.min(7,t.inputLog.length)
       }
-      const down=!!(b&B.down),input=dir*f.dir+(down?5:0)
-      const hist=t.history.filter(e=>this.frame-e.at<19)
+      const down=!!(b&B.down),input=5+dir*f.dir+(down?-3:b&B.up?3:0)
+      const now=this.frame,hist=t.history.filter((_,i,h)=>i===h.length-1||now-h[i+1].at<25)
       const last=hist[hist.length-1]
       if(!last||input!==last.input)hist.push({input,at:this.frame})
       t.history=hist
+      // Keep both charges during down-back. Count simulation frames so
+      // hyper pauses and hit stop never grant a free charge.
+      if(dir*f.dir===-1)t.backSince??=now
+      else if(t.backSince!==null){
+        if(now-t.backSince>=R.chargeFrames)t.backCharge=now+8
+        t.backSince=null
+      }
+      if(down)t.lowSince??=now
+      else if(t.lowSince!==null){
+        if(now-t.lowSince>=R.chargeFrames)t.lowCharge=now+8
+        t.lowSince=null
+      }
       const add=(key,ttl=9)=>t.queue.push({key,b,ttl})
       if(standing(f)&&down&&!this.cinema&&!locked(f))t.downAt=this.frame
       if(press&B.up){
         t.up=10;t.high=standing(f)&&!down&&this.frame-t.downAt<=8
       }
-      // Chords coexist with the single-button actions on a pad or touch UI.
-      if((press&(B.lp|B.hp))&&(b&B.lp)&&(b&B.hp)){
-        t.queue=t.queue.filter(q=>q.key!=='lp'&&q.key!=='hp')
-        add('dash',7);return
+      // Resolve rolls before dash. A punch pair after a quarter circle
+      // means a super. Staggered face buttons get one frame of leniency.
+      const family=press&pairs.P?'P':press&pairs.K?'K':null
+      const both=family&&(b&pairs[family])===pairs[family]
+      const chord=both&&t.pair?.family===family?t.pair.id:null
+      if(t.pair){
+        if(!chord)t.queue.push(t.pair.req)
+        t.pair=null
+      }
+      const motion=(id,heavy=false)=>({key:'motion',b,id,heavy,ttl:moves[id].cost?13:11})
+      if(both){
+        const id=chord||readMotion(t,f,family+family,now)
+        t.queue=t.queue.filter(q=>q.key!=='lp'&&q.key!=='hp'&&q.key!=='lk'&&q.key!=='hk')
+        if(id){
+          t.queue.push(motion(id));t.history=[]
+        }else if(family==='P')add('dash',7)
+        else if(standing(f)){t.up=10;t.high=true}
+        return
       }
       if((press&(B.lp|B.lk))===(B.lp|B.lk)){add('tag1');return}
       if((press&(B.hp|B.hk))===(B.hp|B.hk)){add('tag2');return}
-      if(dir&&dir!==old&&hist.slice(-3,-2).some(e=>e.input===input&&this.frame-e.at<12)&&!down&&last?.input===0)add('dash',5)
+      if(dir&&dir!==old&&hist.slice(-3,-2).some(e=>e.input===input&&now-e.at<12)&&!down&&last?.input===5)add('dash',5)
       if(press&B.dash)add('dash',6)
       if(press&(B.a1|B.a2)){
         if((b&B.a1)&&(b&B.a2)){
@@ -213,27 +318,18 @@
           add(down&&!f.stun?'hyper':'both')
         }else add(press&B.a1?'a1':'a2')
       }
-      // Accept a rolled direction or a short keyboard gap. A stale crouch,
-      // reversal or long neutral pause must not turn a normal into a special.
-      const side=dir*f.dir
-      let qcf=false,qcb=false
-      if(side&&!down&&press&(B.lp|B.lk|B.hp|B.hk)){
-        let i=hist.length-2
-        if(hist[i]?.input===0&&hist[i+1].at-hist[i].at<=3)i--
-        if(hist[i]?.input===5+side)i--
-        if(hist[i]?.input===5&&this.frame-hist.at(-1).at<=7){
-          qcf=side===1;qcb=side===-1
-        }
-      }
       if(press&B.hyper)add('hyper',13)
       else if(press&B.grab){add('grab');t.throwAt=this.frame}
       else if(press&B.skill)add('skill',11)
       else for(const key of ['hp','hk','lp','lk']){
         if(!(press&B[key]))continue
-        if(qcf||qcb){
-          add((qcf?'qf':'qb')+(key.endsWith('k')?'K':'P'),10)
-          t.history=[]
-        }else add(key)
+        const id=readMotion(t,f,family,now)
+        const req=id?motion(id,key[0]==='h'):{key,b,ttl:9}
+        if(id==='booster')t.up=0
+        if(id){t.backCharge=t.lowCharge=-1}
+        const hyper=readMotion(t,f,family+family,now)
+        if(hyper)t.pair={req,family,id:hyper}
+        else t.queue.push(req)
         break
       }
       if(t.queue.length>6)t.queue.shift()
@@ -242,17 +338,27 @@
       const {key,b}=req,def=f.def,low=b&B.down
       if(key==='grab')return f.y>0?moves.airgrab:moves.grab
       if(key==='both')return moves.snap
-      if(key==='hyper')return moves[low&&this.teams[f.side].units.filter(live).length>1?'trinity':def.hyper]
+      if(key==='motion'){
+        // A buffered action belongs to the fighter who entered it. A tag
+        // during hit stop can change the lead before this request is due.
+        if(!def.skills.includes(req.id)&&!def.hypers.includes(req.id))return
+        return req.heavy?R.heavies[req.id]:moves[req.id]
+      }
+      if(key==='hyper')return moves[low&&this.teams[f.side].units.filter(live).length>1?'trinity':
+        def.hypers[low?0:b&toward(f)?1:b&toward(f,-1)?2:0]]
       if(key==='skill')return moves[def.skills[low?2:b&toward(f)?1:b&toward(f,-1)?3:0]]
       if(key==='hp'&&b&toward(f)&&!low&&!f.y)return moves[def.command]
-      if(key[0]==='q')return moves[def.skills[['qfP','qfK','qbP','qbK'].indexOf(key)]]
       const prefix=f.y>0?'a':low?'c':''
       const medium=f.action?.hit&&f.action.m.id===prefix+key&&(key==='lp'||key==='lk')
       return def.normals[prefix+(medium?'m'+key[1]:key)]
     }
     canStart(t,f,m){
       if(!m||locked(f)||m.cost&&t.meter<(m.id==='trinity'?t.units.filter(live).length:m.cost))return false
-      if((m.throw&&!m.airThrow||m.pillar||m.leap||m.counter)&&f.y>0)return false
+      if(m.airOnly&&!f.y)return false
+      // An aerial chain can end in a rising special. It cannot reset its
+      // own climb at the ceiling, even when an assist prolongs hit stop.
+      if(m.rise&&f.rose&&f.y>0)return false
+      if((m.throw&&!m.airThrow||m.pillar||m.leap||m.counter||m.grounded)&&f.y>0)return false
       if(m.snap&&(t.meter<1||!this.teams[1-t.side].units.slice(1).some(u=>live(u)&&u.role==='bench')))return false
       if(m.cost===3&&t.units.some(u=>live(u)&&u!==f&&u.role!=='bench'))return false
       const a=f.action
@@ -273,6 +379,8 @@
       if(m.snap)this.meter(t,-1)
       if(m.inv)f.inv=Math.max(f.inv,m.inv)
       if(m.target)a.target=f.x+f.dir*clamp((o.x-f.x)*f.dir,45,m.target)
+      if(m.type==='pinball'){a.base=f.y;a.origin=f.x}
+      if(m.phase)f.inv=Math.max(f.inv,m.phase+m.start)
       if(f.role==='point'){
         t.lastMove=m;t.history=[]
         if(!t.combo){t.route=[];t.lead=f.id}
@@ -281,7 +389,7 @@
       if(m.cost){
         this.meter(t,-(m.id==='trinity'?t.units.filter(live).length:m.cost))
         this.cinema={side:f.side,id:f.id,m,left:m.cost===3?57:36}
-        this.sound(m.cost===3?'team':'hyper',f)
+        this.sound(m.cost===3?'team':'hyper',f,{move:m.id})
         this.light=5
         f.vy=0;f.vx=0
         if(m.cost===3)this.ensemble(t,f)
@@ -421,9 +529,12 @@
         this.effect('ring',f.x,f.y+67,'#fffbde',f.dir,20,3)
         this.sound('burst',f);this.call(t,'Burst!');this.freeze=6;this.shake=8;return
       }
-      if(f.block&&t.queue.some(q=>q.key==='dash')){
-        const o=this.foe(f)
-        o.vx=f.dir*14;f.block=3;f.inv=9;t.queue=[]
+      // One push per block. The three recovery ticks of the push itself
+      // aren't another block, and the shock cannot move a distant shooter.
+      if(f.block&&!f.inv&&t.queue.some(q=>q.key==='dash')){
+        for(const o of this.cast())if(o.side!==t.side&&!o.flight&&Math.abs(o.x-f.x)<182)
+          o.vx=(o.x>=f.x?1:-1)*14
+        f.block=3;f.inv=9;t.queue=[]
         this.call(t,'Push block!');this.sound('push',f)
         this.effect('guard',f.x+f.dir*36,f.y+72,'#7dfeff',f.dir,18,2)
         return
@@ -523,12 +634,18 @@
     }
     fire(f,a){
       const m=a.m
-      const shot={...makeAction(m),f,dir:f.dir,x:f.x+f.dir*52,y:f.y+(m.style==='disc'?62:69),
+      const shot={...makeAction(m),f,dir:f.dir,x:clamp(f.x+f.dir*(m.offset||52),8,width-8),y:f.y+(m.altitude??(m.style==='disc'?62:69)),
         life:m.lifetime||123,age:0,dead:false,vx:m.speed*f.dir,source:a,w:m.radius,h:m.radius}
       if(m.skip){shot.vy=-3.4;shot.gravity=.23}
       if(m.spread)shot.vy=[0,1.2,-1.2][(a.t-m.start)/m.interval]||0
+      if(m.angle){
+        shot.vy=m.angle+(m.fan||0)*((a.t-m.start)/m.interval-(m.volley-1)*.5||0)
+        shot.gravity=m.gravity
+      }
+      // Only one waiting snare per caster can be armed at a time.
+      if(m.arm)for(const s of this.shots)if(s.m.id===m.id&&s.f===f)s.dead=true
       this.shots.push(shot)
-      this.sound('technique',f,{move:m.id,volley:Math.max(0,(a.t-m.start)/m.interval)})
+      this.sound('technique',f,{move:m.id,heavy:!!m.heavy,volley:Math.max(0,(a.t-m.start)/m.interval)})
     }
     act(f){
       const a=f.action,m=a.m,age=++a.t-m.start,o=this.foe(f)
@@ -541,6 +658,19 @@
       if(a.t<0)return
       if(age>=0&&age<m.active){
         if(m.type==='thunder')a.target+=clamp(o.x-a.target,-3,3)
+        if(m.type==='meteor'&&age%m.interval===5)a.target+=clamp(o.x-a.target,-74,74)
+        if(m.type==='encore')a.target+=clamp(o.x-a.target,-1.8,1.8)
+        if(m.type==='gate'&&!o.down&&!o.inv&&Math.abs(o.x-a.target)<248)
+          o.x+=clamp((a.target-o.x)*.13,-6,6)
+        if(m.type==='pinball'&&a.confirmed){
+          // Seven rebounds. Travel through the intervening arc rather than
+          // disappearing at one side and reappearing at the other.
+          const k=(age-a.first)%9
+          const arc=clamp(k*(9-k)*6,0,125)
+          f.y=clamp(o.y+arc,0,ceiling)
+          if(k===5&&o.x>109&&o.x<width-109)f.dir*=-1
+          f.x=clamp(o.x-f.dir*(58+arc*.43),32,width-32)
+        }
         if(m.type==='vortex'&&!o.inv&&!o.down&&Math.abs(o.x-a.target)<180){
           o.x+=clamp((a.target-o.x)*.09,-4,4)
         }
@@ -559,11 +689,12 @@
       if(age===0){
         if(m.warp){
           this.effect(f.id===1?'frost':'phase',f.x,f.y+61,f.def.color,f.dir,17)
-          f.x=clamp(o.x+f.dir*58,34,width-34);f.dir=o.x>=f.x?1:-1
+          f.x=clamp(o.x+f.dir*(m.warpGap||58),34,width-34);f.dir=o.x>=f.x?1:-1
         }
-        if(m.rise)f.vy=m.rise
+        if(m.rise){f.vy=m.rise;f.rose=true}
+        if(m.dive)f.vy=-m.dive
         if(!m.projectile){
-          if(m.style||m.id===f.def.command)this.sound('technique',f,{move:m.id,group:!!a.group})
+          if(m.style||m.id===f.def.command)this.sound('technique',f,{move:m.id,heavy:!!m.heavy,group:!!a.group})
           else this.sound(m.rank>=3?'swingHeavy':'swing',f,{kick:m.id.endsWith('k')})
         }
         if(m.rank>=5)this.effect('dust',f.x,f.y,f.def.color,-f.dir,15,1.35)
@@ -571,7 +702,10 @@
       if(m.projectile&&age>=0&&age%m.interval===0&&age/m.interval<(m.volley||1))this.fire(f,a)
       if(active(a)&&m.drive){
         const dist=(o.x-f.x)*f.dir
-        if(a.group){
+        if(m.type==='pinball'&&a.confirmed)f.vx=0
+        else if(m.phase&&age<m.phase)f.vx=f.dir*m.drive
+        else if(m.phase&&age===m.phase){f.dir=f.x<o.x?1:-1;f.vx=0}
+        else if(a.group){
           const stop=a.stop
           f.vx=f.dir*clamp(dist-stop,0,m.drive)
         }else f.vx=f.dir*(dist>64?Math.min(m.drive,dist-54):dist<0?m.drive:Math.min(m.drive,1.4))
@@ -628,8 +762,13 @@
         if(f.y>=ceiling){f.y=ceiling;f.vy=Math.min(0,f.vy)}
         if(f.y<=0){
           f.y=f.vy=f.airdash=f.jumps=f.dash=0
-          f.superJump=f.wallSpring=false
+          f.superJump=f.wallSpring=f.rose=false
           this.effect('dust',f.x,0,'#fff1dd',-f.dir,15,f.fall?1.65:.75)
+          if(f.action?.m.dive){
+            const a=f.action
+            // Resolve the landing slice before starting the recovery.
+            a.t=a.m.start+a.m.active-1;f.vx*=.35
+          }
           if(f.fall||!live(f)){
             f.down=live(f)?23:160;f.stun=0;f.fall=f.bounce=false
             f.vx=0;this.shake=4;this.sound('land',f,{hard:true})
@@ -647,7 +786,15 @@
         if(s.vy!==undefined){
           s.y+=s.vy;s.vy-=s.gravity||0
           if(s.m.skip&&s.y<s.h){s.y=s.h;s.vy=4.2}
-          if(s.y<0)s.dead=true
+          if(s.m.groundBurst&&s.y<=s.h){
+            s.y=25;s.vy=undefined;s.vx=0;s.w=91;s.h=45;s.burst=s.age
+            s.life=18;this.effect('ring',s.x,s.y,s.f.def.color,s.dir,17,1.5)
+          }else if(s.y<0)s.dead=true
+        }
+        const wall=this.foe(s.f)
+        if(wall.action?.m.barrier&&active(wall.action)&&touch(attackbox(wall),s)){
+          s.dead=true;this.sound('reflect',wall)
+          this.effect('guard',s.x,s.y,wall.def.accent,wall.dir,14,1.7)
         }
         if(s.m.returning&&s.age===35){s.vx*=-1;s.dir*=-1;s.contacts.clear()}
         if(--s.life<=0||s.x<0||s.x>width||s.m.returning&&s.age>76)s.dead=true
@@ -659,17 +806,58 @@
         }
       }
     }
+    // Summit Drop binds the two bodies to a single arc. Other actions
+    // and projectiles pause as during a super flash. Pay out the damage,
+    // final sound, KO and camera shake only when the slam hits the deck.
+    suplex(){
+      const r=this.clinch,f=this.point(r.side),v=this.foe(f),a=f.action
+      const age=++r.age,u=clamp((age-5)/35,0,1)
+      const arc=u<.61?1-(1-u/.61)**2:1-((u-.61)/.39)**2
+      const cx=r.start+(r.end-r.start)*u,turn=clamp((age-15)/15,0,1)
+      const h=arc*180,dx=(1-2*turn)*r.dir
+      f.dir=turn<.5?r.dir:-r.dir;v.dir=-f.dir
+      const x0=clamp(cx-31*dx,32,width-32)
+      f.x=x0;v.x=clamp(cx+31*dx,32,width-32)
+      f.y=h;v.y=h+Math.min(age/7,1)*(1-Math.max(0,(age-27)/13))*(29+48*(1-4*(turn-.5)**2))
+      a.slam=age
+      if(age<40)return
+      this.clinch=null;v.stun=0
+      this.contact(f,a,v,{x:v.x,y:18},false)
+      this.shake=12;this.freeze=Math.max(8,this.freeze)
+      this.effect('dust',v.x,0,'#bbf6ff',r.dir,24,3)
+      this.effect('ring',v.x,32,f.def.accent,r.dir,17,2.8)
+      this.checkKO()
+    }
     contact(f,a,v,box,shot){
+      if(this.clinch)return
       const m=a.m,tc=this.teams[f.side],tv=this.teams[v.side]
       const info=a.contacts.get(v)||{count:0,last:-100}
       if(info.count>=m.hits||a.t-info.last<m.interval)return
       if(!live(v)||v.inv||v.down||v.role==='exit'||v.flight)return
       if(m.throw&&(v.stun||v.block||v.invThrow||!!v.y!==!!m.airThrow||v.role!=='point'))return
+      if(m.type==='summit'&&!a.slam){
+        if(a!==f.action)return
+        this.clinch={side:f.side,start:(f.x+v.x)*.5,end:clamp(f.x-f.dir*164,98,width-98),dir:f.dir,age:0}
+        f.vx=f.vy=v.vx=v.vy=v.dash=0;v.stun=1;v.action=null
+        a.slam=0;this.freeze=5
+        this.sound('flurry',v,{move:m.id,hit:1,last:false})
+        this.effect('hit',v.x-f.dir*22,72,f.def.accent,f.dir,11)
+        for(const team of this.teams){team.pair=null;team.queue=[];team.up=0}
+        return
+      }
       info.count++;info.last=a.t;a.contacts.set(v,info)
       const isLast=info.count===m.hits, dir=shot?a.dir:f.dir
       if(shot&&isLast&&!m.returning)a.dead=true
       else if(shot&&!isLast)a.vx*=.24
       const dist=Math.abs(f.x-v.x),p=v.role==='point',t=tv.buttons
+      if(v.action?.m.parry&&v.action.t<v.action.m.start&&!m.cost&&!m.throw){
+        const guard=v.action
+        guard.reversal=true;guard.t=guard.m.start-1;v.inv=32;this.freeze=8
+        if(shot)a.dead=true
+        this.call(tv,'Perfect mirror!',48);this.sound('reflect',v)
+        this.effect('frost',v.x,v.y+60,v.def.color,v.dir,21)
+        return
+      }
       const deflect=v.action?.m.counter&&active(v.action)&&!v.action.reversal&&!m.cost&&!m.throw
       if(deflect){
         v.action.reversal=true;v.action.t=v.action.m.start;v.inv=18
@@ -680,7 +868,9 @@
       const blockable=!m.throw&&!v.stun&&!v.fall&&!v.action&&!v.dash&&!v.enter&&p
       const high=m.guard==='high'||m.rank<5&&m.id.startsWith('a')
       const crouch=!!(t&B.down)&&!v.y
-      const back=shot?dir:f.x<=v.x?1:-1
+      // Hold away from the source of the pressure. A returning projectile
+      // must not become an unblockable sandwich with the next one.
+      const back=f.x<=v.x?1:-1
       const guarded=blockable&&signX(t)===back&&(m.guard==='low'?crouch:!high||!crouch)
       const x=v.x-dir*15,y=clamp(box.y,v.y+17,v.y+v.def.height*.82)
       const big=m.rank>=3
@@ -697,18 +887,27 @@
         if(m.rank>=5)v.hp=Math.max(1,v.hp-Math.floor(m.damage*.15))
         this.effect('guard',x,y,'#5feaff',-dir,14,big?1.25:.89)
         this.sound('guard',v,{heavy:big,rapid:!isLast});this.meter(tv,.045);this.meter(tc,m.cost?0:.035)
-        if(!shot&&dist<68)f.vx=-dir*3
+        // When a wall absorbs the defender's travel, return the missing
+        // pushback to the attacker. A blocked light string loses contact.
+        if(!shot){
+          const room=dir>0?width-32-v.x:v.x-32
+          if(m.rank<5&&room<20)f.vx=-dir*(9-room*.3)
+          else if(dist<68)f.vx=-dir*3
+        }
         return
       }
-      if(v.action?.armor>0&&!m.throw&&!m.cost&&v.hp>m.damage){
+      // A missed armored strike has the same punish window as any other
+      // move. Leftover charges protect startup and the last active tick.
+      if(v.action?.armor>0&&v.action.t<v.action.m.start+v.action.m.active&&!m.throw&&!m.cost&&v.hp>m.damage){
         v.action.armor--;v.hp-=Math.ceil(m.damage*.45)
         this.call(tv,'Armor!');this.sound('armor',v);v.flash=4
         this.effect('ring',x,y,'#ffeb74');return
       }
       a.confirmed=true
+      if(m.type==='pinball')a.first??=a.t-m.start
       if(shot)a.source.confirmed=true
       const scale=Math.max(m.cost?.52:.31,1-.059*tc.combo)
-      const damage=Math.round(m.damage*scale*f.def.power*(a.group?.72:f.role==='assist'?.76:1))
+      const damage=Math.round(m.damage*scale*f.def.power*(a.group?.72:f.role==='assist'?.76:m.parry&&a.reversal?1.32:1))
       if(p){
         // Count the first confirmed hit of each move, including projectiles.
         // Whiffs, guards and subsequent hits of a flurry don't advance a lesson.
@@ -745,7 +944,15 @@
         return b!==a&&b?.group===a.group&&b.t<b.m.start+b.m.active&&
           (b.contacts.get(v)?.count||0)<b.m.hits
       })
-      if(m.iceLock){
+      const exhausted=!m.cost&&v.fall&&(m.launch||m.knock||m.spike||m.bounce)&&!m.throw
+      if(exhausted||m.launch&&tc.launched&&p){
+        // Air recovery belongs to the defender, including an assist that
+        // got caught too. A spent knockdown can't be relaunched just
+        // because the attacker landed first. Meter still buys a finisher.
+        v.vy=4;v.vx=dir*6;v.stun=7;v.inv=22;v.ice=0;v.bounce=v.fall=false
+        if(p)this.call(tv,'Air recovery!',32)
+        this.effect('ring',v.x,v.y+55,v.def.accent,dir,14,1.25)
+      }else if(m.iceLock){
         v.vy=0;v.vx=0;v.stun=27
       }else if(a.group&&(!isLast||linking)){
         v.vy=v.y>0?.8:0;v.vx=dir*.19;v.stun=Math.max(17,v.stun);v.fall=v.bounce=false
@@ -753,17 +960,29 @@
         v.vy=m.rise?f.vy+.8:v.y>0?1.3:0
         v.vx=dir*(m.drive?.95:.42)
         if(m.drive&&v.y>0)v.vy=1.65
+        if(m.type==='rail'&&!v.y)v.vx=dir*10
+        if(m.type==='prism'||m.type==='mirror'){v.ice=8;v.vx=0}
+        if(m.type==='bubble')v.vx=dir*2.6
+        if(m.type==='pinball')v.vx=v.vy=0
+        if(m.hop){v.vy=5;f.vy=4}
       }else if(air&&!m.spike){
-        v.vy=3.45;v.vx=dir*m.push
-        f.vy=2.9;f.vx=dir*1.75;v.stun=22
+        // Three rising air normals can carry into a spike or super.
+        // Gravity and hitstun decay then win, even if both fighters are
+        // pinned to the wall. Repeated jabs cannot float the pair forever.
+        const decay=clamp(tc.airHits-3,0,5)
+        v.vy=3.45-decay*.96;v.vx=dir*m.push
+        f.vy=2.9-decay*1.15;f.vx=dir*1.75;v.stun=Math.max(7,22-decay*4)
       }else{
         v.vx=dir*m.push
         v.vy=m.spike?-11:m.lift||(v.y>0?3.2:0)
-        if(m.launch)v.stun=44
+        if(m.launch){
+          v.stun=44
+          if(p)tc.launched=true
+        }
         if(m.knock||m.spike){v.fall=true;v.stun=58}
         if(m.bounce)v.bounce=true
       }
-      if(m.throw){
+      if(m.throw&&m.type!=='summit'){
         // The side switch is resolved on contact. Remember the catch point
         // for the overhead arc that plays during the seven ticks of hit stop.
         a.toss={tick:this.tick,x:v.x,y:v.y}
@@ -784,7 +1003,7 @@
       }
       if(!m.cost)this.meter(tc,.04+damage/465)
       this.meter(tv,damage/315)
-      if(p){tv.queue=[];tv.up=0}
+      if(p){tv.queue=[];tv.up=0;tv.pair=null}
       this.shake=Math.max(this.shake,(m.cost?4:m.throw?9:big?5:2))
       const rapid=(m.hits>1&&!isLast)||a.group&&linking
       if(m.throw){
@@ -797,7 +1016,7 @@
       }
       const impact=!isLast?'flurry':m.cost?'crash':m.throw?'throw':m.snap?'snap':m.launch?'launcher':
         m.spike?'spike':m.id.endsWith('k')&&m.rank<5?(big?'heavykick':'kick'):big?'heavy':'hit'
-      this.sound(impact,v,{move:m.id,team:!!a.group,hit:info.count,combo:tc.combo,fatal:!live(v)})
+      this.sound(impact,v,{move:m.id,team:!!a.group,hit:info.count,last:isLast,combo:tc.combo,fatal:!live(v)})
       if(!live(v))this.sound('defeated',v)
       else if(info.count===1||isLast&&m.hits>2)this.sound('hurt',v,{heavy:big,rapid:!isLast,point:p})
     }
@@ -810,7 +1029,7 @@
         for(const v of cast)if(v.side!==f.side&&touch(box,hurtbox(v)))pending.push([f,f.action,v,box,false])
       }
       for(const s of this.shots)for(const v of cast){
-        if(v.side!==s.f.side&&!s.dead&&touch(s,hurtbox(v)))pending.push([s.f,s,v,s,true])
+        if(v.side!==s.f.side&&!s.dead&&s.age>=(s.m.arm||0)&&(!s.m.groundBurst||s.burst)&&touch(s,hurtbox(v)))pending.push([s.f,s,v,s,true])
       }
       // Resolve the snapshot so simultaneous strikes can trade.
       for(const hit of pending)if(!hit[1].dead)this.contact(...hit)
@@ -861,7 +1080,7 @@
       const v=this.point(1-t.side)
       if(!(v.stun||v.fall)&&(t.combo||t.resetUsed)){
         if(t.combo>=4)this.sound('combo',null,{count:t.combo,air:t.airHits>=3,training:this.training})
-        t.combo=0;t.damage=0;t.resetUsed=false
+        t.combo=0;t.damage=0;t.resetUsed=t.launched=false
       }
       t.queue=t.queue.filter(q=>--q.ttl>0)
       for(const f of t.units){
@@ -910,7 +1129,8 @@
         for(const u of t.units)this.retreat(u)
         Object.assign(f,{role:'point',x,y:idx?165:0,cool:0,inv:idx?19:0,jumps:idx?1:0})
         t.tagLock=25;t.assistLock=10;t.up=t.combo=t.damage=t.comboTime=t.callTime=0;t.queue=[];t.history=[]
-        t.resetUsed=t.high=false;t.downAt=-100;t.route=[];t.lead=f.id
+        t.resetUsed=t.launched=t.high=false;t.downAt=-100;t.route=[];t.lead=f.id
+        t.pair=t.lowSince=t.backSince=null;t.backCharge=t.lowCharge=-1
         t.units.slice(1).forEach(u=>u.cool=0)
         if(idx){this.call(t,'Next up!');this.sound('tag',f,{incoming:true,last:t.units.filter(live).length===1})}
       }
@@ -943,6 +1163,7 @@
       }
       if(this.freeze){this.freeze--;return}
       this.frame++
+      if(this.clinch){this.suplex();this.follow();return}
       if(!this.training&&this.clock>0)this.clock--
       for(const t of this.teams){
         this.upkeep(t)
@@ -1015,6 +1236,10 @@
     if(f.enter)return f.flight?(f.enter>f.flight.n*.5?5:6):2
     if(f.action){
       const {m,t,reversal}=f.action,seq=m.anim
+      if(m.type==='summit'&&f.action.slam!==undefined){
+        const s=f.action.slam
+        return s<6?46:s<15?42:s<24?45:s<33?27:s<39?38:4
+      }
       if(t<0)return 47
       if(t<m.start)return t<=1&&m.start>=6?(f.y?5:f.crouch?4:16):seq[0]
       if(t<m.start+m.active){
@@ -1033,6 +1258,6 @@
     if(f.walk)return walkFirst+(Math.round(f.stride*walkCount)%walkCount)
     return idlePose(f.id,idleTime(game),f.side)
   }
-  Object.assign(R,{Match,Scene,pose,renderCast,idlePose,idleAccent,idleTime,idleFirst,idleCount,walkFirst,walkCount,clamp,locked,attackbox,hurtbox,active,toward,width})
+  Object.assign(R,{Match,Scene,pose,renderCast,idlePose,idleAccent,idleTime,idleFirst,idleCount,walkFirst,walkCount,clamp,locked,attackbox,hurtbox,bubble,active,toward,width})
 })(globalThis.Riot)
 

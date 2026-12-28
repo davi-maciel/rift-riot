@@ -5,6 +5,7 @@ import subprocess
 import json
 import soundfile as sf
 import numpy as np
+from foley.catalog import releases
 
 src=Path(sys.argv[1]) if len(sys.argv)>1 else Path(__file__).resolve().parents[1]/'build'/'foley'/'export'
 out=Path(__file__).resolve().parents[1]/'assets/audio/effects'
@@ -23,9 +24,13 @@ def encode(path,data,quality):
     assert rate==sr and len(data)==len(check),(path,len(check),len(data))
     return check
 
-# Preserve the original 139 one-shot offsets, then append the stage cues.
-waves=sorted(src.glob('*.wav'), key=lambda p: (p.stem.startswith('encore'),p.stem.startswith(('route','visit')),p.name))
-assert len(waves)==171, f'Expected 163 effects and eight environments. Check {src}'
+# Preserve all 163 existing offsets. The new moves follow the stage cues.
+original,extra=releases()
+waves=sorted(src.glob('*.wav'), key=lambda p: (p.stem in extra,p.stem.startswith('encore'),
+                                             p.stem.startswith(('route','visit')),p.name))
+keys={p.stem for p in waves}
+assert original|extra <= keys, f'Missing {sorted((original|extra)-keys)}'
+assert len(waves)==171+len(extra), f'Expected {163+len(extra)} effects and eight environments. Check {src}'
 assert {p.stem for p in waves if p.stem.startswith('ambience')}=={'ambience'+str(i) for i in range(8)}
 for p in waves:
     name=p.stem
@@ -41,7 +46,7 @@ for p in waves:
     takes.extend([x*.87,gap])
     cursor+=len(x)+len(gap)
 
-assert len(index)==163
+assert len(index)==163+len(extra)
 bank=np.concatenate(takes)
 check=encode(out/'bank.mp3',bank,0)
 corr={}

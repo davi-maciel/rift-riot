@@ -2,7 +2,7 @@
 // the floating docks, their windmills and the sky move independently.
 'use strict'
 ;((S)=>{
-  const {MAT,hash,smooth,mix,mod,tau,tint,shade,loft}=S
+  const {MAT,hash,smooth,glide,mix,mod,tau,tint,shade,loft}=S
   const {sin,cos,abs,PI,min,max}=Math
   const {METAL,GOLD,GLASS,LAMP,WOOD,ROCK,LEAF,ROOF,CITY,CABIN,BRICK,GRATE,LEATHER,GEM}=MAT
   const oak=0x65212a,bronze=0x9c5530,gold=0xffaf37,navy=0x142041,red=0xd0282a
@@ -293,14 +293,22 @@
       s.flare(0,0,-22,27,0xffba2b,.27+.27*(stop-depart))
     })
   }
+  // Derivative of glide: a soft acceleration ramp, constant cruise, then
+  // braking. A body can lead its climb without a frame of stored history.
+  function speed(a,b,t,r=.36){
+    const dt=(b-a)*r
+    return smooth(a,a+dt,t)*smooth(b,b-dt,t)/((b-a)*(1-r))
+  }
+  const bank=(a,b,t,r=.36)=>speed(a,b,t,r)*(b-a)*(1-r)
   function city(s,w,port,distance){
     const {t,change:q,reveal:b}=w
-    const town=(port?497+1664:547)-distance-40*sin(t*.067)
+    const berth=glide(0,25,t,.31),drift=glide(31,51,t,.31)
+    const town=(port?497+1664:547)-distance-40*berth+29*drift
     // The viaduct stretches 783 units west of the clock. Its far end
     // enters long before the dome. Allow for both parallax extremes.
     if(town< -383||town>1516)return
     const roof=port?0xc13445:0x0b9d89
-    s.at(town,179+38*sin(q*PI)**2+98*b+5*sin(.46*t),1692,()=>{
+    s.at(town,179+38*sin(q*PI)**2+98*b+6*(drift-berth),1692,()=>{
       platform(s,t,363)
       for(let j=0;j<17;j++){
         const x=(j-8)*19,h=port?22+hash(j*43)*48+abs(j-8)*5:18+hash(j*29)*124-abs(j-8)
@@ -350,7 +358,30 @@
     },.91,0,-.135)
   }
 
-  function airship(s,t){
+  // The mail boat trims out over the station, holds level, then crosses
+  // the updraft. The three smaller ships have their own altitude lanes.
+  function airshipPath(t,id=-1,leg=0,reveal=0){
+    if(id<0){
+      const u=mod(452+37*t,1186),rise=glide(.09,.63,leg)
+      const trim=glide(302,535,u,.37),lift=glide(618,857,u,.4)
+      return {
+        x:u-214+23*(lift-trim),y:94+37*trim-49*lift-317*rise,
+        z:967+157*trim-236*lift,scale:.94-.045*trim+.088*lift,
+        yaw:.18-.36*trim+.17*lift,roll:.06-.091*bank(517,844,u),
+        pitch:.107*bank(247,509,u)-.15*bank(591,871,u)-.17*bank(.09,.63,leg),
+        prop:13*t+9*lift-8*trim
+      }
+    }
+    const a=glide(.4,.92,leg),u=mod(t*(28+id*5)+id*270,1010)
+    const trim=glide(165+52*id,573+47*id,u),veer=glide(669,829,u)
+    const dy=[-35,18,42][id],yaw=.23-.33*trim+.28*veer
+    return {
+      x:u-164+(id-1)*28*trim,y:97+id*19+dy*trim-24*veer+302*(1-a)-312*reveal,
+      z:1370-id*185-92*trim,scale:(.26+id*.11)*(.66+.34*a),
+      yaw,roll:yaw*.53,pitch:.002*dy*bank(165,611,u)-.115*bank(634,817,u),prop:t*(14+id)+4*veer
+    }
+  }
+  function airship(s,t,prop){
     S.airbag(s,t,red,0xffd99e,25)
     for(const d of [-1,1]){
       s.rod([46*d,16,0],[22*d,34,-3],.71,gold,METAL)
@@ -362,7 +393,7 @@
     s.put('prow',0,38,0,43,7,12,oak,WOOD)
     s.box(0,37,-6,47,1.73,1,gold,GOLD)
     s.disc(-27,34,0,4,12,bronze,METAL,0,PI/2)
-    S.fan(s,t*14,-34,34,0,13,gold,4,0,1.48)
+    S.fan(s,prop,-34,34,0,13,gold,4,0,1.48)
     s.disc(0,0,-24,15,4,bronze,GOLD)
     s.disc(0,0,-26,12,4,red)
     s.text('RR',0,0,-29,10,cream)
@@ -375,14 +406,31 @@
   S.foil('aceWing',[[0,0,15,2.53],[22,-.48,15.3,2.4],[42,-1,15.3,1.91],
     [51,-1,14.6,1.69],[56,-1,12.9,1.42],[61,-2,7,.83],[62.6,-4,.09,.12]],false,16)
   S.foil('gullWing',[[0,0,1.8,.69],[2,-.36,1.91,.61,-.67],[5,-.54,1.34,.39,-1.14],[8,-1.76,.81,.2,-.65],[10,-3,.04,.04,.21]],false,6,1)
-  function gull(s,t,i){
+  function gullPath(t,i,leg=0){
+    const u=mod(t+7.53,18.64),off=i*.113+hash(23+i)*.32,p=u-off
+    const thermal=glide(4.24,7.36,p,.38),dive=glide(8.5,10.12,p,.39),recover=glide(10.25,12.97,p,.41)
+    // Two birds peel away from the flock. They tuck on the way down
+    // and trade speed for height with a burst of strokes to catch up.
+    const drop=i===2?87:i===4?59:12+hash(i+18)*13
+    const tucked=dive-recover,beat=bank(3.78,7.04,p)+bank(9.96,13.53,p)
+    const stroke=sin(t*(7.32+.53*hash(i))+i*.85)
+    return {
+      x:-82+56*u-11*i+drop*.54*(dive-recover*.67),
+      y:105+14*(i%2?1:-1)*off-48*thermal+drop*tucked-252*glide(.09,.63,leg)+beat*stroke,
+      z:1290+i*31-233*tucked,
+      pitch:Math.atan2(-48*speed(4.24,7.36,p)+drop*(speed(8.5,10.12,p)-speed(10.25,12.97,p)),61),
+      roll:.31+.48*thermal-.91*tucked,yaw:-.25+.37*tucked,
+      beat:beat*stroke-.12*(1-beat),fold:tucked*(i===2||i===4?1:.25)
+    }
+  }
+  function gull(s,t,i,flight){
     s.put('oval',0,0,0,4.3,1.46,1.37,cream)
     s.dot(2.44,-.87,0,1.47,cream)
     s.rod([3,-.81,0],[5.22,-.66,0],.71,gold,0,'tip')
     s.put('wing',-3.72,.17,0,2.74,.71,2.74,0xe5dfcc)
-    const beat=sin(t*(6.32+.36*hash(i))+i*.85)
+    const beat=flight?.beat??sin(t*(6.32+.36*hash(i))+i*.85),fold=flight?.fold||0
     for(const d of [-1,1]){
-      s.put('gullWing',0,0,.35*d,1,1,d,0xfff8e3,0,d*(.15+.76*beat),-.23*d,.13)
+      s.put('gullWing',0,0,.35*d,1,1,d,0xfff8e3,0,d*(.15+.76*beat),-(.23+.71*fold)*d,.13)
     }
   }
   S.gull=gull
@@ -466,24 +514,49 @@
       },0,0,0,1,1,d)
     }
   }
+  // A diving entry, a positive-g loop that carries down the line, then a
+  // separate victory roll. Match the tangents and airspeed at the bottom
+  // on both sides of the loop, including in the trailing smoke ribbon.
+  function acePath(e){
+    const start=2.44,end=5,r=54,omega=tau/(end-start),drift=61/(end-start)
+    const speedIn=drift+r*omega
+    let x,y,vx,vy
+    if(e<start){
+      x=172+(e-start)*speedIn;y=97+101*glide(.36,2.41,e,.36)
+      vx=speedIn;vy=101*speed(.36,2.41,e)
+    }else if(e<end){
+      const time=e-start,a=time*omega
+      x=172+time*drift+r*sin(a);y=198-r*(1-cos(a))
+      vx=drift+r*omega*cos(a);vy=-r*omega*sin(a)
+    }else{
+      const after=e-end,u=min(1,after)
+      x=233+79*after+(speedIn-79)*(u-u*u*u*(1-u*.5))
+      y=198-88*glide(5,6.65,e,.44)-36*glide(6.8,9.07,e,.4)+71*glide(9.29,11.53,e,.39)
+      vx=mix(speedIn,79,smooth(0,1,u))
+      vy=-88*speed(5,6.65,e,.44)-36*speed(6.8,9.07,e,.4)+71*speed(9.29,11.53,e,.39)
+    }
+    const roll=.36*bank(.6,start,e)-.41*bank(start,end,e)+.23*bank(end,6.37,e)+
+      tau*glide(6.86,8.98,e,.31)-.47*bank(9.16,10.78,e)
+    return {x,y,roll,yaw:.09+.088*bank(end,6.43,e),pitch:Math.atan2(vy,vx)}
+  }
   function ace(s,w){
     const {egg:e,t}=w
     if(e<0||e>11.9)return
-    // Bank in beyond the left camera limit, including the propeller,
-    // navigation lights and their flare. Let the trail follow that arc.
-    const path=u=>[u*80-129-108*smooth(1.81,0,u)+56*smooth(10.31,11.9,u),103+29*sin(u*2.2)]
-    const [x,y]=path(e)
-    for(let j=0;j<29;j++){
-      const [u,v]=path(e-j*.075-.63)
-      s.at(u,v,194,()=>{
-        s.light(0,sin(j*2)*3,0,8+j*.52,7+j*.38,0xffefd5,.74*(1-j/29)*smooth(11.9,10.37,e),0,3,j*47)
-      })
+    const {x,y,roll,yaw,pitch}=acePath(e)
+    for(let j=0;j<57;j+=w.low?2:1){
+      const k=j/57,a=acePath(e-j*.052)
+      s.at(a.x,a.y,181,()=>{
+        const size=(w.low?15:10)+13*k
+        const smoke=tint(0xff5034,0xffecbc,smooth(.1,.82,k))
+        s.light(-32-6*k,2+sin(j*2)*1.47-9*k*k,7,size,size*.81,smoke,
+          .98*smooth(1,.18,k)*smooth(11.9,10.37,e),0,3,j*47)
+      },.89,a.roll,a.yaw,a.pitch)
     }
     s.at(x,y,181,()=>{
       biplane(s,t)
       s.flare(53,0,0,15,cream,.64)
       s.illuminate(49,1,-17,138,0xffb84c,1.07*smooth(0,.52,e),.31)
-    },.89,.43*sin(2*e)+tau*smooth(3.2,5.13,e),.11,.41*cos(e*2.2))
+    },.89,roll,yaw,pitch)
   }
   // The yard is the top edge of the sail. Wind pressure changes the
   // curvature below that edge while the mounting points stay fixed.
@@ -506,7 +579,7 @@
   S.sweep('keel',[[-71,9,-15,1],[-54,11,-18,1.36],[-4,12,-18,1.6],
     [40,11,-18,1.4],[67,6,-14,1.28],[88,-11,-6,.32]],8,3)
   S.lathe('aerojet',[[-12,9],[-8,13],[-3,12],[0,9],[4,9],[7,12],[9,13],[9,10],[3,9],[1,1]],20)
-  function ship(s,t,id){
+  function ship(s,t,id,{trim,thrust,pitch,wind}){
     const finish=id%2?0x9b382b:0x3a477d,rope=0xc6ac7d
     s.put('clipper',0,0,0,1,1,1,finish,MAT.HULL,0,0,0,14)
     s.put('clipperTrim',0,0,0,1,1,1,gold,MAT.ALLOY)
@@ -535,7 +608,7 @@
         const w=44-6*i,y=-42-i*20
         const c=id%2?i%2?0xb12456:0x962874:i%2?0x0c92b9:0x2357ab
         s.rod([x-w*.53,y,-3],[x+w*.53,y,-3],1.22,bronze,GOLD)
-        s.bone(10,t+d*3+i*.39,()=>s.put('squareRig',x,y+9,-3,w,18,21,c,MAT.SAIL))
+        s.bone(10,t+d*3+i*.39+wind,()=>s.put('squareRig',x,y+9,-3,w,18,21+6*abs(wind),c,MAT.SAIL))
         for(let j of [-1,1])s.dot(x+w*.53*j,y,-3,1.28,cream,LAMP)
       }
       s.put('jib',x+19*d,-72,2,d*37,48,18,id%2?0xb62865:0x226bbb,MAT.SAIL)
@@ -543,13 +616,13 @@
       S.flag(s,t+d,x,-88+6*d,0,red,.75)
       // Swivelling, ribbed nozzles gimbal into the wind. The rim and
       // exhaust light are evaluated inside the same gimbal transform.
-      const a=.12*cos(t*1.72)+.13
+      const a=.052*cos(t*1.72)+trim+wind*(.071*d)
       s.group(x,16,0,()=>{
         s.put('aerojet',0,0,0,1,1,1,navy,METAL,PI/2)
         for(const y of [-6,-3,5,8])s.ring(0,y,0,y<0?12:11,1.13,y===5?aqua:bronze,y===5?LAMP:GOLD,PI/2)
         s.disc(0,9,0,10,2,aqua,LAMP,PI/2)
-        s.light(0,26,0,16,26,aqua,.74+.21*sin(t*7),PI+a,7)
-        s.flare(0,9,-13,22,aqua,.68)
+        s.light(0,26+4*thrust,0,16,26+9*thrust,aqua,.65+.21*sin(t*7)+.33*thrust,PI+a+pitch,7)
+        s.flare(0,9,-13,22,aqua,.61+.25*thrust)
         s.illuminate(0,11,-19,106,aqua,.93,.73)
       },0,0,a)
     }
@@ -560,16 +633,64 @@
     s.rod([-70,-1,0],[-95,-1,0],3.2,bronze,GOLD,'drum')
     S.fan(s,t*13,-94,-1,0,18,gold,4,0,1.42)
   }
-  function clipper(s,w,id){
-    const {t,ending:e}=w
-    const rise=S.glide(.22*id,2.97+.42*id,e,.35)
-    const x=mod(e*(82-id*14)+id*353+126,1484)-288
-    const y=138+27*sin(id*3.4+t*.5)+28*id+272*(1-rise)
-    if(x< -224||x>864||y>444)return
-    s.at(x,y,559+517*id,()=>{
-      ship(s,t,id)
-    },[.99,.61,.38][id]*(.81+.19*rise),.16*sin(t*.93+id),.08,.061*cos(.52*t+id)-.14*sin(PI*rise))
+  function clipperPath(e,id=0,late=e,low=false){
+    const start=.22*id,end=2.97+.42*id,rise=glide(start,end,e,.35)
+    const run=mod(e*(82-id*14)+id*353+126,1484)
+    const tack=glide(275+id*97,611+id*111,run,.41),returning=glide(733,1049,run,.41)
+    // Each ship catches the same squall a little later. The lead ship
+    // banks into it, the escort drops under it, the high ship tacks out.
+    const gustAt=late-globalThis.Riot.encoreSound[4]/60-.18-.34*id
+    const gust=mod(gustAt,5.67),side=Math.floor(gustAt/5.67)%2?-1:1
+    const wind=gustAt<0?0:side*(low?.24:1)*(bank(0,1.53,gust,.41)-.43*bank(1.21,3.02,gust,.47))
+    const climb=bank(start,end,e),heel=bank(293+id*97,682+id*111,run)
+    const x=run-288+23*tack-18*returning+11*wind
+    const y=[157,134,164][id]+[-24,53,-63][id]*(tack-returning)-wind*(id===1?-12:8)+292*(1-rise)
+    return {
+      x,y,z:559+517*id,scale:[.99,.61,.38][id]*(.81+.19*rise),
+      roll:.14*heel-.23*wind,yaw:.08-.18*heel+.13*wind,
+      pitch:-.16*climb+(id===1?.094:-.063)*heel-.05*wind,
+      trim:.14+.12*heel-.11*wind,thrust:climb+.63*abs(wind),wind
+    }
   }
+  function clipper(s,w,id){
+    const a=clipperPath(w.ending,id,w.late,w.low)
+    if(a.x< -240||a.x>880||a.y>512)return
+    s.at(a.x,a.y,a.z,()=>ship(s,w.t,id,a),a.scale,a.roll,a.yaw,a.pitch)
+  }
+  // The whale strokes before the dive, coasts at depth, surfaces to blow
+  // and sweeps up over the storm. The calf takes a shorter, later dive
+  // and needs more tail beats to draw alongside on the far side.
+  function whalePath(travel,calf=false,late=0,finale=0){
+    const u=mod(travel,20.98),p=u-(calf?.71:0)
+    const start=calf?.47:0,end=calf?4.62:4.26,rise=glide(start,end,late,.35)
+    const first=glide(.14,3.6,u),push=glide(3.4,7.44,u),crest=glide(9.4,14.7,u)
+    const gap=calf?238+16*push-32*crest:0
+    // Lose horizontal speed while surfacing so the blow happens in
+    // frame even as the camera tracks toward the opposite corner.
+    const slow=glide(7.52,12.98,u,.36)-glide(13.4,18.7,u,.35)
+    const x=-320+56*u+89*first+95*push+47*crest+77*glide(15.3,19.82,u)-gap-113*slow
+    const dive=glide(2.52,7.84,p,.41),climb=glide(8.13,12.76,p,.39)
+    const plunge=calf?59:90,lift=calf?92:78
+    const y=(calf?143:88)+plunge*dive-lift*climb+58*glide(13.82,17.64,p)
+    const vx=56+95*speed(3.4,7.44,u,.23)+47*speed(9.4,14.7,u,.23)-
+      113*speed(7.52,12.98,u,.36)+113*speed(13.4,18.7,u,.35)
+    const ahead=p+.34
+    const vy=plunge*speed(2.52,7.84,ahead,.41)-lift*speed(8.13,12.76,ahead,.39)+
+      58*speed(13.82,17.64,ahead,.23)
+    const roll=bank(1.84,7.33,p)-.71*bank(8.06,12.81,p)
+    const beats=1.08*glide(.46,3.51,p)+1.27*glide(3.72,6.69,p)+
+      2.1*glide(7.23,12.41,p)+.87*glide(13.6,16.91,p)
+    const cycles=(calf?.207:.137)*p+(calf?1.39:1)*beats+(calf?.25:.61)+(calf?1.2:.77)*rise
+    return {
+      x:x+(calf?201:224)*rise,y:y-(calf?438:418)*rise,
+      z:(calf?761:466)+(calf?-86:125)*dive-88*climb,
+      scale:calf?.58+.041*dive:1.06+.12*finale-.092*dive+.088*climb,
+      pitch:Math.atan2(vy,vx+9)*(1-.75*rise)-.48*bank(start,end,late),
+      roll:.28+(calf?-.19:.26)*roll+.17*rise,
+      yaw:(calf?-.16:.14)*roll,cycles,breath:p-11.56
+    }
+  }
+  S.expressPaths={ace:acePath,ship:airshipPath,gull:gullPath,whale:whalePath,clipper:clipperPath}
   function trestle(s,w){
     const {t}=w
     s.at(320,248,192,()=>{
@@ -643,37 +764,32 @@
     for(let i=0;i<2;i++){
       const x=i?mod(1002-57*t-distance*.93,1411)-220:mod(395-23*t-distance*.69,1231)-220
       if(x< -204||x>864)continue
-      s.at(x,(i?189:116)+10*sin(t*.75+i)+76*mist+302*b,i?723:1403,()=>{
+      // The docks occupy different tiers of the same bank of clouds.
+      // Keep their generators and buildings together on the updraft.
+      const lift=glide(779,380,x)-.7*glide(279,-126,x)
+      s.at(x,(i?194:121)-(i?23:11)*lift+76*mist+302*b,i?723:1403,()=>{
         platform(s,t,110)
         mill(s,t,-13,-16,0,1.09,t*.41)
         s.cut(42,-25,0,35,23,30,stone,BRICK)
         s.cut(42,-38,0,46,6,36,red,ROOF)
         S.flag(s,t,41,-38,0,red,.72)
-      },i?.93:.54,0,-.12,.021*sin(t*.86))
+      },i?.93:.54,0,-.12+.074*lift,.019*bank(414,773,x))
     }
     if(leg<.66){
-      const rise=S.glide(.09,.63,leg)
-      s.at(mod(452+t*37,1186)-214,131+14*cos(t*.87)-289*rise,990,()=>airship(s,t),.94,.06,.22*sin(t),.07*sin(.73*t)-.12*sin(rise*PI))
+      const a=airshipPath(t,-1,leg)
+      s.at(a.x,a.y,a.z,()=>airship(s,t,a.prop),a.scale,a.roll,a.yaw,a.pitch)
       for(let i=0;i<7;i++){
-        s.at(mod(421+t*56,939)-82-11*i,73+21*sin(t*.74)+8*sin(i)-176*rise,1341,()=>{
-          gull(s,t,i)
-        },.84,.6+.45*sin(t*.93+i),-.28,.07*cos(t*2+i))
+        const g=gullPath(t,i,leg)
+        s.at(g.x,g.y,g.z,()=>gull(s,t,i,g),.84,g.roll,g.yaw,g.pitch)
       }
     }
-    if(leg>.4&&b<1){
-      const arrive=S.glide(.4,.92,leg)
-      for(let i=0;i<3;i++)s.at(mod(t*(28+i*5)+i*270,1010)-164,94+sin(t*.9+i)*9+i*25+266*(1-arrive)-253*b,1370-i*185,
-        ()=>airship(s,t+i),(.26+i*.11)*(.66+.34*arrive),0,.21,.04*sin(t+i))
+    if(leg>.4&&b<1)for(let i=0;i<3;i++){
+      const a=airshipPath(t,i,leg,b)
+      s.at(a.x,a.y,a.z,()=>airship(s,t+i,a.prop),a.scale,a.roll,a.yaw,a.pitch)
     }
     if(travel>=0&&late<4.67){
-      // The pod surfaces on the approach and banks up over the storm.
-      // Keep the two bodies on different paths with the calf trailing.
-      const swim=mod(travel,20.98),x=swim*62-306+110*smooth(0,6,swim)
-      const rise=S.glide(0,4.26,late,.35),follow=S.glide(.47,4.62,late,.33)
-      const angle=-.23*sin(.61*swim)+.051*sin(t*2.4)-.51*sin(rise*PI)
-      S.swimmer(s,w,x+224*rise,145+29*cos(.61*swim)-332*rise,466,1.04+.14*finale,false,t*.385,angle)
-      S.swimmer(s,w,x-211-7*cos(t*.71)+201*follow,183+27*cos(.61*swim-.83)-377*follow,691,.59,false,
-        t*.57+.21,-.24*sin(.61*swim-.83)-.56*sin(follow*PI),true)
+      for(const calf of [false,true])S.swimmer(s,w,
+        lag=>whalePath(travel-lag,calf,late-lag/w.motion,finale),false,calf)
     }
     if(b>0){
       for(let i=0;i<3;i++)clipper(s,w,i)
@@ -685,13 +801,14 @@
     // Foreground wisps pass behind the trestle and in front of the docks.
     if(mist>.001)for(let j=0;j<(low?3:6);j++){
       const x=mod(226*j+591-distance*.74-t*38,1360)-360
-      s.at(x,52+46*(j%4)+19*sin(j+t),431+j*47,()=>{
+      const shear=(hash(j+171)-.5)*75*glide(779,-85,x)
+      s.at(x,52+46*(j%4)+shear,431+j*47,()=>{
         s.light(0,0,0,283,123,j%2?0xdae9ff:0xffdeef,.82*mist,0,3,51*j)
       })
     }
     for(let i=0;i<14;i++){
       const x=mod(i*147-t*(32+hash(i)*44),1201)-275
-      const y=256+23*cos(t*.84+i)
+      const y=249+22*(hash(i+124)-.5)+34*(hash(i+19)-.5)*glide(793,-103,x)
       s.at(x,y,346+hash(i)*395,()=>{
         s.light(0,0,0,148,69,tint(tint(0xe5fbff,0xffb3c4,q),0x596aba,b),.82,0,3,i*7)
       })

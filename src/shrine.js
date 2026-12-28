@@ -129,12 +129,16 @@
   // A lantern and a pair of paws travel with each pilgrim. The feet
   // follow the same faceted bridge arch that is visible below the rail.
   function crossing(s,t,i){
-    const x=mod(i*28+2.8*sin(2.51*i)+14*t,336)-168
+    // Shorter steps climbing an arch, then a quicker descent. Derive
+    // the stride from distance as the pace changes so the feet still plant.
+    const start=i*28+2.8*sin(2.51*i),arch=mod(start+14*t,84)
+    const walked=14*t-(3+2.5*hash(i+21))*smooth(0,39,arch)*smooth(84,42,arch)
+    const x=mod(start+walked,336)-168
     const path=a=>{
       const u=mod(a,84)/7,k=Math.floor(u)
       return -30-11*mix(sin(PI*k/12),sin(PI*(k+1)/12),u-k)
     }
-    const pace=7.8,step=t*pace+i*2.26,bob=.48*sin(step)**2,y=path(x)
+    const pace=7.3+.98*hash(i+44),step=walked*pace/14+i*2.26,bob=.48*sin(step)**2,y=path(x)
     const c=i%3?0x161536:0x4f1a41
     // Pass behind the end pillars before wrapping to the other bank.
     const k=1.49*smooth(168,158,abs(x))
@@ -420,13 +424,19 @@
       const seed=hash(i+49),delay=i<9?i*.31:2.8+(i-9)*.57
       if(travel<delay)break
       const a=mod(travel-delay,17.4)
-      const drift=hash(i*22+69),x=32+drift*566+(.5-drift)*a*6+16*sin(.77*t+i)
-      const y=233-19.5*(a-.53*(1-Math.exp(-a/.53)))
+      // Each rising lantern heats up, catches a gust, then slips out of
+      // the draft. Tilt follows the gust while climb speed follows heat.
+      const drift=hash(i*22+69),warm=.42+.64*seed,start=2.3+3.1*drift
+      const catchWind=smooth(start,start+3.5,a),release=smooth(8.3+seed,13.7+seed,a)
+      const side=(low?13:39)*(2*hash(i+421)-1)
+      const x=32+drift*566+(.5-drift)*a*6+side*(catchWind-.61*release)
+      const y=233-(18.2+2.5*seed)*(a-warm*(1-Math.exp(-a/warm)))-12*catchWind+5*release
+      const tilt=side*.017*(catchWind*(1-catchWind)-.4*release*(1-release))
       if(y< -62)continue
       const c=tint(i%3?0xff5624:0xffae32,i%3?0xf4769b:ice,reveal)
       s.at(x,y,713+hash(i+5)*443,()=>{
         s.radiance(smooth(0,1.1,a),()=>S.lantern(s,t+i,0,0,0,2.6+3*seed,c))
-      },1,0,0,0,.83,.39)
+      },1,0,0,tilt,.83,.39)
     }
   }
   function breach(s,t,x,z,size,elapsed,c){
@@ -440,35 +450,52 @@
         const r=(19+99*a)*size
         s.light(0,2+j*.79,-1,r,r*.105,c,.82*sin(PI*a),0,6)
       }
-    },1,0,0,0,.83,.39)
+    },1,0,0,0,.83*(S.focal+z)/(S.focal+620),.39*(S.focal+z)/(S.focal+498))
+  }
+  // Launch, left/right banks, scale, airtime, rise, forward carry, depth.
+  // The return takes place after the last blue tail has cleared the lake.
+  // In each school the smaller fish leave later, on lower, shorter arcs.
+  const shoal=[
+    [0,76,564,.87,6.4,144,0,285],
+    [2.08,91,537,.39,6.25,109,24,241],
+    [3.44,118,494,.26,5.71,82,17,190],
+    [10.52,561,83,.77,6.11,151,-38,218],
+    [12.36,529,93,.37,6.17,101,-12,180],
+    [13.80,515,125,.27,5.8,67,-20,140]
+  ]
+  function koiPath(i,u){
+    const [,from,to,,,rise,carry,depth]=shoal[i],v=u*(1-u)
+    const dx=to-from+carry*(1-2*u),dy=4*rise*(2*u-1)
+    return {x:mix(from,to,u)+v*carry,y:223-4*rise*v,z:620-4*depth*v,
+      angle:Math.atan(dy/dx),speed:Math.hypot(dx,dy)}
   }
   function spirits(s,w){
     const {ending:e,t}=w
-    for(const [i,[delay,d,size]] of [[0,1,.87],[1.12,1,.39],[1.83,1,.26],[4.46,-1,.77],[5.58,-1,.37],[6.22,-1,.27]].entries()){
+    for(const [i,[delay,from,to,size,duration]] of shoal.entries()){
       if(e<delay)continue
-      const v=i%3,sec=mod(e-delay,14.2)-.9,duration=6.4-.29*v,u=sec/duration
-      const half=244-33*v,h=151-v*25,shine=v===2?ice:0xffb23e
-      const x=a=>320+d*(2*a-1)*half
-      const y=a=>223-4*a*(1-a)*(h+8*sin(8*a+i))
-      // The same curve drives the bank, luminous wake and the two
-      // splashes. Submerged portions are hidden by the actual lake.
-      breach(s,t,x(0),482,size,sec,shine)
-      breach(s,t,x(1),482,size,sec-duration,shine)
-      if(u<-.14||u>1.26)continue
-      if(u<1.15){
-        const slope=(y(u+.01)-y(u-.01))/(.04*half)
-        const z=620-(285-32*v)*sin(PI*u)
+      const v=i%3,sec=mod(e-delay,21)-.9,u=sec/duration
+      const d=Math.sign(to-from),shine=v===2?ice:0xffb23e
+      breach(s,t,from,482,size,sec,shine)
+      breach(s,t,to,482,size,sec-duration,shine)
+      if(u>1.36)continue
+      const {x,y,z,speed,angle}=koiPath(i,u)
+      if(u<1.21){
+        // Kick clear of the water, coast over the crest, roll and snap
+        // the tail as the head tips toward the returning splash.
+        const phase=t*.53+i+.78*smooth(-.13,.15,u)+.65*smooth(.78,1.02,u)
+        const roll=d*(.15-.38*smooth(.03,.56,u)+.47*smooth(.61,1.04,u))
         const glow=smooth(-.11,.11,u)*smooth(1.11,.86,u)
-        s.at(x(u),y(u),z,()=>{
-          s.radiance(glow,()=>s.group(0,0,0,()=>S.koi(s,t+i,v),.22*sin(t*2+i),0,0,d,1,1))
-        },size,0,0,Math.atan(slope)*d,.83,.39)
+        s.at(x,y,z,()=>{
+          s.radiance(glow,()=>s.group(0,0,0,()=>S.koi(s,phase,v),roll,0,0,d,1,1))
+        },size,0,0,angle,.83,.39)
       }
       for(let j=0;j<17;j++){
-        const m=hash(j+51),a=u-j*.01-.105*size
+        const m=hash(j+51),a=u-j*.011-99*size/speed
         if(a<=0||a>=1)continue
         const fade=(1-j/18)*smooth(0,.09,a)*smooth(1,.91,a)
-        s.at(x(a),y(a)+11*sin(9*m+t*4),476,()=>{
-          s.light(0,0,0,31*size,.9+4*size*m,shine,.8*fade,Math.atan(2.5*(a-.5))*d)
+        const wake=koiPath(i,a)
+        s.at(wake.x,wake.y+(3+j*.5)*sin(9*m+t*4),wake.z,()=>{
+          s.light(0,0,0,31*size,.9+4*size*m,shine,.8*fade,wake.angle)
           s.dot(8*cos(j),9*sin(j),0,1.52*fade,gold,LAMP)
         },1,0,0,0,.83,.39)
       }
@@ -484,13 +511,17 @@
     procession(s,w)
     shrine(s,w)
     for(let i of [-1,1])blossom(s,w,i)
-    if(b)spirits(s,w)
+    if(b)S.koiSchool(s,w)
     s.radiance(smooth(0,.5,w.egg),()=>S.riverDragon(s,w))
     S.shrineFox(s,w)
     for(let i=0;i<(low?22:86);i++){
-      const r=hash(i),a=t*(1.74+2.34*r)+i*41
-      const y=mod(hash(i*87)*402+t*(24+18*r),416)-49
-      const x=mod(758*hash(i*19)+t*39+23*sin(i+t*1.27),789)-75
+      // Petals start high outside the frame. One gust lifts a petal,
+      // turns its broad face into the wind and sends it out at a new angle.
+      const r=hash(i),life=hash(i*87)+t/(8+7*r),pass=Math.floor(life),u=life-pass
+      const breeze=hash(7+i*19+pass*67),start=.18+.5*hash(i+71+pass)
+      const gust=smooth(start,start+.116,u),a=t*(1.74+2.34*r)+i*41+gust*PI
+      const y=-68+u*554-(53+33*r)*gust
+      const x=mod(946*breeze+(193+449*r)*u+gust*(89+51*breeze),946)-153
       s.at(x,y,115+921*hash(i*13),()=>{
         const c=i%3?0xffaac7:0xff4a69
         s.put('petal',0,0,0,.92+r,1.21+2*r,1.61,c,MAT.FUR,.61*cos(a),a*.56,a)
@@ -499,4 +530,6 @@
     }
   }
   S.foxPath=foxPath
+  S.koiPath=koiPath
+  S.koiSchool=spirits
 })(globalThis.Riot.Sets)

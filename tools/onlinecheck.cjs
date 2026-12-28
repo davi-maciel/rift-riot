@@ -54,7 +54,11 @@ async function page(browser,guest=false){
     if(share)Object.defineProperty(navigator,'share',{value:async data=>{window.shared=data.url}})
     window.connections=[]
     window.WebSocket=class extends WebSocket{
-      constructor(...args){super(...args);connections.push(new URL(this.url).host)}
+      constructor(...args){
+        super(...args)
+        connections.push(new URL(this.url).host)
+        window.matchSocket=this
+      }
     }
   },{gamepad:guest&&!touch,share:!guest&&opt('full')})
   return p
@@ -76,7 +80,7 @@ async function configure(p){
     const emit=netlib.Network.prototype.emit
     netlib.Network.prototype.emit=function(event,arg,...more){
       if(event==='signalingerror')rtc.push([arg.type,arg.code,arg.message?.name])
-      if(['connecting','connected','disconnected','reconnecting','failed'].includes(event))rtc.push(event)
+      if(['connecting','connected','disconnected','reconnecting','reconnected','signalingreconnected','failed'].includes(event))rtc.push(event)
       if(event==='connecting'){
         if(retry&&rtc.filter(k=>k==='connecting').length===1){
           setTimeout(()=>arg.close('test initial route unavailable'),0)
@@ -88,13 +92,45 @@ async function configure(p){
     }
   },{relay:opt('relay')||opt('tls'),tls:opt('tls'),retry:opt('retry')})
 }
+// Close only this guest's signaling socket. A fresh socket must rejoin
+// the same room, then carry a real ICE renegotiation on the original peer.
+async function reconnect(p){
+  await p.evaluate(()=>{
+    const link=game.online.link,socket=window.matchSocket
+    if(socket?.readyState!==WebSocket.OPEN)throw Error('No open signaling socket')
+    window.interruption={socket,peer:link.peer,bout:game.online.bout,code:link.net.currentLobby}
+    socket.close()
+  })
+  await p.waitForFunction(()=>rtc.includes('signalingreconnected')&&matchSocket!==interruption.socket&&
+    matchSocket.readyState===WebSocket.OPEN)
+  await p.evaluate(()=>{
+    const conn=interruption.peer.conn
+    conn.addEventListener('signalingstatechange',()=>rtc.push('negotiation-'+conn.signalingState))
+    conn.restartIce()
+  })
+  await p.waitForFunction(()=>{
+    const {peer}=interruption
+    return rtc.includes('negotiation-have-local-offer')&&rtc.includes('negotiation-stable')&&
+      peer.conn.signalingState==='stable'&&peer.conn.connectionState==='connected'
+  })
+  assert.ok(await p.evaluate(()=>{
+    const {link,bout}=game.online,{peer,code}=interruption
+    return game.screen==='fight'&&link.peer===peer&&link.net.currentLobby===code&&bout===interruption.bout
+  }))
+  console.log('Guest signaling recovered and ICE renegotiated during the same bout.')
+}
 async function route(p){
   return p.evaluate(async()=>{
-    const stats=await game.online.link.peer.conn.getStats()
-    for(const s of stats.values())if(s.type==='transport'&&s.selectedCandidatePairId){
-      const pair=stats.get(s.selectedCandidatePairId)
-      return [stats.get(pair.localCandidateId).candidateType,stats.get(pair.remoteCandidateId).candidateType]
-    }
+    const conn=game.online.link.peer.conn,stats=await conn.getStats()
+    // Engines expose the selected pair via transport stats, directly
+    // on candidate-pair records or through the live ICE transport.
+    const rows=[...stats.values()]
+    const id=rows.find(r=>r.type==='transport'&&r.selectedCandidatePairId)?.selectedCandidatePairId
+    const pair=stats.get(id)||rows.find(r=>r.type==='candidate-pair'&&r.state==='succeeded'&&(r.selected||r.nominated))
+    const local=stats.get(pair?.localCandidateId),remote=stats.get(pair?.remoteCandidateId)
+    if(local?.candidateType&&remote?.candidateType)return [local.candidateType,remote.candidateType]
+    const selected=conn.sctp?.transport?.iceTransport?.getSelectedCandidatePair?.()
+    return [selected?.local?.type,selected?.remote?.type]
   })
 }
 async function inputs(p){
@@ -148,9 +184,10 @@ async function series(pair){
   ]){
     await tap(b,'choice',1)
     await see('room')
+    await tap(a,'choice',1)
+    await see('select')
+    await key(b,'Escape')
     await both(async(p,i)=>{
-      await tap(p,'choice',1)
-      await screen(p,'select')
       await key(p,'Escape','Escape')
       for(const id of i?right:left)await tap(p,'pick',id)
     })
@@ -238,13 +275,35 @@ async function run(){
       await c.close()
       await see('select')
     }
+    // Cursor changes cross the ordered channel independently of picks.
+    await Promise.all([key(a,'d'),key(b,'w','d')])
+    await both(p=>p.waitForFunction(()=>game.selection.cursor.join()==='1,1'))
+    await both((p,i)=>snap(p,'same-card-'+i))
+    await Promise.all([key(a,'j'),key(b,'1')])
+    await both(p=>p.waitForFunction(()=>game.picks.every(t=>t.length===1&&t[0]===1)))
+    await Promise.all([key(a,'k','a'),key(b,'2','a','s')])
+    await both(p=>p.waitForFunction(()=>game.selection.cursor.join()==='0,4'&&game.picks.every(t=>!t.length)))
     await key(a,'Enter','Enter','Enter')
+    await b.waitForFunction(()=>game.picks[0].length===3)
+    await see('select')
+    await both((p,i)=>snap(p,'draft-'+i))
     if(!opt('touch')){
       await pad(b,0,0,1,0,0)
       assert.equal(await b.evaluate(()=>game.input.method),'ps4')
     }else for(const id of [4,5,6])await tap(b,'pick',id)
     await see('room')
     await both(p=>p.waitForFunction(()=>game.picks.every(t=>t.length===3)))
+    await tap(b,'choice',0)
+    await a.waitForFunction(()=>game.online.ready[1])
+    await tap(a,'choice',1)
+    await see('select')
+    for(const p of pair){
+      assert.deepEqual(await p.evaluate(()=>game.picks),[[0,1],[4,5,6]])
+      assert.deepEqual(await p.evaluate(()=>game.online.ready),[false,false])
+    }
+    await key(a,'Enter')
+    await see('room')
+    console.log('Shared hover, concurrent picks, lock, edit and ready cancellation passed.')
     await tap(b,'guide')
     await screen(b,'guide')
     assert.equal(await b.evaluate(()=>game.guideId),4)
@@ -274,16 +333,22 @@ async function run(){
     await key(a,'Enter')
     await see('versus')
     await see('fight')
-    await a.waitForFunction(()=>game.game.tick>106)
+    // A predicted host can already be fighting while the guest is
+    // still in the intro, where one-tick taps are intentionally ignored.
+    await both(p=>p.waitForFunction(()=>game.online.net.confirmed.tick>106))
     await a.keyboard.down('d')
     if(opt('touch'))await b.locator('[data-id="skill"]').tap()
     else await pad(b,5)
-    await b.waitForFunction(()=>game.online.net.confirmed.teams[1].inputLog.some(e=>e.b&Riot.B.skill))
+    await both(p=>p.waitForFunction(touch=>{
+      const {skill,lp,hp}=Riot.B,expected=touch?skill:lp|hp
+      return game.online.net.confirmed.teams[1].inputLog.some(e=>(e.b&(skill|lp|hp))===expected)
+    },opt('touch')))
     await key(a,'j')
     await a.keyboard.up('d')
     await b.waitForFunction(()=>game.online.net.confirmed.teams[0].inputLog.some(e=>e.b&Riot.B.lp))
     await snap(b,'fight')
     await both(spar)
+    if(opt('reconnect'))await reconnect(b)
     await both(p=>p.waitForFunction(()=>game.screen==='result'||game.online?.error,null,{timeout:210000}))
     await see('result')
     const results=await both(status)

@@ -1,5 +1,5 @@
 // Procedural materials. All surface patterns are derived from coordinates,
-// time and a repeatable noise table. No art textures enter this renderer.
+// time and a repeatable noise table. The live Ward TV has its own video input.
 'use strict'
 ;((S)=>{
   S.uniforms=`
@@ -193,7 +193,7 @@
     }`
   S.solidFragment=`#version 300 es
     ${S.uniforms}
-    uniform sampler2D mirror;
+    uniform sampler2D mirror,wardFeed;
     #ifdef CINEMA
     ${S.rigUniforms}
     ${S.photometry}
@@ -286,13 +286,13 @@
       vec3 reflected=reflection(vec2(p.x,height-h*1.36)+offset,.2+abs(wave-.5)*3.);
       float strength=smoothstep(.45,.81,wave+.05*band);
       if(k==21){
-        vec2 flow=position*vec2(.42,.15)+vec2(.6*time,-.38*time);
-        float lava=fbm(flow+2.1*noise2(flow+u*.12)+wave);
-        float edge=abs(lava-.49);
-        vec3 hot=palette(sat(.92-edge*3.5),vec3(.075,.022,.064),vec3(1.,.144,.014),vec3(1.65,.94,.23));
-        hot+=vec3(.86,.22,.04)*strength;
-        hot+=vec3(.94,.24,.06)*bell(edge*28.);
-        return mix(hot,reflected,.14);
+        float path=bell((p.x-source.x+offset.x*3.)/(18.+h*.38));
+        float glitter=pow(sat(wave+.21+.16*band),8.);
+        vec3 lamp=reflection(vec2(p.x+offset.x*.41,height-h*1.95)+offset,.45+1.39*wave);
+        vec3 canal=mix(pigment,mix(reflected,lamp,.38),.72-.12*sat(h*.011));
+        canal+=mix(vec3(.084,.29,.44),vec3(.96,.57,.21),progress)*glitter*.6;
+        canal+=vec3(.56,.89,1.)*path*(.19+.94*strength)*(1.-progress);
+        return canal+vec3(.08,.22,.27)*bell(.55*h);
       }
       float x=abs(p.x-source.x+offset.x*3.);
       float trail=bell(x/(19.+h*.39))*(.07+1.22*strength);
@@ -501,6 +501,27 @@
         lit+=base*(.29+fin*.69+rim*.47);
         lit+=mix(base,vec3(1.,.67,.48),.32)*(.33*g+.54*bell((tex.y-.94)*12.));
         gloss=.47;
+      }else if(kind==36&&district==3){
+        // The guardian's enamel dish and the brass iris use separate
+        // coordinates. Center the engraved rings on the moving pupil.
+        float r,angle;
+        if(custom.y>1.){
+          float u=tex.x*2.-1.;
+          vec2 delta=vec2(24.*u-id,(12.2*tex.y-5.3)*(1.-u*u)-2.5*u-1.);
+          r=length(delta);
+          angle=atan(delta.y,delta.x);
+        }else{
+          r=length(local.xy)/2.31;
+          angle=tex.x*TAU;
+        }
+        float fiber=f3(vec2(angle*29.+.17*r,r*.17));
+        float ring=lines(.43*r,.08);
+        float shine=bell(.163*max(0.,r-4.));
+        vec3 brass=mix(vec3(.24,.054,.016),vec3(1.,.55,.08),shine);
+        lit+=brass*(.26+1.22*shine)*(.64+.68*fiber-.52*ring);
+        lit+=vec3(1.,.73,.25)*bell((r-3.83)*2.8);
+        lit*=.63+.65*(custom.y>1.?custom.y-1.:id);
+        base*=.21;gloss=.35;emission=.9;
       }else if(kind==36){
         // Polar iris fibers, limbal ring and a dimmer upper lid.
         float angle=tex.x*6.283185,radius=tex.y;
@@ -710,13 +731,32 @@
       }else if(kind==59||kind==60){
         // Cut basalt with wet moss in the pores and gold-veined turquoise.
         // Stay in the stone's own frame as it rolls out of the lake.
-        vec2 xy=(local.xy+local.z*vec2(.52,.74))/size;
+        bool guardian=district==3&&id>=900.;
+        vec3 stone=local/(guardian?custom.y:size);
+        vec2 xy=(local.xy+local.z*vec2(.52,.74))/(guardian?custom.y:size);
         float a=fbm(xy*.096+id),b=n2(xy*.94+id+1.6*a);
+        if(guardian){
+          // A second projection breaks up streaks along the angled jaw.
+          // Keep both fields in model units through the entire neck turn.
+          vec2 plane=stone.yz+stone.x*vec2(.71,-.48);
+          a=mix(a,f3(plane*.086+id),.38);
+          b=mix(b,n2(plane*.78+id),.46);
+        }
         float vein=abs(a-.53+.023*b);
         float etch=1.-smoothstep(.001,.025,vein);
         float wet=.13+.65*ramp(.51,.66,a+.23*b);
         base*=.61+.49*a+.29*b;
         if(kind==59){
+          if(guardian){
+            vec2 wash=vec2(stone.x+.63*stone.z,stone.y+.11*stone.z);
+            float runoff=f3(wash*vec2(.34,.076)+id);
+            float pit=n2((stone.xz+.31*stone.y)*1.74+id);
+            float stain=.42*runoff+.32*b+.26*pit;
+            float scale=ramp(.59,.74,stain);
+            base=mix(base,vec3(.91,.33,.068)*(.57+.79*pit),scale*.93);
+            lit+=scale*vec3(.19,.055,.006);
+            base*=.84+.32*pit;
+          }
           float moss=ramp(.58,.78,a+.16*b+.17*hemi);
           base=mix(base,vec3(.12,.25,.053)*(.6+b),moss*.72);
           base*=1.-etch*.44;
@@ -802,84 +842,89 @@
         lit+=city*(.11+.37*specular+.14*rim)*(1.-outage);
         base*=.54+.26*hemi;
         gloss=.97;metal=.41;
-      }else if(kind==70||kind==72){
-        // Machined steel wears down on exposed faces. Rough iron oxide
-        // collects in the recesses and the dark ends of the castings.
-        vec2 q=local.xy/size+local.z*vec2(.57,.34)/size;
-        float oxid=f3(q*.059+id);
-        float pitting=n2(q*1.89+oxid);
-        float ring=lines(length(q)*.86,.056);
-        float patina=ramp(.54,.76,oxid+.17*pitting);
-        base=mix(base,vec3(.41,.13,.056),.65*patina);
-        base*=.59+.63*oxid+.24*pitting;
-        if(kind==72){
-          float wear=ramp(.62,.92,tex.y);
-          base=mix(base,vec3(.7,.59,.48),wear*.51);
-          base*=.89+.21*ring;
-        }
-        metal=.74;gloss=.86-.5*patina;graininess=.27;
-        lit+=base*(.082+.067*pitting);
-      }else if(kind==71||kind==74){
-        vec2 q=(local.xy+vec2(.84,.31)*local.z)/size;
-        float bed=fbm(q*vec2(.16,.24)+id);
-        float channel=bell(abs(bed-.55)*64.);
-        float ember=kind==71?.77+.19*bed+.07*channel:.026+(.82*channel+.12*bed)*(id>64.?.41:1.);
-        float scale=kind==71?1.:.74+.26*sin(time*5.+id);
-        vec3 orange=vec3(1.52,.19,.014),white=vec3(1.89,1.4,.59);
-        base*=.49+.86*bed;
-        lit+=mix(orange,white,ramp(.62,1.,ember))*ember*scale;
-        metal=.31;gloss=.42;
+      }else if(kind==70){
+        // Cut velvet. Highlights run across the nap, with a woven damask
+        // motif on the side drapes. UVs are sewn into each pleat.
+        vec2 q=tex*vec2(7.,17.);
+        float nap=sin(tex.x*TAU*117.)*sin(tex.y*TAU*242.);
+        float curl=cos(q.x*TAU)+cos(q.y*PI)*.57;
+        float leaf=bell(abs(curl-.08)*20.);
+        base*=.79+.16*leaf+.047*nap;
+        lit+=base*(.24+.46*rim+.06*hemi)+vec3(.09,.008,.044)*leaf;
+        gloss=.08;graininess=.26;
+      }else if(kind==71){
+        // Book-matched marble. The fine veins travel with the barge.
+        vec2 q=plane/max(.7,size);
+        float vein=fbm(q*.038+id);
+        float warp=f3(vec2(q.x*.026,q.y*.064)+vein*.81);
+        float fissure=bell((warp+.2*vein-.62)*61.);
+        float seam=bell((warp+.12*vein-.47)*111.);
+        base=base*(.78+.28*vein+.28*warp-.25*fissure);
+        base+=vec3(.17,.18,.28)*fissure+.08*seam;
+        lit+=.094*base;
+        metal=.15;gloss=.34;graininess=.08;
+      }else if(kind==72){
+        // A cast of warm and cool stained glass, with dark lead lines.
+        vec2 g=tex*vec2(2.,5.);
+        float lead=gap(g,vec2(.038,.035));
+        float pane=n2(floor(g)+id);
+        float pulse=.92+.08*cos(id+time*.73);
+        float stripe=.76+.26*ramp(.06,.9,tex.y);
+        base*=mix(.64,1.11,pane)*pulse*stripe;
+        base=mix(base,vec3(.047,.026,.083),lead*.87);
+        emission=1.06;gloss=.53;
       }else if(kind==73){
-        // Layered gold coverts over dark primaries. At the volcano a
-        // cool eyespot and an incandescent edge separate each long vane
-        // from the red light behind it. The pattern rides the quill.
-        float x=tex.x,d=cos(TAU*tex.y);
-        float quill=bell(abs(d)*7.);
-        float barbs=lines(13.*x-2.46*abs(d),.21);
-        float chevron=1.-ramp(.021,.068,abs(x-.54-.17*abs(d)));
-        vec3 hot=mix(vec3(1.,.27,.012),vec3(1.34,.89,.23),quill);
-        base*=.61+.15*barbs+.17*quill+.26*x;
-        float flare=ramp(.65,.99,x+.047*sin(7.*time+id));
-        float edge=ramp(.78,.99,abs(d));
-        if(id>=20.&&id<31.){
-          float tip=ramp(.41,.73,x);
-          float eye=length(vec2((x-.786)*9.2,d*1.45));
-          float core=1.-ramp(.39,.81,eye);
-          base=mix(base,vec3(.054,.047,.21)+vec3(.06,.009,.15)*barbs,tip);
-          lit+=vec3(1.,.54,.094)*(bell((eye-.96)*5.)*.93+edge*.33+.68*chevron);
-          lit+=vec3(.06,.87,1.16)*core*(.87+.21*cos(id+time*5.));
-          lit+=vec3(.07,.24,.67)*(tip*quill+flare);
-          metal=.23;gloss=.64;
-        }else{
-          float running=bell((x-fract(time*.78+.04*id))*12.);
-          lit+=hot*(.31*quill+.37*chevron+.081*barbs)+base*.21;
-          lit+=vec3(1.,.61,.14)*(.86*flare+.21*edge+.28*running);
-          if(id>=40.)lit+=vec3(1.,.81,.39)*flare*.58;
-          metal=.43;gloss=.69;
+        // The eye and fine herringbone barbules use feather coordinates,
+        // so a train can be folded in depth and still read as one surface.
+        float x=tex.x*2.-1.,v=tex.y;
+        float edge=abs(x);
+        float hue=.48+.32*sin(.17*id+7.*ndv+12.*v+time*.83)+.2*rim;
+        float spine=bell(x*36.);
+        float barb=.49+.51*cos(v*352.-edge*31.-3.*sin(9.*v));
+        float veins=.56+.44*cos(v*143.+x*1.1-edge*9.);
+        float ir=clamp(hue+barb*.14,0.,1.);
+        base=mix(base*.62,rgb(0x00ceae),ir*.83);
+        base*=.5+.26*barb+.28*veins+.24*rim;
+        base=mix(base,rgb(0xf4ae35),spine*.76);
+        float band=ramp(.87,.99,edge);
+        lit+=vec3(.04,.54,.52)*(.23*rim+.19*barb+.28*band);
+        if(id<62.){
+          vec2 at=vec2(x*1.04,(v-.823)*7.7);
+          at.x*=1.+.14*at.y;
+          float r=length(at);
+          float plume=ramp(.96,.87,r);
+          float pupil=length(at+vec2(0.,-.046));
+          vec3 iris=mix(rgb(0x091746),rgb(0x3946eb),ramp(.19,.55,pupil));
+          iris=mix(iris,rgb(0x08f5ed),ramp(.47,.52,r));
+          iris=mix(iris,rgb(0x08637b),ramp(.59,.64,r));
+          iris=mix(iris,rgb(0xf9a92a),ramp(.68,.74,r));
+          iris=mix(iris,rgb(0x904621),ramp(.79,.93,r));
+          base=mix(base,iris*(.91+.21*barb),plume);
+          float shine=bell((v-.64-.27*sin(time*1.03+id*.2))*18.);
+          lit+=vec3(.19,.32,1.)*.39*plume+vec3(.96,.67,.31)*bell((r-.74)*33.)*(.32+.5*shine);
+          lit+=vec3(.07,.65,.65)*bell((r-.54)*35.);
+          lit+=shine*vec3(.12,.27,.21)*(.27+plume);
         }
+        metal=.38;gloss=.77;
+      }else if(kind==74){
+        // Fire-gilded fittings with fine chased beads and warm recesses.
+        vec2 q=plane/max(.7,size);
+        float n=f3(.31*q+id);
+        float border=lines(abs(.63*q.x+.28*q.y),.066);
+        float bead=pow(sat(sin(q.y*2.6+q.x*.91)),6.);
+        base*=.77+.29*n+.12*border+.13*bead;
+        lit+=base*(.18+.32*rim+.081*bead);
+        metal=.62;gloss=.59;graininess=.13;
       }else if(kind==75){
-        // Ribbed slag around the cone. The same winding channels that
-        // cut the mesh carry the bright front and slower curling crust.
-        float u=tex.x,v=tex.y;
-        float channel=TAU*u*17.+.83*sin(13.*v+TAU*u*5.)+.47*sin(4.*v+TAU*u*7.);
-        vec2 valley=vec2(sin(channel),v*5.);
-        vec2 flow=vec2(119.*u+.82*sin(7.*v+9.*TAU*u),19.*v);
-        float crust=fbm(flow*vec2(2.,.78));
-        float rock=fbm(flow*vec2(2.4,.84)+crust*1.96);
-        float heat=f3(flow+vec2(0.,-time*1.41));
-        float river=abs(valley.x+.55*(crust-.5)+.29*(rock-.5));
-        float chasm=pow(max(0.,1.-river),6.5)*(.52+.84*heat);
-        chasm+=.91*bell(abs(rock-.47)*53.)*ramp(.48,.71,heat);
-        float wave=bell((fract(v*1.6-.31*time)-.5)*18.);
-        float throat=bell(v*7.1);
-        float shelf=ramp(.27,.91,v+.23*(rock-.5));
-        float line=(1.23+.48*wave-.24*shelf)*chasm+.54*throat;
-        base=palette(rock,rgb(0x100c22),rgb(0x341735),rgb(0x7e2637));
-        base*=(.62+.57*crust)*(1.-.31*shelf);
-        lit+=vec3(.51,.034,.005)*(throat+(.21*heat+.13*rock)*(1.-.93*shelf));
-        lit+=vec3(1.28,.26,.019)*min(line,1.5)+vec3(.96,.74,.19)*ramp(.61,1.32,line);
-        lit+=vec3(.74,.093,.013)*bell(v*3.5)*ramp(.31,.58,heat);
-        gloss=.15;graininess=.29;
+        vec2 q=plane/max(.7,size);
+        float d=length(q),a=atan(q.y,q.x);
+        float line=bell((d-42.-13.*sin(a*12.+time*.33))*2.);
+        float lattice=lines(.46*d+.59*sin(20.*a),.038);
+        float night=f3(q*.036+time*.014);
+        base*=.54+.73*night;
+        lit+=vec3(.049,.096,.16)*(night+.63*lattice);
+        lit+=vec3(.45,.24,.11)*(.51*line+.41*lattice)*smoothstep(16.,83.,d);
+        gloss=.47;metal=.45;
       }else if(kind==76||kind==80){
         // Pale composite panels and rolled titanium. Hard edge highlights
         // run with the skin, fine scores run across the reflected light.
@@ -1005,6 +1050,16 @@
       }else if(kind==88){
         base=attract(tex,id)*(1.-.94*wardOutage(world));
         gloss=.84;emission=1.18;
+      }else if(kind==27&&id==1.){
+        // Preserve the broadcast pixel grid in a close-up, then blend
+        // across texel boundaries as the camera pulls away from the TV.
+        vec2 dim=vec2(textureSize(wardFeed,0));
+        vec2 st=tex*dim,d=fract(st)-.5,aa=clamp(fwidth(st),.04,1.);
+        vec2 snapped=floor(st)+.5+sign(d)*max(vec2(0.),.5-(.5-abs(d))/aa);
+        base=textureLod(wardFeed,snapped/dim,0.).rgb;
+        base*=1.-(.04+.04*cos(st.y*TAU))*(1.-aa.y);
+        base+=vec3(.035,.042,.064)*bell(12.*(tex.x+.36*tex.y-.29));
+        emission=1.04;
       }else if(kind==19||kind==27){
         float w=.96+.04*sin(p.y*2.+time*4.);
         base*=w*(1.-.8*wardOutage(world));
@@ -1034,7 +1089,6 @@
         float mist=.36*bell(tex.y*36.)+.55*pow(tex.y,5.);
         lit+=vec3(.56,.57,.62)*(smoothstep(.67,1.14,col)+mist);
         lit+=vec3(.34,.5,.57)*(smoothstep(.74,.91,veil)*v+.26*lace*veil);
-        if(district==6)lit*=vec3(1.,.59,.072);
       }else if(kind==25||kind==26){
         metal=.33;gloss=.34;emission=.33;
       }
@@ -1058,8 +1112,10 @@
         col+=base*vec3(0.,.2,.32)*rim;
       }
       if(district==6){
-        float fire=sat(normal.y*.81+.13+.33*progress)*(kind==75?.34:1.);
-        col+=vec3(1.,.21,.015)*fire*fire*(.23+.13*n2(world.xz/41.+time)+.14*power);
+        float shafts=sq(sat(.5+.5*cos(world.x*.019+time*.54+world.y*.006)));
+        vec3 fill=mix(vec3(.18,.51,.92),vec3(1.,.36,.12),progress);
+        col+=fill*(rim*.14+.064*shafts)*(.63+.61*metal);
+        col+=vec3(.04,.38,.47)*finale*rim*rim;
       }
       if(district==2){
         float flick=.6+.31*cos(3.*time+.021*world.x);

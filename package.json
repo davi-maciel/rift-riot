@@ -34,7 +34,7 @@
     "lightcheck": "node tools/lightcheck.cjs",
     "orbitcheck": "node tools/orbitcheck.cjs",
     "pixelcheck": "node tools/pixelcheck.cjs",
-    "art": "node tools/atlas.cjs && node tools/atlas.cjs art/evolution/spirits spirits && node tools/stances.cjs && node tools/evolution.cjs && node tools/effects.cjs && node tools/velocity.cjs"
+    "art": "node tools/atlas.cjs && node tools/atlas.cjs art/evolution/spirits spirits && node tools/stances.cjs && node tools/evolution.cjs && node tools/effects.cjs && node tools/hyper-atlas.cjs && node tools/velocity.cjs"
   },
   "devDependencies": {
     "@poki/netlib": "0.0.21",

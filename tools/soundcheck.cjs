@@ -122,9 +122,9 @@ async function check(){
       }
       return {bad,count:marks.length}
     })
-    assert.deepEqual(report,{bad:[],count:397})
+    assert.deepEqual(report,{bad:[],count:555})
     assert.deepEqual(errors,[])
-    console.log('Verified all 397 cues and all tracks, loop boundaries, ambience, seeking, sliders, mute, voices, effects, saved mix and pausing in '+(portable?'portable':'source')+' game.')
+    console.log('Verified all '+report.count+' cues and all tracks, loop boundaries, ambience, seeking, sliders, mute, voices, effects, saved mix and pausing in '+(portable?'portable':'source')+' game.')
   }finally{await browser.close()}
 }
 check().catch(e=>{console.error(e);process.exitCode=1})

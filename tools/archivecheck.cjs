@@ -34,9 +34,80 @@ async function check(){
     // A new film can refer to earlier builds in its caption.
     const button=id=>'#versions button:has(small:has-text("'+id+'"))'
     const cue=label=>'#chapters button:has-text("'+label+'")'
+    async function showtime(){
+      const movie=await page.evaluate(()=>riotArchive.find(r=>r.version==='v16'))
+      assert.equal(movie.cues.length,8)
+      assert.equal(new Set(movie.cues.flatMap(c=>c.moves.map(m=>m.move))).size,24)
+      assert.deepEqual(movie.scenes.map(s=>s.label),['Shared team select','Online versus','Midnight Masque'])
+      const playing=async t=>page.waitForFunction(t=>{
+        const v=document.querySelector('video')
+        return !v.paused&&!v.seeking&&v.videoWidth===1920&&v.videoHeight===1080&&v.currentTime>=t-.015&&v.currentTime<t+1.6
+      },t)
+      for(const ch of movie.cues){
+        await page.click(cue(ch.fighter))
+        await playing(ch.time)
+        await page.waitForFunction(name=>document.querySelector('#moves button')?.textContent===name,ch.moves[0].move)
+        assert.deepEqual(await page.locator('#moves button').allTextContents(),ch.moves.map(m=>m.move))
+      }
+      const clip=movie.cues.at(-1).moves[1]
+      await page.locator('#moves button').nth(1).click()
+      await playing(clip.time)
+      await page.click('#loopMove')
+      assert.equal(await page.locator('#loopMove').getAttribute('aria-pressed'),'true')
+      await page.waitForFunction(t=>document.querySelector('video').currentTime>t,clip.end-.5)
+      await playing(clip.time)
+      assert.equal(await page.locator('#moves button[aria-current="true"]').textContent(),clip.move)
+      await shot('showtime-loop')
+      for(const [i,scene] of movie.scenes.entries()){
+        const jump=page.locator('#scenes button').nth(i)
+        await jump.click()
+        await playing(scene.time)
+        await page.waitForFunction(i=>document.querySelectorAll('#scenes button')[i].hasAttribute('aria-current'),i)
+        assert.equal(await page.locator('#loopMove').getAttribute('aria-pressed'),'false')
+      }
+      await page.locator('#first video').evaluate(v=>v.pause())
+      console.log('Verified 24 Showtime markers, hyper loop and all three scene buttons')
+    }
     if(process.argv.includes('--site')||process.argv.includes('--public')){
       const root=process.argv.includes('--public')?'https://davi-maciel.github.io/rift-riot/':new URL('../build/site/',http).href
+      const show=await page.evaluate(()=>window.riotArchive.some(r=>r.version==='v16'&&r.title==='Showtime'))
       page.on('response',r=>{if(r.status()>=400)problems.push(r.status()+' '+new URL(r.url()).pathname)})
+      const layouts=async name=>{
+        for(const width of [320,390,768,991,1100,1440]){
+          await page.setViewportSize({width,height:840})
+          await page.waitForFunction(()=>document.body.scrollWidth<=innerWidth+1)
+          assert.ok(await page.locator('#chapters small').evaluateAll(items=>items.every(e=>e.offsetHeight<24)))
+          assert.ok(await page.locator('#chapters button').evaluateAll(items=>items.every(e=>e.scrollWidth<=e.clientWidth+1)))
+          if([320,390,991,1440].includes(width))await shot(name+'-'+width)
+        }
+      }
+      await page.goto(root+'demos/')
+      await meta()
+      await page.evaluate(()=>document.fonts.ready)
+      assert.deepEqual(await page.evaluate(()=>window.riotArchive.map(r=>r.version)),show?['v16','v15']:['v15'])
+      assert.equal(await active(),show?'v16':'v15')
+      assert.ok(await page.locator(button('v15')).isVisible())
+      assert.equal(await page.locator('.more a[href="ward.html"]').count(),1)
+      assert.equal(await page.locator('.more a[href*="github.com/davi-maciel/rift-riot/tree/main/demos"]').count(),1)
+      if(show){
+        assert.equal(await page.locator('#name').textContent(),'Showtime')
+        assert.equal(await page.locator('#jumpMode').isVisible(),false)
+        const chapters=await page.evaluate(()=>window.riotArchive[0].cues)
+        assert.ok(chapters.length>0)
+        assert.equal(await page.locator('#chapters button').count(),chapters.length)
+        await layouts('showtime')
+        await showtime()
+        await page.locator('#chapters button').last().click()
+        await page.waitForFunction(t=>{
+          const v=document.querySelector('video')
+          return !v.paused&&!v.seeking&&v.currentTime>=t&&v.currentTime<t+2
+        },chapters.at(-1).time)
+        await page.click(button('v15'))
+        assert.equal(await active(),'v15')
+        await page.keyboard.press('ArrowLeft')
+        assert.equal(await active(),'v16')
+        assert.equal(new URL(page.url()).hash,'#v16')
+      }
       await page.goto(root+'demos/#v15')
       await meta()
       await page.evaluate(()=>document.fonts.ready)
@@ -45,11 +116,7 @@ async function check(){
       assert.equal(await page.locator('#chapters button').count(),8)
       assert.equal(await page.locator('header a').evaluate(a=>a.href),root)
       assert.equal(await page.locator('#live').getAttribute('href'),'https://davi-maciel.github.io/rift-riot/#online')
-      for(const width of [320,390,768,991,1100,1440]){
-        await page.setViewportSize({width,height:840})
-        await page.waitForFunction(()=>document.body.scrollWidth<=innerWidth+1)
-        if([320,390,991,1440].includes(width))await shot('featured-'+width)
-      }
+      await layouts('featured')
       for(const [label,time] of [['Orbit Break',76.9],['Hadal Lift',8.46],['Cloud Express',32.11]]){
         await page.click(cue(label))
         await page.waitForFunction(t=>{
@@ -60,14 +127,32 @@ async function check(){
       await page.click('#scenery');await page.click(cue('Hadal Lift'))
       await page.waitForFunction(()=>{const v=document.querySelector('video');return !v.paused&&!v.seeking&&v.currentTime>18.49&&v.currentTime<20})
       await shot('featured-highlight')
+      await page.locator('.more a[href="ward.html"]').click()
+      await page.waitForSelector('#loader[hidden]',{state:'attached'})
+      assert.equal(await page.locator('.tune').count(),3)
+      await page.locator('.tune').last().click()
+      await page.locator('.launch').click()
+      await page.waitForFunction(()=>globalThis.game?.screen==='select')
+      assert.deepEqual(await page.evaluate(()=>[game.arena,Riot.broadcastStyle]),[2,2])
       assert.deepEqual(problems,[])
-      console.log('Verified the v15 player, mobile layout, game links and playback in both chapter modes.')
+      console.log('Verified hosted playback, mobile layouts, chapter cues and Ward TV.',show?'v16 and v15':'v15')
       return
     }
     await meta()
     await page.evaluate(()=>document.fonts.ready)
     assert.equal(await page.locator('#versions button').count(),clips.length)
     await shot('library')
+    if(clips.some(r=>r.version===16&&r.name==='Showtime')){
+      await page.click(button('v16'));await meta()
+      await showtime()
+      await page.click('#compare');await meta(true)
+      assert.equal(await active(),'v16 / v15')
+      assert.equal(await page.locator('#chapters button').count(),7)
+      assert.equal(await page.locator('#scenes').isVisible(),false)
+      await page.click(cue('Hadal Lift'))
+      await page.waitForFunction(()=>[...document.querySelectorAll('video')].every(v=>!v.paused&&!v.seeking&&v.currentTime>8))
+      await page.click('#compare')
+    }
     if(clips.some(r=>r.version===15&&r.name==='Link Up')){
       await page.click(button('v15'));await meta()
       assert.equal(await page.locator('#live').getAttribute('href'),'https://davi-maciel.github.io/rift-riot/#online')

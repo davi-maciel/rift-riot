@@ -2,6 +2,7 @@
 // the public room service and a forced relay. Replay only what both accepted.
 // Nothing here drives the opponent, awards damage or replaces match RNG.
 for(const name of ['data','engine','rollback','cues'])require('../src/'+name+'.js')
+require('../demos/v15-rules.js')
 const games=require('../demos/v15-inputs.json')
 // First input index, length in bars, music downbeat in bars.
 const cuts=[
@@ -24,7 +25,8 @@ function clips(){return chapters}
 // The short introduction walks through the game UI with the actual first
 // lineup. Never create a live invitation or expose room keys in a film.
 function install({fights,frames}){
-  const {ink,aqua,cream,gold,pink,fade,Match,stages}=Riot
+  const {ink,aqua,cream,gold,pink,fade,stages}=Riot
+  const {Match,checksum}=Riot.v15
   const a=window.game,p=a.paint,c=p.c
   const events=window.events=[],closing=fights.at(-1).finish
   const wipes=[65,173,231,343,422,...fights.map(ch=>ch.start),closing,closing+127]
@@ -115,7 +117,7 @@ function install({fights,frames}){
       if(!ch)menus(next)
       else if(next<closing)play(ch)
       else if(next===closing){
-        if(!a.game.done||Riot.checksum(a.game)!==ch.game.checksum)throw Error('Final bout changed')
+        if(!a.game.done||checksum(a.game)!==ch.game.checksum)throw Error('Final bout changed')
         n.wins=ch.game.score
         a.screen='result';a.index=0;a.elapsed=0
         const side=a.game.winner

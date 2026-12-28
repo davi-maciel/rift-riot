@@ -72,7 +72,7 @@
       s.box(17,y-5,d*28,4.83,.83,1.28,ice,LAMP)
     }
   }
-  function bodywork(s,t,patrol,paint,c){
+  function bodywork(s,t,patrol,paint,c,brake){
     s.put(patrol?'interceptor':'fastback',0,0,0,1,1,1,paint,LACQUER)
     glazing(s,patrol?2:1,paint)
     s.cut(0,10,0,121,7,38,black,METAL)
@@ -109,7 +109,7 @@
         s.flare(3,0,3*d,16,ice,.67)
       },0,.48*d,patrol?0:.2)
       s.put('tailLight',-75,-4,19*d,13,5,4,black,METAL,0,-.37*d)
-      for(let j=0;j<3;j++)s.cut(-79+j*3,-4,21*d,1.74,3.77,3,red,LAMP,.28)
+      for(let j=0;j<3;j++)s.cut(-79+j*3,-4,21*d,1.74,3.77,3,shade(red,.65+max(0,brake)),LAMP,.28)
       s.light(-113,-4,21*d,46,1.77,red,.63)
       s.disc(-81,8,11*d,3,9,steel,ALLOY,0,PI/2)
       s.disc(-85.74,8,11*d,2.03,.64,ink,METAL,0,PI/2)
@@ -142,13 +142,13 @@
       s.cut(-77,-23,0,2,1,48,c,LAMP)
     }
   }
-  function car(s,t,patrol,x,size){
+  function car(s,t,patrol,size,{x,shock,brake}){
     const paint=patrol?0x9abbd9:0x812061,c=patrol?blue:magenta
     const angle=x/(15.6*size)
     for(let d of [-1,1])for(let j of [-1,1]){
       s.group(j*53,7,21.7*d,()=>wheel(s,0,0,0,15.6,angle,c),0,0,0,1,1,-d)
     }
-    s.group(0,.46*sin(x*.095),0,()=>bodywork(s,t,patrol,paint,c),0,0,.006*cos(x*.06))
+    s.group(0,-.68*shock,0,()=>bodywork(s,t,patrol,paint,c,brake),0,0,.019*brake+.004*shock)
     s.light(0,18,-18,87,6,c,.52)
     for(let j of [-1,1])for(let i=0;i<7;i++){
       const u=mod(x*.011+i*.227,1)
@@ -156,7 +156,7 @@
     }
   }
 
-  function taxi(s,t){
+  function taxi(s,t,{power,trim}){
     s.put('liftCab',0,0,0,1,1,1,lemon,LACQUER)
     glazing(s,0,lemon)
     s.cut(-12,-51,0,39,14,12,black,ALLOY)
@@ -174,13 +174,13 @@
         s.put('rimLip',0,0,0,21,21,24,ink,METAL)
         s.ring(0,0,-4,14,2.54,lemon,LACQUER)
         s.ring(0,0,-6.71,12,.94,aqua,LAMP)
-        S.fan(s,t*12*j,0,0,-6,10.6,0xb095e3,6)
+        S.fan(s,(t*12+power)*j,0,0,-6,10.6,0xb095e3,6)
         s.dot(0,0,-7,2.9,steel,ALLOY)
         s.cut(0,15,0,13,4,12,ink,GRATE)
         s.cut(0,17,0,11,2,9,aqua,LAMP)
-        s.light(0,29,-3,11,16,aqua,.92,0,2)
+        s.light(0,29+4*power,-3,11,16+6*power,aqua,.92+.23*power,trim,2)
         s.glow(0,21,-6,13,aqua,.61)
-      },-.18*sin(t*2+j))
+      },.12*j*power,0,trim)
       s.cut(67,-3,j*15,11,6,4,ice,LAMP,.07,.52*j)
       s.cut(-66,-6,j*15,7,12,4,red,LAMP)
     }
@@ -197,7 +197,7 @@
     [14,1,3.6,4.12],[14.3,1,.26,.31]],16,.72,2)
   S.sweep('exhaust',[[-3,0,-5,1.51],[-11,4,-7,1.37],[-17,3,-9,1.42],[-28,-1,-10,1.98]],8,2)
   S.sweep('scarf',[[0,0,0,2.4],[-7,-2,.7,1.8],[-11,-6,1,2.3],[-21,-11,3,2.24],[-29,-9,4,1.18],[-37,-12,1,.12]],9,3)
-  function rider(s,t,h){
+  function rider(s,t,h,{check,wind}){
     const purple=0x513eab,cloth=0x201832
     s.group(3,-31+h,0,()=>{
       s.put('courierJacket',0,0,0,1,1,1,purple,LEATHER,0,0,PI/2+.57)
@@ -206,7 +206,7 @@
       s.rod([6,-12,0],[7,-8,0],5,cloth,LEATHER)
       s.ball(5,-9,0,8.4,3.76,8.17,red,LEATHER,.54)
       s.ball(-.64,-9.4,1,3.8,3.66,3.86,red,LEATHER)
-      s.bone(11,t,()=>s.put('scarf',-.7,-9.3,1,.59,.74,.66,red,LEATHER))
+      s.bone(11,t,()=>s.put('scarf',-.7,-9.3,1,.59+.15*wind,.74,.66,red,LEATHER,0,0,-.14*wind))
       s.group(9,-17,0,()=>{
         s.put('sphere',0,0,0,12.3,12.17,11.6,lemon,LACQUER)
         s.put('orb',0,0,-.1,12.47,12.34,2.07,ink,METAL)
@@ -221,7 +221,7 @@
           s.put('lozenge',-4,0,d*13.82,3.14,3.89,1.1,ink,METAL)
           s.put('wing',-10,-4,d*7,8.7,3.61,1.82,lemon,LACQUER,0,-d*.31,.33)
         }
-      },0,-.2,-.073+.039*sin(t*7))
+      },0,-.2+.49*check,-.073+.058*check+.042*wind)
       for(let d of [-1,1]){
         const knee=[7,18,d*10.9],heel=[1,30-h,d*11.8]
         s.rod([-7,10,d*4],knee,5.12,cloth,LEATHER,'bell')
@@ -242,7 +242,7 @@
       }
     })
   }
-  function basket(s,t){
+  function basket(s,t,{check,shock}){
     s.put('pod',-33,-28,0,12.3,10.71,10.56,0xdc4021,LACQUER)
     s.cut(-33,-26,-10.7,22,10,2,0x912c24,LEATHER)
     for(let d of [-1,1]){
@@ -254,12 +254,12 @@
     s.put('lozenge',-33,-26,-12,9,10,2,ice,LAMP)
     s.put('lozenge',-33,-26,-13,4.84,6,2,red,METAL)
     s.group(-33,-37,0,()=>{
-      S.cat(s,t,0xffe4c1,false,{turn:-.23,hands:[[-6,-1.2,-8],[6,-1.2,-8]]})
+      S.cat(s,t,0xffe4c1,false,{turn:-.23+.29*check,hands:[[-6,-1.2,-8],[6,-1.2,-8]]})
       s.ring(0,-5,0,5.23,1.34,aqua,LACQUER,PI/2)
-    },0,0,.049*sin(t*7),1.23)
+    },0,0,-.054*shock,1.23)
   }
-  function courier(s,t,x){
-    const teal=0x0cb2a6,h=.47*sin(t*8)+.22*cos(t*11)
+  function courier(s,t,pose){
+    const {x,shock,wind}=pose,teal=0x0cb2a6,h=-.77*shock+.41*wind
     for(let d of [-1,1]){
       wheel(s,d*32,0,0,14.47,x/(1.22*14.47),lemon,true)
       s.put('fender',32*d,0,-1,.93,.93,2.74,teal,LACQUER)
@@ -289,9 +289,9 @@
       s.flare(33,-25,-5,14,aqua,.63)
       s.illuminate(33,-24,-18,96,aqua,.69,.43)
       s.glow(-44,-17,-9,11,red,.8)
-      basket(s,t)
+      basket(s,t,pose)
     })
-    rider(s,t,h)
+    rider(s,t,h,pose)
     s.light(-77,-17,-3,44,1.31,red,.56)
   }
   Object.assign(S,{car,taxi,courier})

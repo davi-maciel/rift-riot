@@ -53,7 +53,7 @@
     return w*w*(shark?31:24)*sin(phase-w*2.78)
   }
   S.spine=spine
-  function humpback(s,w,t,phase,calf){
+  function humpback(s,w,t,phase,calf,breath,angle){
     const skin=calf?0x325fa6:0x143d79,m=MAT.WHALE
     const wave=x=>spine(x,phase)
     s.bone(1,phase,()=>{
@@ -101,14 +101,20 @@
     },0,0,0,1,1,side)
     if(calf)return
     s.ball(47,-26.24,0,5.3,1.07,3.2,navy)
-    const e=mod(phase/tau+.16,2)
-    if(e<.39){
-      for(let j=0;j<32;j++){
-        const q=(e-hash(j)*.091)/.3
+    // Blow only as the adult clears the cloud bank at the crest.
+    if(breath>=0&&breath<1.43){
+      const plume=smooth(0,.22,breath)*smooth(1.08,.52,breath)
+      for(const d of [-1,1]){
+        const h=21*plume,a=.19*d-.15
+        if(h>.04)s.light(47+h*sin(a),-26-h*cos(a),0,8+5*plume,h,foam,.83*plume,PI+angle+a,2,d)
+      }
+      for(let j=0;j<(w.low?23:49);j++){
+        const emitted=hash(j)*.77,q=(breath-emitted)/.66
         if(q<=0||q>=1)continue
-        const x=47+(hash(j+6)-.53)*71*q,y=-26-64*4*q*(1-q*.87)
-        s.light(x,y,-1,2.5+3*q,4+5*q,j%2?ivory:foam,1-q,0,9,j)
-        s.dot(x,y,-1,1.1*(1-q)+.46,ivory,LAMP)
+        const x=47+(hash(j+6)-.77)*51*q
+        const y=-26-(28+18*hash(77+j))*(1-.55*emitted)*4*q*(1-q*.85)
+        s.light(x,y,-1,4+8*q,6+8*q,j%2?ivory:foam,.83*(1-q),0,9,j)
+        if(j%2===0)s.dot(x,y,-1,.91*(1-q)+.31,ivory,LAMP)
       }
     }
   }
@@ -177,19 +183,31 @@
       s.put('sharkLip',0,0,0,1,1,1,0x82acbe)
     },0,0,0,1,1,d)
   }
-  function swimmer(s,w,x,y,z,scale,shark,cycles,pitch,calf=false){
-    if(x< -205*scale-90||x>640+225*scale+90||scale<.01)return
-    const phase=cycles*tau+.19*sin(2*cycles*tau)
-    const roll=(shark?.37:.29)+.15*cos(phase*.57)
-    s.at(x,y,z,()=>{
+  function swimmer(s,w,path,shark,calf=false){
+    const now=path(0)
+    if(now.x< -205*now.scale-90||now.x>640+244*now.scale+114||now.scale<.01)return
+    function pose({x,y,z,scale,cycles,pitch,roll,yaw},draw){
+      const phase=cycles*tau+.19*sin(2*cycles*tau)
+      s.at(x,y,z,()=>draw(phase),scale,roll+.037*cos(phase-.8),
+        yaw+(shark?.127:.069)*cos(phase-.71),pitch)
+    }
+    pose(now,phase=>{
       if(shark)whaleShark(s,w,w.t,phase)
-      else humpback(s,w,w.t,phase,calf)
-      for(let j=0;j<26;j++){
-        const u=mod(w.t*.63+hash(23+j),1),a=1-u
-        const x=-108-114*u,y=21*sin(phase-3.85*u-2.4)+18*sin(j*31)-u*18
-        s.light(x,y,-11,3.4*a+.61,3.4*a+.61,shark?foam:ivory,.93*a,0,shark?1:4)
-      }
-    },scale,roll,(shark?.26:.07)*cos(phase-.71),pitch)
+      else humpback(s,w,w.t,phase,calf,now.breath,now.pitch)
+    })
+    // Emit at the tip of the actual travelling spinal wave. Sample the
+    // earlier transform so foam hangs in the current through a bank.
+    for(let j=0;j<(w.low?9:26);j++){
+      const u=mod(w.t*.82+hash(23+j),1),a=1-u
+      const wake=path(u/.82)
+      if(wake.x>now.x+33)continue
+      pose(wake,phase=>{
+        const tail=spine(-105,phase,shark),spread=hash(j+31)-.5
+        const y=(shark?spread*51:tail-4)-u*u*23
+        const z=shark?tail:spread*73
+        s.light(-117-22*u,y,z,3.4*a+.61,3.4*a+.61,shark?foam:ivory,.92*a,0,shark?1:4)
+      })
+    }
   }
   S.swimmer=swimmer
 })(globalThis.Riot.Sets)

@@ -121,14 +121,14 @@ test('the Leviathan closes both eyelids edge to edge without crushing the irises
     assert.equal(eyes.length,2)
     for(let side=0;side<2;side++){
       const [top,bottom]=lids.slice(side*2,side*2+2)
-      const unit=scale(top)/23.6,h=scale(eyes[side],1)/unit
-      assert.ok(h>17&&h<21)
+      const unit=scale(top)/24.6,h=scale(eyes[side],1)/unit
+      assert.ok(Math.abs(h-11.3)<.001,'The horizontal iris must retain its full height')
       assert.ok(length(delta(point(top,[0,0,0]),point(bottom,[0,0,0])))<.0001)
       for(let j=0;j<=36;j++){
         const v=shell.subarray(j*8,j*8+3)
         const gap=length(delta(point(top,v),point(bottom,v)))/unit
         if(Math.abs(i)<=2)assert.ok(gap<.001)
-        if(Math.abs(i)>=12&&j===18)assert.ok(gap>32)
+        if(Math.abs(i)>=12&&j===18)assert.ok(gap>12.7)
       }
     }
   }
@@ -259,106 +259,157 @@ test('two independent stage views do not share deforming vertex buffers',()=>{
   assert.deepEqual(saved,left.vertices)
 })
 
-// Signed distance to the cut outline in pitch radii. The extrema of a
-// separating gap occur at a vertex and a point on the opposite edge.
-function signedClearance(points,x,y){
-  let minimum=Infinity,inside=false
-  for(let i=0;i<points.length;i++){
-    const [ax,ay]=points[i],[bx,by]=points[(i+1)%points.length]
-    const dx=bx-ax,dy=by-ay
-    const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)))
-    minimum=Math.min(minimum,(x-ax-t*dx)**2+(y-ay-t*dy)**2)
-    if((ay>y)!==(by>y)&&ax+dx*(y-ay)/dy>x)inside=!inside
-  }
-  return Math.sqrt(minimum)*(inside?-1:1)
-}
-function clearance(n,m,a,b,theta){
-  const left=S.models.get('pinion'+n).outline,right=S.models.get('pinion'+m).outline
-  const x0=(n+m)*Math.cos(theta-b),y0=(n+m)*Math.sin(theta-b)
-  const c=n*Math.cos(a-b),s=n*Math.sin(a-b)
-  let gap=Infinity
-  for(const [x,y] of left){
-    const u=x*c-y*s-x0,v=x*s+y*c-y0
-    if(u*u+v*v>(m+3)**2)continue
-    gap=Math.min(gap,m*signedClearance(right,u/m,v/m))
-  }
-  return gap
-}
-test('the tunnel and press gears mesh without penetration through a complete revolution',()=>{
-  for(const [n,m,dir] of [[20,20,0],[20,12,Math.PI/2],[20,13,Math.atan2(-130,38)]]){
-    let lo=Infinity,hi=0
-    for(let i=0;i<=721;i++){
-      const a=dir+i*S.tau/721,b=S.gearMate(a,n,m,dir)
-      const d=Math.min(clearance(n,m,a,b,dir),clearance(m,n,b,a,dir+Math.PI))
-      lo=Math.min(lo,d);hi=Math.max(hi,d)
+test('the bridge clears the opera house, boats row through the cut and the visitor banks in and out',()=>{
+  const w=new World({c:{}}),{cuedX,boatState,canalState,visitState}=S.regatta
+  const [open,close]=Riot.shifts[6]
+  for(const low of [false,true]){
+    w.p.lowFX=low
+    const last=[null,null],passed=[0,0,0]
+    let prev=Infinity
+    for(let n=0;n<=close*60;n++){
+      const t=n/60
+      w.state(viewStage(6,t,t,-1,true))
+      const {start,run,t:time}=canalState(w)
+      assert.equal(start,Math.min(open,t)*w.motion)
+      for(const i of [0,1]){
+        const {x,y,heel,dir}=boatState(time,i,start)
+        const px=x-run*(i?1031:1585)
+        if(n){
+          const q=last[i]
+          assert.ok(Math.abs(y-q.y)<.12&&Math.abs(heel-q.heel)<.004)
+          // The only reset is offscreen on the canal, never mid-crossing.
+          const diff=Math.abs(px-q.px)
+          if(diff>7)assert.ok(t<open&&Math.min(px,q.px)<-175&&Math.max(px,q.px)>950)
+          if(t<open&&diff<7)assert.ok((px-q.px)*dir>0)
+        }
+        last[i]={px,y,heel}
+      }
+      const x=cuedX(w,0)
+      if(n)assert.ok(prev>=x&&prev-x<6.1)
+      for(let j=-1;j<=1;j++){
+        const arch=cuedX(w,j)
+        assert.ok(Math.abs(arch-x-j*337)<1e-6)
+        if(arch<320&&prev+j*337>=320)passed[j+1]++
+      }
+      prev=x
     }
-    assert.ok(lo>.006&&hi<.32,[n,m,lo,hi].join(' '))
+    assert.deepEqual(passed,[1,1,1])
+    assert.ok(last.every(p=>p.px<-220))
+    assert.ok(cuedX(w,1)<-320)
+  }
+  let previous=visitState(0),lowest=0
+  assert.ok(previous.x<-225&&previous.roll>0)
+  for(let n=1;n<=690;n++){
+    const p=visitState(n/60)
+    assert.ok(p.x>=previous.x&&p.x-previous.x<3.6)
+    assert.ok(Math.abs(p.y-previous.y)<1&&Math.abs(p.z-previous.z)<1)
+    assert.ok(Math.abs(p.roll-previous.roll)<.004&&Math.abs(p.yaw-previous.yaw)<.005)
+    lowest=Math.max(lowest,p.y)
+    previous=p
+  }
+  assert.ok(lowest>178&&lowest<185)
+  assert.ok(previous.x>900&&previous.y<55&&previous.roll<0)
+})
+
+test('the clock bezel has an open centre in the Canvas renderer as it crosses the screen',()=>{
+  const rim=S.models.get('astrolabe')
+  // Use an annulus for the full sweep. A solid lathed profile changes
+  // from a side strip to a filled coin near the camera axis.
+  const front=rim.profile.filter(([z])=>z===0).map(([,r])=>r)
+  assert.ok(rim.aperture>=Math.min(...front)-1&&rim.aperture<Math.max(...front))
+  assert.ok(rim.aperture>70,'the inner illuminated ring has to remain visible')
+})
+
+test('the hands stay on the spindle and strike midnight even if a knockout calls the last act early',()=>{
+  const w=new World({c:{}})
+  for(const start of [30,36,41.5,Riot.encoreAt]){
+    let before=null
+    for(let n=-1;n<142;n++){
+      const t=start+n/60,g=viewStage(6,t,t,-1,true)
+      if(n>=0)g.scene.encore=start*60
+      g.camera={x:530,track:640,zoom:.76,y:44}
+      w.prepare(g)
+      const [dial]=instances(w,'astrolabe'),hands=instances(w,'starHand')
+      assert.equal(hands.length,4)
+      const angles=hands.map((hand,j)=>{
+        const [x,y,z]=local(dial,point(hand,[0,0,0]))
+        assert.ok(Math.hypot(x,y)<.0001)
+        assert.ok(Math.abs(z+6+4*(j>>1)+1.7*(j%2))<.0001)
+        const a=Math.atan2(hand[4],hand[0])
+        if(n>=57)assert.ok(Math.abs(a)<.00001)
+        // A short path can take a hand across the -pi/pi boundary.
+        if(before)assert.ok(Math.cos(a-before[j])>.995)
+        return a
+      })
+      assert.ok(Math.abs(angles[0]-angles[1])<1e-6&&Math.abs(angles[2]-angles[3])<1e-6)
+      before=angles
+    }
   }
 })
 
-test('press die and stock meet on the sound cue, stay seated and separate without penetration',()=>{
-  const w=new World({c:{}}),cue=60*Riot.encoreAt+Riot.encoreSound[6]
+test('both tiers of the train fan out in mirrored pairs and lock to the chime at either motion setting',()=>{
+  const w=new World({c:{}}),cue=Riot.encoreSound[6]
   for(const low of [false,true]){
     w.p.lowFX=low
-    let bottom=null,hits=0,closed=false
-    for(let frame=-62;frame<=547;frame++){
-      const t=(cue+frame)/60
-      const g=viewStage(6,t,t,-1,true)
-      g.camera={x:530,track:640,zoom:.76,y:44}
+    let peak=0,when=-1,prior=0
+    for(let n=1;n<=cue+110;n++){
+      const t=Riot.encoreAt+n/60,g=viewStage(6,t,t,-1,true)
+      g.camera={x:480,track:325,zoom:.76,y:44}
       w.prepare(g)
-      const [die,bar,support]=['hammerDie','hotSteel','anvil'].map(n=>instances(w,n)[0])
-      const seat=point(support,[0,-.5,0])
-      const surface=local(support,point(bar,[0,-.5,0]))[1]
-      const height=scale(bar,1)/(1+537/S.focal)
-      assert.ok(Math.abs(local(bar,seat)[1]-.5)<1e-5)
-      const gap=local(support,point(die,[0,.5,0]))[1]-surface
-      assert.ok(gap<.00001,'Die passed through stock')
-      if(frame===0){
-        assert.ok(Math.abs(gap)<1e-5)
-        assert.ok(Math.abs(height-8)<1e-4)
-        assert.ok(w.params.illumination[0]>(low?.2:.9))
-      }
-      if(frame===(low?200:90))assert.ok(gap< -3.6)
-      if(frame===(low?426:192))assert.ok(Math.abs(height-13)<.0001)
-      const clamped=Math.abs(gap)<.00001
-      if(clamped&&!closed)hits++
-      closed=clamped
-      if(bottom===null)bottom=seat
-      assert.ok(length(delta(seat,bottom))<.001)
-      const nuts=instances(w,'screwNut')
-      assert.equal(nuts.length,2)
-      for(const nut of nuts){
-        const [x,y]=local(die,point(nut,[0,0,0]))
-        assert.ok(Math.abs(Math.abs(x)-191/213)<1e-5)
-        assert.ok(Math.abs(y+46/22)<1e-5)
+      const fan=instances(w,'trainVane')
+      assert.equal(fan.length,35+27+2*11)
+      const pose=S.galaPose(w)
+      if(w.params.illumination[0]>peak){peak=w.params.illumination[0];when=n}
+      assert.ok(pose.spread>=prior&&pose.spread-prior<.013)
+      prior=pose.spread
+      if(n===cue)assert.equal(pose.spread,1)
+      const hub=point(fan[17],[0,0,0])
+      for(const [inner,mid,total] of [[false,17,17],[true,48,13]]){
+        let lastClick=0
+        const axis=fan[mid]
+        for(let i=1;i<=total;i++){
+          const a=fan[mid-i],b=fan[mid+i]
+          const p=local(axis,point(a,[0,0,0])),q=local(axis,point(b,[0,0,0]))
+          assert.ok(length(delta(p,q))<.0001)
+          for(const blade of [a,b])assert.ok(Math.hypot(blade[3]-hub[0],blade[7]-hub[1])<.0002)
+          const left=point(a,[0,-1,0]),right=point(b,[0,-1,0])
+          assert.ok(Math.abs(left[0]+right[0]-2*hub[0])<.001)
+          assert.ok(Math.abs(left[1]-right[1])<.001&&Math.abs(left[2]-right[2])<.001)
+          assert.ok(left[0]<hub[0]&&right[0]>hub[0])
+          if(n!==cue)continue
+          const vane=S.galaVane(w,pose,i,inner)
+          assert.ok(vane.click>lastClick)
+          lastClick=vane.click
+          if(inner)continue
+          const u=(i-1)/16
+          assert.ok(Math.abs(vane.click-cue/60-.048-.734*(.45*u+.55*u*u))<.00001)
+        }
+        if(n===cue)assert.ok(fan[mid+total][3]-point(fan[mid+total],[0,-1,0])[0]<-305)
       }
     }
-    assert.equal(hits,low?2:3)
+    assert.equal(when,cue)
+    assert.ok(Math.abs(peak-(low?.29:1))<.00001)
   }
 })
-test('assembled drive pairs retain the measured tooth phase and pitch spacing',()=>{
+
+test('the mechanical throat stays smooth, the head seats in its collar and the beak hinges at the skull',()=>{
   const w=new World({c:{}})
-  const gearPose=m=>({x:m[3],y:m[7],r:scale(m),a:Math.atan2(m[4],m[0])})
-  function assertMesh(p,q,n,m){
-    const dir=Math.atan2(q.y-p.y,q.x-p.x)
-    const phase=S.gearMate(p.a,n,m,dir)
-    assert.ok(Math.abs(Math.hypot(q.x-p.x,q.y-p.y)-p.r-q.r)<.001)
-    assert.ok(Math.abs(Math.cos(m*(phase-q.a))-1)<1e-6)
-  }
-  for(const t of [19.83,20,20.2,20.5,51.14,52.1,57.64]){
-    w.prepare(viewStage(6,t,t,-1,true))
-    const drive=instances(w,'pinion20').map(gearPose)
-    const idlers=instances(w,t<48?'pinion12':'pinion13').map(gearPose)
-    if(t<48){
-      assert.ok(drive.length>=4)
-      assert.equal(idlers.length,drive.length*2)
-      for(let j=0;j<drive.length;j++){
-        if(j)assertMesh(drive[j-1],drive[j],20,20)
-        for(let k of [0,1])assertMesh(drive[j],idlers[2*j+k],20,12)
-      }
-    }else{
-      assert.equal(drive.length,2)
-      for(let j=0;j<2;j++)assertMesh(drive[j],idlers[j],20,13)
+  for(const low of [false,true])for(const alert of [0,1]){
+    w.p.lowFX=low
+    for(let n=1;n<=710;n+=n<200?1:5){
+      const t=Riot.encoreAt+n/60,g=viewStage(6,t,t,-1,true)
+      g.scene.alert=alert
+      w.prepare(g)
+      const throat=w.list.cache.get('pavoneNeck0').model
+      checkFaces(throat)
+      const [head,neck,bill,jaw,breast]=['pavoneHead','pavoneNeck','pavoneBill','pavoneJaw','pavoneBreast'].map(k=>instances(w,k)[0])
+      const hinge=point(neck,throat.curve.p.at(-1))
+      assert.ok(length(delta(hinge,point(head,[0,0,0])))<.001)
+      assert.ok(length(local(breast,point(neck,throat.curve.p[0])))<9)
+      assert.ok(length(delta(local(head,point(bill,[0,0,0])),[10,.57,-1]))<.001)
+      assert.ok(length(delta(local(head,point(jaw,[0,0,0])),[11,5,-1]))<.001)
+      const tip=local(head,point(jaw,[21,2.11,0]))
+      assert.ok(tip[1]>8&&tip[1]<16&&tip[0]>29)
     }
   }
 })
@@ -406,6 +457,30 @@ test('on both walls the suit passes through the open hatch, including the finger
   }
   assert.ok(crossings>100&&worst>7)
   assert.ok(worst<10.85,'Hatch has an inner radius of 10.9 and the suit occupied '+worst)
+})
+
+test('Aurora keeps all four tiers of glazing in front as it banks through the Canvas view',()=>{
+  const noop=()=>{}
+  const c={beginPath:noop,lineTo:noop,moveTo:noop,closePath:noop,fill:noop,stroke:noop,
+    save:noop,restore:noop,translate:noop,rotate:noop,scale:noop,fillRect:noop}
+  const p={c,poly:noop,rect:noop,grad:noop,circle:noop,glow:noop}
+  const pivots=new Set()
+  for(const frame of [1405,1418,1419,1600,1800,2100,2400]){
+    const w=new World(p),t=frame/60
+    w.prepare(viewStage(7,t,t,-1,true))
+    S.fallback(c,p,w)
+    const tiers=w.shapes.filter(i=>i.b.model.name==='citadel')
+    const material=i=>i.b.data[i.j+15]
+    const glazing=tiers.filter(i=>[S.MAT.CABIN,S.MAT.LENS].includes(material(i)))
+    assert.equal(glazing.length,4)
+    for(const glass of glazing){
+      const wall=tiers[tiers.indexOf(glass)-1]
+      assert.equal(material(wall),S.MAT.CERAMIC)
+      pivots.add(Math.sign(wall.z-glass.z))
+      assert.ok(glass.depth<wall.depth,'windows behind the hull on frame '+frame)
+    }
+  }
+  assert.ok(pivots.has(-1)&&pivots.has(1))
 })
 
 test('every cratered asteroid is a single closed shell with outward normals',()=>{
@@ -624,7 +699,7 @@ test('wheel treads meet the rails, flanges clear them and pickup shoes stay on t
   for(let j=0;j<v.length;j+=8)if(v[j+1]>roll+.01)flange=Math.min(flange,v[j+2])
   assert.ok(near(roll,6.8)&&near(flange,1.8))
   for(const [id,z,size,width,height,span] of [
-    [0,293,.9,1380,2,1248],[2,1158,.46,1284,1.32,1000],[6,1091,.33,1200,1.12,1064]
+    [0,293,.9,1380,2,1248],[2,1158,.46,1284,1.32,1000]
   ]){
     const k=1+z/S.focal
     let contacts=0,pickups=0

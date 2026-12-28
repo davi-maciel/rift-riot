@@ -79,8 +79,8 @@ test('every mesh link selects an emitted component at an available pose and zoom
     }
   }
   assert.equal(n,links.length)
-  assert.equal(n,512)
-  assert.equal(parts.size,349)
+  assert.equal(n,519)
+  assert.equal(parts.size,371)
 })
 
 test('In Focus covers eight chapters on the beat and every frame has one camera',()=>{

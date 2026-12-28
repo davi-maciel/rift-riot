@@ -1,9 +1,9 @@
-// Build a deterministic highlight reel from the same controller inputs as
-// regular play. Nothing in this script sets health, positions or hit results.
+// Arcade Mix rebuilds its controller stream with the archived CPU and rules.
+// Nothing in this script sets health, positions or hit results.
 require('../src/data.js')
 require('../src/engine.js')
-require('../src/bot.js')
-const {Match,B,Bot}=globalThis.Riot
+require('../demos/v15-rules.js')
+const {Match,B,Bot}=Riot.v15
 const teams=[
   [[0,1,2],[4,3,5]],
   [[1,6,0],[5,7,4]],

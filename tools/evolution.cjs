@@ -86,6 +86,10 @@ async function build(){
   }
   const {width,height}=await sharp(art('faces')).metadata()
   for(const [i,id] of [0,1,7,3].entries()){
+    if(id===1){
+      await sharp(art('nyx')).resize(576,576).webp({quality:95}).toFile(dest('fighters/face1.webp'))
+      continue
+    }
     const w=Math.floor(width/2),h=Math.floor(height/2)
     await sharp(art('faces')).extract({left:i%2*w+4,top:(i>>1)*h+4,width:w-8,height:h-8})
       .resize(576,576).webp({quality:95}).toFile(dest('fighters/face'+id+'.webp'))

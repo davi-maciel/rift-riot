@@ -6,24 +6,22 @@ require('../src/preview.js')
 const {fighters,moves,MovePreview,guideMoves,renderCast,B}=Riot
 
 const total=ids=>ids.reduce((n,id)=>n+moves[fighters[id].hyper].hits,0)
-test('All 56 guide examples perform the displayed move through live controls and loop after recovery',()=>{
+test('All 96 move viewer examples use the displayed input and loop after recovery',()=>{
   const skills=new Set()
   for(const f of fighters)for(const [row,{move:m,buttons}] of guideMoves[f.id].entries()){
     const v=new MovePreview(f.id,row)
     const g=v.game,t=g.teams[0],hits=[]
     assert.equal(v.entry.buttons,buttons)
-    if(row>0&&row<5)skills.add(m.id)
+    if(row>0&&row<8)skills.add(m.id)
     while(g.tick<330&&v.hold<38){
-      for(const cue of v.step())if(cue.hit)hits.push(cue.move)
-      if(g.tick===16){
-        assert.equal(t.buttons,buttons)
-        assert.equal(t.lastMove.id,m.id)
-      }
+      for(const cue of v.step())if(cue.combo)hits.push(cue.move)
+      if(g.tick===v.fireAt+1)assert.equal(t.buttons,buttons)
+      if(g.tick===v.fireAt+2)assert.equal(t.lastMove.id,m.id)
     }
-    const n=row===6?total(v.team):m.returning?2:m.volley||m.hits
+    const n=row===11?total(v.team):m.returning?2:m.volley||m.hits
     assert.equal(hits.length,n,m.name)
     assert.equal(t.best,n,m.name)
-    assert.deepEqual([...new Set(hits)],row===6?v.team.map(id=>fighters[id].hyper):[m.id])
+    assert.deepEqual([...new Set(hits)],row===11?v.team.map(id=>fighters[id].hyper):[m.id])
     assert.ok(v.damage>0&&v.damage<g.point(1).def.hp,m.name)
     assert.equal(v.hold,38)
     assert.equal(g.cast().length,2)
@@ -32,18 +30,18 @@ test('All 56 guide examples perform the displayed move through live controls and
     assert.notEqual(v.game,g)
     assert.deepEqual([v.looped,v.damage,v.game.tick,v.game.teams[0].best],[true,0,1,0])
   }
-  assert.equal(skills.size,32)
+  assert.equal(skills.size,56)
 })
 
 test('Team previews follow the picked order, keeping the viewed fighter in front',()=>{
-  assert.deepEqual(new MovePreview(6,6,[2]).team,[6,2,7])
-  assert.deepEqual(new MovePreview(4,6,[1,7,4]).team,[4,1,7])
+  assert.deepEqual(new MovePreview(6,11,[2]).team,[6,2,7])
+  assert.deepEqual(new MovePreview(4,11,[1,7,4]).team,[4,1,7])
   const ids=fighters.map(f=>f.id)
   let count=0
   for(const i of ids)for(const j of ids)for(const k of ids){
     const lineup=[i,j,k]
     if(new Set(lineup).size<3)continue
-    const v=new MovePreview(i,6,lineup)
+    const v=new MovePreview(i,11,lineup)
     const cast=[...v.team,...v.config.p2]
     assert.deepEqual(v.team,lineup)
     assert.equal(new Set(cast).size,6)

@@ -108,8 +108,7 @@ function measure(id){
       frame(shot)
     }
   }
-  // Include the fighter-specific geometry, meter labels and projectiles
-  // built only by the live broadcast, not the attract-mode stand-ins.
+  // Exercise live fighters as well as the empty-stage attract program.
   for(let i=0;i<(id===2?8:1);i++){
     const team=n=>[0,1,2].map(j=>(i+j+n)%8)
     const match=new R.Match({stage:id,skip:true,seed:5721,p1:team(0),p2:team(4)})

@@ -208,13 +208,21 @@
   }
   // A relief with a flat table, cut arris and vertical skirt. Keep the
   // outline on the widest ring so the software camera sees the same cut.
-  function relief(name,outline,inset=.14,depth=.21,back=1){
+  function relief(name,outline,inset=.14,depth=.21,back=1,radial=false){
     const g=new Model(name),n=outline.length
     g.outline=outline
     const center=[0,1].map(j=>outline.reduce((sum,p)=>sum+p[j],0)/n)
     const rows=[[1-inset,-.5],[1,-.5+depth],[back,.5]].map(([r,z])=>
       outline.map(([x,y])=>[mix(center[0],x,r),mix(center[1],y,r),z]))
-    g.face(rows[0],[0,0,-1]);g.face(rows[2],[0,0,1])
+    // Star-shaped emblems can have concave cuts between the rays.
+    // Triangulate from an interior point to keep those cutouts open.
+    if(radial){
+      for(const j of [0,2])for(let i=0;i<n;i++){
+        g.face([[...center,rows[j][i][2]],rows[j][i],rows[j][(i+1)%n]],[0,0,j-1])
+      }
+    }else{
+      g.face(rows[0],[0,0,-1]);g.face(rows[2],[0,0,1])
+    }
     for(let j=0;j<2;j++)for(let i=0;i<n;i++){
       const k=(i+1)%n,q=[rows[j][i],rows[j][k],rows[j+1][k],rows[j+1][i]]
       if((q[0][0]-center[0])*(q[1][1]-center[1])<(q[1][0]-center[0])*(q[0][1]-center[1]))q.reverse()

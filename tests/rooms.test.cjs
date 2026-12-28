@@ -33,12 +33,13 @@ test('invitation handshakes reject wrong roles and incompatible versions before 
   link.receive('reliable','bad data')
   link.receive('reliable','null')
   link.receive('reliable','["hello",100,1]')
-  link.receive('reliable','["hello",1,0]')
+  link.receive('reliable','["hello",2,0]')
   link.receive('reliable','["hello",1,1]')
-  link.receive('reliable','["hello",1,1]')
+  link.receive('reliable','["hello",2,1]')
+  link.receive('reliable','["hello",2,1]')
   link.receive('unreliable',new ArrayBuffer(10000))
   link.receive('unreliable',new ArrayBuffer(16))
-  assert.deepEqual(results,['version','version','ok','input'])
+  assert.deepEqual(results,['version','version','version','ok','input'])
 })
 
 // Explicit ordered queues allow both browsers to click before a single
@@ -164,4 +165,59 @@ test('both key sets work in a network match without routing the second gamepad t
   k.a.online=null
   assert.equal(k.input(0),Riot.B.up)
   assert.equal(k.input(1),Riot.B.left|Riot.B.hyper)
+})
+
+test('one-frame SP and HYP taps keep their own meanings in Arcade even between network ticks',()=>{
+  // Deliver real deck handlers synchronously between two calls to input().
+  // Isolate the minimal document in its own scope so other tests stay headless.
+  const {B}=Riot,events={},finger={dataset:{}}
+  const root={append(){},appendChild(){},querySelectorAll(){return []},hasPointerCapture(){return true},
+    addEventListener(type,fn){events[type]=fn}}
+  const document={
+    createElement:()=>({dataset:{},appendChild(){},setAttribute(){},contains(){return false}}),
+    elementFromPoint:()=>finger
+  }
+  const R={B}
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../src/input.js'),'utf8'),
+    {Riot:R,window:root,document})
+  const input=Object.assign(Object.create(R.Input.prototype),{a:{online:{}},quick:false,haptics:{stop(){}}})
+  input.reset()
+  input.touchRoot=root
+  input.buildTouch()
+  const send=type=>events[type]({type,pointerId:7,preventDefault(){}})
+  const press=id=>{finger.dataset.id=id;send('pointerdown')}
+  const tap=id=>{press(id);send('pointerup')}
+  for(const [id,chord] of [['skill',B.lp|B.hp],['hyper',B.lk|B.hk]]){
+    const button=B[id]
+    // Released before the next tick. The two keyboard layouts still feed
+    // the guest’s own fighter, including directional shortcuts.
+    input.held[1]=B.right
+    tap(id)
+    assert.equal(input.input(0),B.right|button)
+    assert.equal(input.input(0),B.right)
+    input.held[1]=0
+    // The first held frame has both an edge and a live pointer.
+    press(id)
+    assert.equal(input.input(0),button)
+    assert.equal(input.input(0),button)
+    send('pointerup')
+    assert.equal(input.input(0),0)
+    // An actual keyboard or pad shortcut is still a two-button chord.
+    input.taps[1]=button
+    assert.equal(input.input(0),chord)
+    input.pad[0]=button
+    tap('left')
+    assert.equal(input.input(0),B.left|chord)
+    input.pad[0]=0
+    // In local versus, reading keyboard P2 first cannot consume P1's tap.
+    input.a.online=null
+    input.taps[1]=button
+    tap(id)
+    assert.equal(input.input(1),chord)
+    assert.equal(input.input(0),button)
+    input.a.online={}
+    tap(id)
+    input.reset()
+    assert.equal(input.input(0),0)
+  }
 })

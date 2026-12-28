@@ -37,7 +37,7 @@ test('all one-shots are nonempty and separated in the compressed banks',()=>{
     }
     assert.ok(last<info.frames/info.rate)
   }
-  assert.equal(Object.keys(banks.effects).length,163)
+  assert.equal(Object.keys(banks.effects).length,321)
   assert.equal(Object.keys(banks.voices).length,234)
 })
 test('the Sound Lab reaches every voice and effect, with valid labels and routing',()=>{
@@ -73,14 +73,17 @@ test('MP3 offset compensation locates native decoder delay without shifting gapl
 test('each special, command normal, signature and team hyper has matching actor and release',()=>{
   const seen=new Set()
   for(const f of fighters){
-    for(const id of [...f.skills,f.command,f.hyper,'trinity']){
+    for(const id of [...f.skills,f.command,...f.hypers,'trinity']){
       const sheet=new CueSheet(),g=new Match({p1:[f.id,(f.id+1)%8,(f.id+2)%8],skip:true})
       const unit=g.point(0),m=moves[id]
       g.start(unit,m)
       const onset=g.sounds.flatMap(s=>sheet.cues(s,0))
-      const called=f.name.toLowerCase()+'.'+(id==='trinity'?'team':id)
-      assert.ok(onset.some(x=>x.key===called),called)
-      if(id==='trinity'||m.cost)assert.ok(onset.some(x=>x.key===(m.cost===3?'team':'hyper')))
+      const actor=f.name.toLowerCase()+'.'
+      const called=actor+(id==='trinity'?'team':id)
+      const voice=onset.find(x=>x.bank==='voices')
+      assert.ok(voice?.key.startsWith(actor)&&banks.voices[voice.key],id)
+      if(banks.voices[called])assert.equal(voice.key,called)
+      if(m.cost)assert.ok(onset.some(x=>x.key===(id==='trinity'?'team':'start_'+id)))
       const action=unit.action.m
       if(id==='trinity')assert.equal(action.id,f.hyper)
       for(let i=1;i<=action.start;i++){
@@ -92,7 +95,52 @@ test('each special, command normal, signature and team hyper has matching actor 
       seen.add(id)
     }
   }
-  assert.equal(seen.size,49)
+  assert.equal(seen.size,89)
+})
+test('each hyper has a distinct opening, moving attack, contacts and a hit-confirmed finish',()=>{
+  const all=new Set(),phases=new Set()
+  for(const f of fighters){
+    const calls=new Set()
+    for(const move of f.hypers){
+      const sheet=new CueSheet()
+      const cue=(type,t,opts={})=>sheet.cues({type,id:f.id,side:0,move,...opts},t)
+      const sound=(...args)=>{
+        const [s]=cue(...args)
+        assert.ok(s&&banks.effects[s.key],move+' '+args[0])
+        assert.equal(s.bus,'effects')
+        assert.ok(Number.isFinite(s.gain)&&s.rate>0)
+        phases.add(s.key)
+        return s
+      }
+      calls.add(cue('attack',0)[0].key)
+      assert.equal(sound('hyper',0).key,'start_'+move)
+      const solo=sound('technique',.72)
+      assert.equal(solo.key,'move_'+move)
+      const team=sound('technique',.73,{group:true})
+      assert.equal(team.key,solo.key)
+      assert.ok(team.gain<solo.gain)
+      const hits=Array.from({length:move==='summit'?1:20},(_,i)=>
+        sound('flurry',.8+i/12,{last:false,hit:i+1}).key)
+      assert.ok(hits.every((id,i)=>id.startsWith('strike_'+move)&&id!==hits[i-1]))
+      assert.equal(new Set(hits).size,move==='summit'?1:3)
+      assert.ok(!cue('guard',2.61).some(s=>s.key.startsWith('finish_')))
+      assert.equal(sound('crash',2.74,{last:true}).key,'finish_'+move)
+      assert.deepEqual(cue('crash',2.74,{last:true}),[])
+      all.add(move)
+    }
+    assert.equal(calls.size,3)
+  }
+  assert.equal(all.size,24)
+  assert.equal(phases.size,142)
+})
+test('a heavy special has more weight without losing its fighter-specific release',()=>{
+  for(const f of fighters)for(const move of f.skills){
+    const play=heavy=>new CueSheet().cues({type:'technique',move,id:f.id,heavy},0)[0]
+    const light=play(false),heavy=play(true)
+    assert.equal(light.key,'move_'+move)
+    assert.equal(heavy.key,light.key)
+    assert.ok(heavy.rate<light.rate&&heavy.gain>light.gain)
+  }
 })
 test('important calls take precedence and rapid impacts have non-repeating performances',()=>{
   const sheet=new CueSheet()
@@ -134,6 +182,14 @@ test('deterministic highlight inputs only emit valid, duration-bounded samples',
   }
   assert.equal(cast.size,8)
   assert.deepEqual(channels,new Set(['fighters','announcer','effects','ambience']))
+})
+test('the two new sprays play once while individually voiced petals still fire per shot',()=>{
+  for(const move of ['cinder','needles','petal']){
+    const sheet=new CueSheet(),m=moves[move]
+    const sounds=Array.from({length:m.volley},(_,volley)=>
+      sheet.cues({type:'technique',move,volley},volley*m.interval/60)).flat()
+    assert.equal(sounds.length,move==='petal'?m.volley:1)
+  }
 })
 
 test('the spoken script covers every worded line, separate from grunts and reactions',()=>{

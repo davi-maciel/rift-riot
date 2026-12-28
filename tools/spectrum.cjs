@@ -1,5 +1,5 @@
-// Full Spectrum. The edit uses the same engine, 60 Hz input masks, stage
-// clocks and offline mix as the player. Each chapter starts on a downbeat.
+// Full Spectrum. Use the archived combat simulation with 60 Hz input masks,
+// stage clocks and the offline mix. Each chapter starts on a downbeat.
 const second=require('./second.cjs')
 require('../src/trials.js')
 const {B,trials}=Riot
@@ -26,7 +26,7 @@ function duel(stage,at,seconds,p1,p2,dist,label,inputs=[],opposition=[],bars=1,t
   add(stage,at,{mode:'fight',seconds,p1,p2,dist,label,sequence,bars,trial,skip:true,seed:2160+at+stage})
 }
 function route(stage,at,time,ids,opp,trial,delay,label){
-  const test=trials[ids[0]][trial],buttons=test.steps.map(s=>[s.at+delay,s.buttons])
+  const test=trials[ids[0]][trial],buttons=test.steps.map(s=>[s.at+delay,s.quick??s.buttons])
   duel(stage,at,time,ids,opp,80,label||test.name,buttons,[],trial===9?3:trial===8?2:1,trial)
 }
 function scene(stage,at,seconds,label,renderer='classic'){
@@ -125,7 +125,7 @@ function install({fights,frames}){
         if(s!==current){
           if(next)a.sound.cut()
           current=s;p.renderer=s.renderer||'classic'
-          if(s.sequence)a.game=Riot.spectrumLoad(s,Riot)
+          if(s.sequence)a.game=Riot.spectrumLoad(s,Riot.v15)
         }
         if(s.sequence){
           const pair=s.sequence[(s.first||0)+next-s.start]

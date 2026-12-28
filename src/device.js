@@ -1,5 +1,5 @@
 // One WebGL 2 device per game. All eight arenas share geometry, programs and
-// targets. Animated instances update their transforms without uploading art.
+// targets. The Ward TV's small, live program is independent of the stage.
 'use strict'
 ;((R)=>{
   const S=R.Sets
@@ -117,7 +117,7 @@
       this.cinema=null;this.cinemaError=null;this.lightPass=null
       this.hdr=!!gl.getExtension('EXT_color_buffer_float')
       const inputs=this.inputs={grain:0,paths:1,mirror:2,scatter:3,image:4,depthMap:5,
-        blockers:6,aerial:7,bodies:8,actionInk:9,litInk:10,halation:11,material:12,scaled:13}
+        blockers:6,aerial:7,bodies:8,actionInk:9,litInk:10,halation:11,material:12,scaled:13,wardFeed:14}
       this.sky=program(gl,define(S.fullscreen,'DOME'),S.sky(),inputs)
       this.mesh=program(gl,S.solidVertex,S.solidFragment,inputs)
       this.effects=program(gl,S.solidVertex,S.particleFragment,inputs)
@@ -137,6 +137,7 @@
       const rays=R.lightPaths()
       texture(gl,1,rays.width,rays.height,gl.RG8,gl.LINEAR)
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,rays.width,rays.height,gl.RG,gl.UNSIGNED_BYTE,rays.data)
+      this.wardFeed=texture(gl,14,320,144,gl.RGBA8,gl.LINEAR)
       gl.disable(gl.CULL_FACE);gl.disable(gl.DITHER)
       gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
     }
@@ -325,6 +326,15 @@
       params.windowPx[0]=sw;params.windowPx[1]=sh;params.windowPx[3]=0
       params.optics[2]=this.scaled?1:0;params.optics[3]=layers&&lit?1:0
       this.upload(scene)
+      // The base and cinema halves of a split-screen draw share one upload.
+      // This is a display surface in the scene, so its light, rain occlusion
+      // and reflection go through the same passes as every other sign.
+      const world=scene.w
+      if(world.s===2&&world.reveal&&R.broadcastFeed&&(!lit||!split)){
+        const image=R.broadcastFeed(world.p.img,world.g,R.broadcastStyle,world.low)
+        bind(gl,14,this.wardFeed)
+        gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,image)
+      }
       this.stats.width=sw;this.stats.height=sh;this.stats.cinema=lit
       if(lit){
         this.sunPass(scene,params)

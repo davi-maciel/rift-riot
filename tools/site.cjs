@@ -5,43 +5,63 @@ const path=require('node:path')
 const root=path.resolve(__dirname,'..')
 function site(out=path.join(root,'build/site'),demo=false){
   const read=p=>fs.readFileSync(path.join(root,p),'utf8')
-  const css=read('style.css')
-  const html=read('index.html')
-    .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+css+'</style>')
-    .replace(/<script src="(src\/[a-z]+\.js)"><\/script>/g,(_,p)=>'<script>\n'+read(p)+'\n</script>')
-  if(html.includes('<script src='))throw Error('An external script was not included')
-  fs.mkdirSync(out,{recursive:true})
-  fs.writeFileSync(path.join(out,'.nojekyll'),'')
-  fs.writeFileSync(path.join(out,'index.html'),html)
-  let size=Buffer.byteLength(html)
-  for(const name of fs.readdirSync(path.join(root,'assets'),{recursive:true}).sort()){
-    const file=name.replaceAll('\\','/')
-    if(!/^(?:audio\/(?:\w+\/)?\w+\.mp3|fonts\/[\w-]+\.(?:txt|woff)|(?:fighters|stances|spirits|travel)\/\w+\.(?:webp|png)|(?:icon|logo|cutin|effects|signatures)\.png|title\.webp)$/.test(file))continue
-    const dst=path.join(out,'assets',file)
+  let size=0
+  function put(file,text){
+    const dst=path.join(out,file)
     fs.mkdirSync(path.dirname(dst),{recursive:true})
-    fs.copyFileSync(path.join(root,'assets',file),dst)
+    if(text===undefined)fs.copyFileSync(path.join(root,file),dst)
+    else fs.writeFileSync(dst,text)
     size+=fs.statSync(dst).size
   }
+  const inline=html=>html.replace(/<script src="(src\/[a-z]+\.js)"><\/script>/g,(_,p)=>'<script>\n'+read(p)+'\n</script>')
+  const css=read('style.css')
+  const html=inline(read('index.html'))
+    .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+css+'</style>')
+  if(html.includes('<script src='))throw Error('An external script was not included')
+  put('.nojekyll','')
+  put('index.html',html)
+  // The live TV comparison needs the game art and a subset of its scripts.
+  // It works on the playable site even when the MP4s are omitted.
+  const ward=inline(read('demos/ward.html'))
+  if(ward.includes('<script src="src/'))throw Error('An external Ward script was not included')
+  put('demos/ward.html',ward)
+  put('demos/ward.css')
+  put('demos/ward.js')
+  for(const name of fs.readdirSync(path.join(root,'assets'),{recursive:true}).sort()){
+    const file=name.replaceAll('\\','/')
+    if(!/^(?:audio\/(?:\w+\/)?\w+\.mp3|fonts\/[\w-]+\.(?:txt|woff)|(?:fighters|stances|spirits|travel)\/\w+\.(?:webp|png)|(?:icon|logo|cutin|effects|signatures|hypers)\.png|title\.webp)$/.test(file))continue
+    put('assets/'+file)
+  }
   if(demo){
-    // Publish just this release. The movie has the same path and bytes
-    // as the versioned archive. A normal game load never requests it.
+    // Keep the original #v15 deep link and movie path. Explicit ordering
+    // makes Showtime the landing film only once its release is indexed.
     const data=JSON.parse(read('demos/versions.js').split('window.riotArchive=')[1])
-    const reel=data.find(item=>item.version==='v15'&&item.title==='Link Up')
-    if(!reel)throw Error('Run npm run library with the v15 recording first')
-    const dir=path.join(out,'demos')
-    fs.mkdirSync(path.join(dir,'posters'),{recursive:true})
-    const page=read('demos/index.html').replace('Rift Riot • Replay archive','Rift Riot • Link Up')
-      .replace('Replay <em>archive</em>','Online <em>versus</em>')
+    const link=data.find(r=>r.version==='v15'&&r.title==='Link Up')
+    if(!link)throw Error('Run npm run library with the v15 recording first')
+    const show=data.find(r=>r.version==='v16'&&r.title==='Showtime')
+    const reels=show?[show,link]:[link]
+    const page=read('demos/index.html')
+      .replace('Rift Riot • Replay archive','Rift Riot • Fight replays')
+      .replace('Replay <em>archive</em>','Fight <em>replays</em>')
       .replace('href="../Rift%20Riot.html"','href="../"')
       .replace('<body>','<body class="featured">')
-    const index='window.riotArchive='+JSON.stringify([reel])+'\n'
-    fs.writeFileSync(path.join(dir,'index.html'),page)
-    fs.writeFileSync(path.join(dir,'versions.js'),index)
-    size+=Buffer.byteLength(page)+Buffer.byteLength(index)
-    for(const file of ['archive.js','archive.css',decodeURIComponent(reel.url),reel.poster,...reel.cues.map(c=>c.poster)]){
-      const target=path.join(dir,file)
-      fs.copyFileSync(path.join(root,'demos',file),target)
-      size+=fs.statSync(target).size
+      .replace('</head>','<link rel="stylesheet" href="watch.css">\n</head>')
+      .replace('</body>','<script src="watch.js"></script>\n</body>')
+      .replace('<div class="controls">',`<div class="controls">
+    <nav class="more" aria-label="More from Rift Riot">
+      <a href="ward.html">Ward TV <span aria-hidden="true">↗</span></a>
+      <a href="https://github.com/davi-maciel/rift-riot/tree/main/demos">Full archive <span aria-hidden="true">↗</span></a>
+    </nav>`)
+    put('demos/index.html',page)
+    put('demos/versions.js','window.riotArchive='+JSON.stringify(reels)+'\n')
+    put('demos/archive.js')
+    put('demos/archive.css')
+    put('demos/watch.js',read('tools/watch.js'))
+    put('demos/watch.css',read('tools/watch.css'))
+    for(const reel of reels){
+      put('demos/'+decodeURIComponent(reel.url))
+      const stills=new Set([reel.poster,...reel.cues.map(c=>c.poster).filter(Boolean)])
+      for(const file of stills)put('demos/'+file)
     }
   }
   return size

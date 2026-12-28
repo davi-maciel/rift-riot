@@ -87,7 +87,8 @@ test('big exchanges speed up the scene gradually without feeding back into simul
   assert.equal(a.seed,b.seed)
   assert.equal(a.clock,b.clock)
 })
-test('each chapter in the video contains its actual crossing and the reel lands every hyper',()=>{
+test('Living Arenas shows every crossing and lands each of its original hypers',()=>{
+  const {Match,fighters,moves}=Riot.v15
   const reel=clips(),landed=new Set()
   assert.deepEqual([...reel.map(ch=>ch.stage)].sort(),stages.map(s=>s.id))
   assert.equal(frames%3,0)
@@ -106,7 +107,7 @@ test('each chapter in the video contains its actual crossing and the reel lands 
         if(i<rec.first)continue
         for(const e of g.sounds){
           if(e.type==='arrival')arrivals.push(e.stage)
-          if(e.hit&&Riot.moves[e.move].cost)landed.add(e.move)
+          if(e.hit&&moves[e.move].cost)landed.add(e.move)
           if(e.hit&&e.team)landed.add('trinity')
           if(e.type==='ko')ko=e
         }
@@ -120,7 +121,7 @@ test('each chapter in the video contains its actual crossing and the reel lands 
     }
   }
   assert.ok(reel.at(-1).decider)
-  assert.deepEqual(landed,new Set([...Riot.fighters.map(f=>f.hyper),'trinity']))
+  assert.deepEqual(landed,new Set([...fighters.map(f=>f.hyper),'trinity']))
   assert.equal(previous,chapters.at(-1).finish)
   assert.ok(frames>previous)
 })
@@ -144,6 +145,7 @@ test('an early down waits for the first destination and an encore cannot restart
   }
 })
 test('Second Wind follows a real knockout through every final location with all its audio cues',()=>{
+  const {Match,encoreAt,encoreSound}=Riot.v15
   const reel=require('../tools/second.cjs')
   assert.equal(reel.frames%3,0)
   let last=0,final=false
@@ -166,7 +168,7 @@ test('Second Wind follows a real knockout through every final location with all 
           if(cue.type==='encore'){
             assert.equal(downs,1)
             assert.equal(cue.stage,ch.stage)
-            assert.ok(game.tick<Riot.encoreAt*60+Riot.encoreSound[ch.stage])
+            assert.ok(game.tick<encoreAt*60+encoreSound[ch.stage])
             assert.equal(game.scene.encore,game.scene.firstDown+69)
             assert.ok(i-rec.first<ch.clean-ch.play)
             seen.add(ch.stage)

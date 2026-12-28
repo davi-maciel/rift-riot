@@ -160,6 +160,7 @@
     flare(c,x+6*k,y-6*k,6*k,white)
     glints(c,t,x,y,r*.95,p,5)
   }
+  R.pixel={palettes,dot,line,oval,flare,bolt,shard,paper,swipe,glints}
   Object.assign(Paint.prototype,{
     cel(row,t,x,y,w,h=w,opacity=1,flip=1){
       const c=this.c,k=(floor(t)%4+4)%4
@@ -237,7 +238,7 @@
     shot(s){
       const c=this.c,{m,dir,age:t,w:r}=s,p=palettes[s.f.id]
       c.save();c.translate(round(s.x),-round(s.y));c.scale(dir,1)
-      switch(m.style){
+      if(!this.extendedShot?.(s,p))switch(m.style){
         case 'fire':
           this.cel(4,t/2,-18,0,96,77)
           for(let i=0;i<4;i++)flare(c,-18-(t*3+i*14)%49,sin(t*.27+i)*15,2,p[i+1])
@@ -754,6 +755,7 @@
           bolt(c,57,-59,93,-20,t,p,4)
           swipe(c,34,-73,61,71,-1.31+u,2.15,7,p)
           break
+        default:this.extendedSkill?.(f,t,p,x)
       }
     },
     moveFX(f,g){

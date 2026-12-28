@@ -109,7 +109,7 @@ async function check(){
         const best={}
         // Include the short interval between billboards when a train cab
         // passes the gap, the top and base of the wing beat and the turn.
-        const stops={road:[-83,-73],firebird:[-54,20,45],offering:[-52,70],aurora:[-68,54]}
+        const stops={road:[-83,-73],gondolier:[-54,20,45],pavone:[-119,-36,63],offering:[-52,70],aurora:[-68,54]}
         for(const v of views[stage])for(const d of [0,...(stops[v.id]||[])]){
           pose(v,d)
           for(const z of new Set([v.zoom,1])){

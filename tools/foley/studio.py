@@ -17,6 +17,15 @@ def seed(key):
     _rng = np.random.default_rng(int.from_bytes(hashlib.sha256(key.encode()).digest()[:8], 'big'))
 
 
+def resume_noise(position):
+    """Resume a seeded noise stream at a captured sample-generation boundary."""
+    generator = _rng.bit_generator
+    data = generator.state
+    assert data['bit_generator'] == 'PCG64' and not data['has_uint32']
+    data['state']['state'] = position
+    generator.state = data
+
+
 def rand(a, b):
     return _rng.uniform(a, b)
 
@@ -126,6 +135,34 @@ def sample(lib, key, rate=1, lo=32, hi=0, duration=.5, trim=True, start=0,
     x = speed(x, rate)
     x = eq(x, lo, hi)
     return unit(cut(x, duration or length(x), release, attack))
+
+
+@lru_cache(maxsize=40)
+def master(name, stereo=False):
+    """Read an existing 48 kHz lossless master for layering or resampling."""
+    audio, rate = sf.read(OUTPUT / (name+'.wav'), always_2d=True)
+    assert rate == SR, name
+    return audio if stereo else audio.mean(axis=1)
+
+
+def take(name, d=.18, rate=1., lo=135, hi=12600, offset=0., back=False):
+    """Cut, varispeed and filter a fragment of a dry source, typically <100 ms."""
+    x = master(name)
+    i = samples(offset)
+    x = speed(x[i:i+samples(d*rate+.01)], rate)
+    if back:
+        x = x[::-1]
+    return unit(cut(eq(x, lo, hi), d, min(.026, d*.34)))
+
+
+def scatter(name, d, n, *, rate=1., lo=1900, hi=14500, g=.068, pos=.08):
+    """Uncorrelated debris sprays from both sides of a single source transient."""
+    layers = []
+    for i in range(n):
+        t = (i+rand(0, .86)) / n
+        x = take(name, g*rand(.55, 1.54), rate*rand(.68, 1.41), lo, hi, rand(.003,pos))
+        layers.append((x, rand(-5,0)-8*t, d*t, (-1)**i*rand(.26,.93)))
+    return unit(mix(*layers))
 
 
 def fabric(d=.16, rate=1., n=None, reverse=False):

@@ -87,12 +87,6 @@
       }
       this.footer([...(action?[['Enter',action,'ok']]:[]),['Esc','Back','back'],['M',a.sound.mute?'Sound off':'Sound on','mute'],['F','Full screen','fullscreen']])
     },
-    draftProgress(a){
-      const r=1-a.side,count=a.picks[r].length
-      this.bar(385,41,221,18,ink+'e0',5)
-      this.label('P'+(r+1)+'    /    '+(a.online.ready[r]?'Ready':'Picked   '+count+' / 3'),401,50,9.5,teams[r])
-      for(let j=0;j<3;j++)this.bar(530+j*22,47,18,6,j<count?teams[r]:'#34375d',2)
-    },
     room(a){
       const n=a.online,c=this.c,id=a.arena,arena=stages[id],ready=n.ready[a.side]
       if(this.roomStage!==id||!a.elapsed){this.roomStage=id;this.roomAt=this.now}
@@ -106,6 +100,7 @@
       this.rect(0,157,640,178,this.grad(0,157,0,331,ink,'#16184b','#242073'))
       this.bar(487,11,158,27,ink+'df',9)
       this.header('Fight room','You   P'+(a.side+1)+'     /     '+n.ping+' ms')
+      if(id===2)this.wardStation(18,101)
       this.big(arena.name,320,73,31,cream,'center',5,284)
       this.bar(226,98,185,17,ink+'e7',6)
       this.label('0'+(id+1)+'  /  08     '+(a.side?'P1 chooses arena':'Your arena'),320,107,9.5,arena.tint,'center',166)

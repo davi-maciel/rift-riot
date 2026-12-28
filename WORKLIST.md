@@ -2,7 +2,68 @@
 
 The current pass covers the controls, animation, combat and stage requests. Checked items have an implementation and a verification pass.
 
-## Online versus
+## Showtime verification
+
+- [Shared selection](docs/showtime/select.webp) lets both players navigate together. [Overlapping cursors](docs/showtime/same.webp) stay visible. The [online replay](demos/v16-inputs.json) records the outcome of a Chrome and WebKit test match after the armor fix.
+- The [command list](docs/moves.md) covers seven specials and three solo hypers per fighter. [The move tests](tests/motions.test.cjs) feed the commands to the simulation from both sides.
+- The [defense report](docs/defense.md) compares version 15 against 16. Repeated Cross won 859 of the 1,152 regular and 462 of the 768 irregular trials in v15. It won none in either set in v16.
+- The [controller check](tools/controlcheck.cjs) exercises the [DualShock 4](docs/showtime/ps4.webp) and [Xbox](docs/showtime/xbox.webp) prompts, button highlights, test pulses, pause and unplug with virtual pads. Physical motor strength still needs a hands-on check.
+- [Ward TV](demos/ward.html) shows three interpretations of a single fight. The [viewer check](tools/broadcastcheck.cjs) covers all 152 moves and strength variations, including assists. The [stage guide](STAGES.md) and [travel paths](docs/crossings.md) cover all eight arenas.
+- [Pixel checks](tools/pixelcheck.cjs) cover 656 cels, 176 attack samples, 96 guide entries and 56 isolated special effects. The [audio checks](AUDIO.md) cover all 555 cues and the three-fighter mix.
+
+## Special moves and arcade inputs
+
+- [x] Study the local llm-fight motion library, move data and combo routes. Make motions and attack strengths the primary route to special moves and hypers.
+- [x] Give each fighter seven distinct specials, plus useful strength variations. Teach the directions for each side, including motion shortcuts and meter requirements.
+- [x] Verify the input buffer on keyboard, gamepad, touch and online. Test false positives, reversals, charge, jumps, cancels and training playback.
+
+## Defense and difficulty
+
+- [x] Reproduce repeated PS4 Cross against Master on the shipping build and check the gaps, pushback, stun, blocking, wakeup and punish windows.
+- [x] Fix any true loops in the shared rules. Improve the CPU's defense against predictable strings without reading private inputs or bypassing combat rules.
+- [x] Compare all eight leads, repeated normals, specials, both sides, corner routes and multiple timings against the baseline. Verify valid combos and difficulty progression.
+
+## Character art, haptics and home
+
+- [x] Restore Hadal Lift's depth readout. Use historical sea monster art and cephalopod anatomy for the Leviathan, with suckers on the underside of each connected arm.
+- [x] Rebuild Neon Ward's TV with the exact on-stage animation, projectiles, partners and hits. Compare three original retro arcade treatments.
+- [x] Compare the earlier 2D Titan Falls guardian with the current model. Restore the imposing silhouette, improve sculpting and correct the hand and thumb through the full arm movement.
+- [x] Stagger Moonfall's leaping koi and check their paths over complete cycles to prevent midair intersections.
+- [x] Check both of Nyx’s antennae in portraits, animation sheets and in play. Fix missing or ambiguous silhouettes.
+- [x] Add controller haptics with per-seat feedback, a saved off switch and safe fallback for browsers without rumble.
+- [x] Rebuild the button maps using the real DualShock 4 and Xbox layouts, with clear callouts for each button and control scheme.
+- [x] Try moving, stage-inspired home backgrounds, check menu contrast and support reduced motion.
+
+## Stage movement
+
+Audit each crossing, including secondary traffic, for a path and rhythm that fit the subject. Preserve stage timing, parallax, the original animation rigs and reduced motion.
+
+- [x] Sunset Line
+- [x] Moonfall
+- [x] Neon Ward
+- [x] Titan Falls
+- [x] Cloud Express
+- [x] Hadal Lift
+- [x] Retire Furnace Rush from gameplay. Build Midnight Masque with its own moving platform, canal crossing, bridge, opera house, mechanical peacock, lighting, score integration, discovery and tour. Keep the numbered movie archive intact.
+- [x] Orbit Break
+
+## Hypers and title
+
+- [x] Remove the “3 on 3 / Tag Team Arcade” line from the home screen.
+- [x] Give all eight fighters at least three distinct hypers with different uses, timing, attacks and counterplay.
+- [x] Build large, fighter-specific pixel effects, including full-screen attacks. Preserve gameplay readability and reduced motion.
+- [x] Trace current hyper sounds, give every move its own sound design and check the mix during team attacks.
+- [x] Update controls, guide, previews, CPU choices, replays and online compatibility. Test each move on both sides of the arena.
+
+## Shared team select
+
+- [x] Put the eight fighters between two live previews. Show both cursors, overlapping highlights and both teams in pick order.
+- [x] Let both local players browse, pick, fill and undo independently with keyboards, pads, mouse and touch.
+- [x] Share hover changes and confirmed lineups online. Keep both players on selection until the last slot fills, including when editing.
+- [x] Check simultaneous input, team changes, assist choices, online rematches and offline modes. Reproduce missed taps during network waits and verify the button prompts for both seats.
+- [x] Publish the [browser game](https://davi-maciel.github.io/rift-riot/), [standalone build](Rift%20Riot.html), [Showtime replay](https://davi-maciel.github.io/rift-riot/demos/#v16) and [Ward TV comparison](https://davi-maciel.github.io/rift-riot/demos/ward.html).
+
+## Online versus · v15
 
 - [x] Check private, two-seat WebRTC rooms, full and invalid invites, direct connections and relayed data in isolated browsers.
 - [x] Ship a [public browser entry point](https://davi-maciel.github.io/rift-riot/#online). Create a room from the game and share one invite link. Keep offline play independent.
@@ -17,7 +78,7 @@ The current pass covers the controls, animation, combat and stage requests. Chec
 - The [rollback tests](tests/rollback.test.cjs) compare eight full matches and their sound cues against local play, with loss, duplication, reordering and interruptions. [Room tests](tests/rooms.test.cjs) cover concurrent ready, cancel and stage changes.
 - [v15](demos/Rift%20Riot%20v15%20-%20Link%20Up.mp4) replays two test players’ confirmed inputs from one eight-match room. All eight [replay checks](tests/linkup.test.cjs) matched. The video decoded through frame 5,805 with 48 kHz stereo audio. All fourteen earlier movie checksums and the [archive player checks](tools/archivecheck.cjs) passed.
 
-## 3D model pass
+## 3D model pass · v13
 
 [Individual model checklist](MODELS.md) · [Measured mesh ledger](docs/meshes.md) · [Offline viewer](Rift%20Riot%20-%20In%20Focus.html) · [Overview](docs/models-v13/overview.webp)
 
@@ -32,7 +93,7 @@ The current pass covers the controls, animation, combat and stage requests. Chec
 - [x] Orbit Break. Check the portal, dock, ships, satellite, asteroid field, rescue and flight deck.
 - [x] Check attachment and motion, both camera limits, lighting, the vector fallback and live frame timing. Preserve the earlier recordings and publish a numbered inspection reel.
 
-## Stage transitions
+## Stage transitions · v12
 
 - [x] Measure adjacent frames in every arena and check how hits and early knockouts change the timing.
 - [x] Ease combat-driven acceleration and keep chapter cues, visitors, parallax, deck alignment and match timing intact.
@@ -41,7 +102,7 @@ The current pass covers the controls, animation, combat and stage requests. Chec
 - [x] Correct repeated frames at 60 Hz, prepare intro and knockout lettering in advance and postpone increases in scenery resolution during crossings.
 - [x] Check near-simultaneous knockout and finale cues, repeated visitors and late loops. Verify the offline build and publish the comparison.
 
-## Eight 3D stages
+## Eight 3D stages · v10
 
 - [x] Make WebGL 2 the default for all eight arenas. Remove pixel images from the stages, vehicles, animals, platforms and stage previews. Preserve the original videos and v09 comparison.
 - [x] Rebuild Sunset Line, Moonfall, Neon Ward and Titan Falls with animated geometry, weather and individual finales.
@@ -50,14 +111,14 @@ The current pass covers the controls, animation, combat and stage requests. Chec
 - [x] Check every chapter and visitor in motion. Verify the native game, offline package, controller prompts, context fallback and browser performance.
 - [x] Record and publish a new numbered tour with the game music and a gallery of all eight stages.
 
-## Lighting experiment
+## Lighting experiment · v11
 
 - [x] Save a playable baseline of the 3D stage rebuild for direct comparisons.
 - [x] Design distinct moving light sources, atmospheric scattering, shadows and reflections for each location.
 - [x] Connect the light on the fighters and floor to the environment, hit flashes, projectiles and supers. Preserve the pixel grid and hard edges.
 - [x] Compare matched moments before and after, check combat visibility, motion settings and GPU cost, then publish a separately numbered recording.
 
-## Model verification
+## Model verification · v13
 
 - [Compare the angler](demos/models.html#angler) and [the Leviathan](demos/models.html#leviathan) against v12. The [illustrated checklist](MODELS.md) covers all eight stages in 104 views. The [inventory](docs/meshes.md) lists 350 meshes including the shared light quad. Each of the 512 stage-specific entries for solid and transparent shapes has a close-up in the viewer.
 - Press **I** to inspect an assembly. Click a tooth to see its buried root and select **All** to show both rows. Use [Arm & suckers](demos/models.html#suckers) to follow a curl back to the mantle. Check [a propeller](demos/models.html#sub/impeller), [the wrist](demos/models.html#fingers), [the skywhale](demos/models.html#pleats) or [the rescue hatch](demos/models.html#hatch) the same way.

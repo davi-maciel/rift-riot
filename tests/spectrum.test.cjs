@@ -1,7 +1,8 @@
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const {clips,frames,load}=require('../tools/spectrum.cjs')
-const {fighters,moves,trials,progress,stages}=Riot
+const {trials,progress}=Riot
+const {fighters,moves,stages}=Riot.v15
 
 test('Full Spectrum chapters cover eight solo signatures, three different ensembles and a CPU knockout',()=>{
   const edit=clips(),solo=new Set(),groups=new Set(),arenas=new Set()
@@ -16,7 +17,7 @@ test('Full Spectrum chapters cover eight solo signatures, three different ensemb
       end=shot.end
       if(shot.stage===7)assert.equal(shot.renderer,shot.mode==='scene'?'split':'gpu')
       if(!shot.sequence)continue
-      const g=load(shot,Riot)
+      const g=load(shot,Riot.v15)
       const lesson=trials[shot.p1[0]][shot.trial],heights=[0,0],hits=new Set(),releases=[]
       let best=0
       for(let i=0;i<shot.end-shot.start;i++){

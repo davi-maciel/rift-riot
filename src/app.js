@@ -18,9 +18,18 @@
       this.paint.prepareCalls()
       this.sound=new Sound()
       this.renderer='gpu'
+      try{
+        const saved=Number(localStorage.getItem('rift-broadcast'))
+        if(Number.isInteger(saved)&&R.broadcastStyles?.[saved])R.broadcastStyle=saved
+      }catch{}
       try{if(localStorage.getItem('riot.scenery')==='classic')this.renderer='classic'}catch{}
       this.sightings=0
-      try{this.sightings=Number(localStorage.getItem('riot.sightings'))&255}catch{}
+      // The old slot 6 visitor retired with its arena. Carry the other
+      // seven discoveries forward without changing older builds' saves.
+      try{
+        const saved=localStorage.getItem('riot.sightings.2')
+        this.sightings=saved===null?Number(localStorage.getItem('riot.sightings'))&191:Number(saved)&255
+      }catch{}
       this.tick=0;this.mode=0;this.level=1;this.dummy=0;this.trial=0;this.cleared={};this.demo=null
       this.side=0;this.screen='home';this.elapsed=0;this.index=0
       this.assists=defaultAssists()
@@ -57,11 +66,13 @@
     }
     menu(){
       this.game=null;this.demo=null;this.watching=false;this.round=0
+      this.selection=null
       this.go('home',this.mode)
     }
     draft(side=0){
       this.assists=defaultAssists()
       this.watching=false;this.picks=[[],[]];this.side=side;this.round=0;this.cleared={};this.trial=0
+      this.selection=this.mode===2||this.online?new R.TeamSelect(this):null
       this.sound.cut()
       this.arena=0;this.custom=false;this.go('select',side*4)
       this.sound.play('draft')
@@ -78,12 +89,8 @@
         list.push(this.index)
       }
       this.sound.play('pick',{id:all?list[0]:this.index,size:list.length,side:this.side,pan:this.side?.28:-.28})
-      if(this.online)this.online.pick()
       if(list.length<3){
         while(list.includes(this.index))this.index=wrap(this.index+1,8)
-      }else if(this.online)return
-      else if(!this.side&&this.mode===2){
-        this.side=1;this.go('select',4)
       }else{
         if(!this.side)this.autoRivals()
         else this.custom=true
@@ -101,13 +108,13 @@
       this.guideRow=1
       this.go('guide')
     }
-    previewMove(row=this.guideRow){
+    previewMove(row=this.guideRow,heavy=this.preview?.heavy){
       // Include the actual partners if the guide was opened from a fight or
       // a half-completed draft. Never borrow the live match or its input log.
       const ids=this.lastScreen==='select'||this.lastScreen==='room'?this.picks[this.side]:
         this.lastScreen==='home'?[]:this.game.teams[0].units.map(f=>f.id)
       this.guideRow=wrap(row,R.guideMoves[this.guideId].length)
-      this.preview=new R.MovePreview(this.guideId,this.guideRow,ids)
+      this.preview=new R.MovePreview(this.guideId,this.guideRow,ids,heavy)
       this.sound.cut()
       if(this.screen!=='preview')this.go('preview')
     }
@@ -181,14 +188,35 @@
       else this.level=wrap(this.level+delta,4)
       this.sound.play('cursor')
     }
-    command(key,index){
+    command(key,index,seat){
       if(key==='mute'){this.sound.toggle();return}
       if(key==='fullscreen'){
         if(document.fullscreenElement)document.exitFullscreen()
         else document.documentElement.requestFullscreen?.().catch(()=>{})
         return
       }
+      if(this.screen==='select'&&this.selection){
+        this.selection.command(key,index,seat)
+        return
+      }
+      if((key==='online'||key==='station')&&R.broadcastStyles&&
+        (this.screen==='room'?this.arena===2:['tour','stage'].includes(this.screen)&&this.index===2)){
+        R.broadcastStyle=wrap(R.broadcastStyle+1,R.broadcastStyles.length)
+        try{localStorage.setItem('rift-broadcast',R.broadcastStyle)}catch{}
+        this.sound.play('cursor')
+        return
+      }
       if(this.online?.command(key,index))return
+      if(this.screen==='prompts'&&(key==='renderer'||key==='check'||this.input.check)){
+        if(key==='probe'){
+          this.input.check.tap=index
+          this.input.check.until=this.tick+26
+        }else if(key==='renderer'||key==='check'||key==='back'){
+          this.input.toggleCheck()
+          this.sound.play(this.input.check?'select':'back')
+        }
+        return
+      }
       if(key==='prompts'&&(this.screen==='home'||this.screen==='pause')){
         this.promptReturn={screen:this.screen,index:this.index}
         this.go('prompts',R.promptModes.indexOf(this.input.prompts))
@@ -230,6 +258,17 @@
       if(ok&&this.screen!=='select')this.sound.play('select')
       switch(this.screen){
         case 'prompts':
+          if(key==='style'||key==='watch'){
+            this.input.toggleStyle()
+            this.sound.play('select')
+          }
+          if(key==='random'||key==='haptics'){
+            this.input.haptics.cycle()
+            this.sound.play('select')
+          }
+          if(key==='guide'||key==='test'){
+            this.sound.play(this.input.haptics.test(this.lowFX)?'select':'deny')
+          }
           if(dx||dy)this.index=wrap(this.index+dx+dy,R.promptModes.length)
           if(ok)this.input.choosePrompts(R.promptModes[this.index])
           if(ok||back||key==='prompts'){
@@ -254,8 +293,7 @@
             if(this.picks[this.side].length)this.index=this.picks[this.side].pop()
             else if(this.side){
               this.side=0
-              if(this.mode===2)this.index=this.picks[0].pop()
-              else{this.autoRivals();this.custom=false;this.go('stage',this.arena)}
+              this.autoRivals();this.custom=false;this.go('stage',this.arena)
             }else this.menu()
           }
           if(ok||key==='random')this.pick(!ok)
@@ -302,7 +340,9 @@
           if((key==='guide'||key==='rival')&&this.mode!==2)this.rival()
           if(key==='assists'){this.arena=this.index;this.go('assists')}
           if(back){
-            this.arena=this.index;this.side=this.custom?1:0
+            this.arena=this.index
+            if(this.selection){this.selection.edit(seat??0);return}
+            this.side=this.custom?1:0
             this.go('select',this.picks[this.side].pop())
           }
           if(ok){this.arena=this.index;this.begin()}
@@ -351,6 +391,7 @@
             this.guideId=key==='face'?index:wrap(this.guideId+dy,R.fighters.length)
             this.previewMove(this.guideRow+dx)
           }else if(ok)v.paused=!v.paused
+          else if((key==='watch'||key==='strength')&&R.heavies[v.entry.move.id])this.previewMove(this.guideRow,!v.heavy)
           else if(key==='random')this.previewMove()
           else if(key==='guide'){
             v.paused=true;v.step()
@@ -426,12 +467,13 @@
       if(g.scene.secret!==g.tick||this.sightings&(1<<g.stage))return
       this.sightings|=1<<g.stage
       g.scene.discoveredAt=g.tick+R.encounter[g.stage]
-      try{localStorage.setItem('riot.sightings',String(this.sightings))}catch{}
+      try{localStorage.setItem('riot.sightings.2',String(this.sightings))}catch{}
     }
     update(){
       this.tick++;this.elapsed++
       this.input.controllers()
       if(this.online?.update())return
+      if(this.screen==='select'&&this.selection){this.selection.step();return}
       if(this.tick===this.introduce&&this.screen==='home')this.sound.play('title')
       if(this.screen==='preview'){
         // Audition a move once. Automatic loops and single stepping stay
@@ -459,7 +501,10 @@
       const p1=this.demo?(this.demo.lesson.inputs[g.tick-24]||0):this.watching?this.bots[0].input(g):this.input.input(0)
       const p2=this.demo?0:this.mode===2?this.input.input(1):this.mode===3?this.dummyInput():this.bots[1].input(g)
       g.step(p1,p2)
-      if(!this.demo&&!this.watching)this.discover(g)
+      if(!this.demo&&!this.watching){
+        this.discover(g)
+        this.input.haptics.fight(g.sounds,this.lowFX)
+      }
       for(const s of g.sounds)this.sound.play(s)
       if(this.demo){
         if(g.tick>this.demo.finish&&!g.point(0).action&&!g.point(1).stun&&!g.point(1).fall)this.trainingReset()
@@ -491,6 +536,8 @@
       const hash=location.hash
       if(hash==='#online'||hash.startsWith('#join')){
         if(a.screen==='home')new R.Online(a,hash)
+      }else if(hash==='#ward'&&a.screen==='home'){
+        a.mode=0;a.draft();a.arena=2
       }
     }
     openLink()

@@ -4,7 +4,9 @@
 const {writeFileSync}=require('node:fs')
 const {resolve}=require('node:path')
 for(const name of ['data','engine','bot','cues'])require('../src/'+name+'.js')
-const {Match,Bot,stages,tracks}=Riot
+require('../demos/v15-rules.js')
+const {Match,Bot,stages}=Riot.v15
+const {tracks}=Riot
 // Seed, CPU 2 difficulty, first tick to show, number of beats, music
 // offset in bars, each team, and the two horizontal camera positions.
 const cuts=[
