@@ -26,7 +26,9 @@
     await openFiles()
     const url=R.asset('audio/'+name+'.mp3')
     if(!url.startsWith('data:')){
-      const response=await fetch(url)
+      // A changed voice cut moves every downstream cue in the gapless bank.
+      // Give the new index its matching recording even on a warm HTTP cache.
+      const response=await fetch(name==='voices/bank'?url+'?v='+R.banks.timing[name].frames:url)
       if(!response.ok)throw Error('Audio file missing: '+name)
       return response.arrayBuffer()
     }

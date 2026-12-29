@@ -49,7 +49,7 @@ The synthetic singer [CHiAKi (DiffSinger)](https://chiaki.ch/en/character/chiaki
 
 The band uses sampled instruments and percussion performances from the GarageBand and Logic sound libraries installed on the production Mac. The arrangements combine individually sequenced parts, layered drum kits and edited Apple Loops. The player varies attacks, timing, intonation and note lengths. The mix uses guitar filtering, stereo delays, compression and room and plate responses. Finished mixes ship in the game and album. The source Apple recordings and instruments stay in the installed libraries. See [Apple's guidance on GarageBand loops](https://support.apple.com/en-ae/102034).
 
-All eight fighters and the announcer have 26 clips each. Original scripts and text descriptions drove local speech synthesis with Qwen3-TTS VoiceDesign. Nineteen of the 234 clips use processed CC0 human reactions. [The cast notes](VOICES.md) list the sources, roles and filters. No actor reference recordings went into voice design.
+All eight fighters and the announcer have 26 clips each. Sound produced the Midnight announcer performances. Original scripts and text descriptions drove local fighter speech synthesis with Qwen3-TTS VoiceDesign. Nineteen of the 234 clips use processed CC0 human reactions. [The cast notes](VOICES.md) list the sources, roles and filters.
 
 The [effects bank](EFFECTS.md) holds **321 clips**. The seven specials and command normal for each fighter have 64 release sounds between them. Each of the **24 solo hypers** has its own opening, release and finish. The 70 additional contact clips bring the hyper total to 142. The bank also covers team attacks, movement, defense, menus and 24 stage events. The eight stereo ambience loops load separately.
 

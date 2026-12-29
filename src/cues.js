@@ -245,9 +245,12 @@
           break
         case 'result':{
           fx(e.win?'win':'lose')
-          const call=e.draw?'draw':e.local?'p'+(e.side+1):e.arcade?'arcade':e.win?'win':'lose'
-          ann(call,.64,.064)
-          if(!e.draw&&name)speak('win',8,-.15,{delay:R.banks.voices['ann.'+call][1]+.23,force:true,pan:0})
+          const call=e.draw?'draw':e.local?'p'+(side+1):e.arcade?'arcade':e.win?'win':'lose'
+          // The result sting hits on the cut. Let a long "Hyper finish!"
+          // resolve before the verdict, then hand the mic to the winner.
+          const delay=Math.max(.064,(this.voices.finish?.end??-1)-t+.104)
+          ann(call,.64,delay)
+          if(!e.draw&&name)speak('win',8,-.15,{delay:delay+R.banks.voices['ann.'+call][1]+.166,force:true,pan:0})
           break
         }
         case 'hyper':

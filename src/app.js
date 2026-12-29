@@ -54,7 +54,8 @@
         this.tourHold=false;this.tourRate=1;this.tourWait=0;this.tourCut=null
       }else if(['select','stage','room'].includes(screen)){
         // Let the announcer finish over the last drum fill before the singer.
-        this.sound.music('menu',false,R.tracks[1].duration-1.19)
+        const call=R.banks?.voices?.['ann.select']?.[1]??1.47
+        this.sound.music('menu',false,R.tracks[1].duration-call-.19)
       }else if(screen==='pause'&&before==='fight'){
         this.sound.play('pause')
       }else if(screen==='fight'&&before==='pause'){

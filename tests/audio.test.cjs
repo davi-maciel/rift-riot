@@ -225,3 +225,26 @@ test('match-ending calls leave the next fighter a clear entrance after a single 
     }
   }
 })
+
+test('Midnight leaves room between the finish, verdict and winning fighter',()=>{
+  const voices=Object.keys(banks.voices).filter(k=>k.startsWith('ann.'))
+  assert.equal(voices.length,26)
+  for(const k of voices){
+    const samples=Math.round(banks.voices[k][1]*24000)
+    const master=fs.readFileSync(path.join(__dirname,'../art/voices/midnight',k.slice(4)+'.wav'))
+    assert.equal(master.readUInt32LE(24),24000)
+    assert.equal(master.readUInt16LE(34),24)
+    assert.equal(master.readUInt32LE(master.indexOf('data')+4),samples*3)
+  }
+  for(const ending of [{},{hyperFinish:true},{perfect:true},{time:true}]){
+    for(const result of [{win:true},{win:false},{win:true,arcade:true},{win:true,local:true},{win:true,local:true,side:1},{draw:true}]){
+      const sheet=new CueSheet()
+      const spoken=[...sheet.cues({type:'ko',...ending},0),...sheet.cues({type:'result',id:1,...result},142/60)].filter(c=>c.bank==='voices')
+      assert.equal(spoken.length,2+Number(!!(ending.perfect||ending.hyperFinish))+Number(!result.draw))
+      for(let i=1;i<spoken.length;i++){
+        const prev=spoken[i-1],cur=spoken[i]
+        assert.ok(cur.at>=prev.at+banks.voices[prev.key][1]/prev.rate+.08,prev.key+' overlaps '+cur.key)
+      }
+    }
+  }
+})

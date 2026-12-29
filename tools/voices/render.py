@@ -17,6 +17,7 @@ from session import SCRIPT, PICKUPS, CONTEXT
 
 SR = 24000
 ASSETS = Path(__file__).resolve().parents[2] / "assets" / "audio" / "voices"
+MIDNIGHT = Path(__file__).resolve().parents[2] / "art" / "voices" / "midnight"
 TARGET = -17
 CEILING = -2
 CONTEXT_KEYS = {role+"."+key for role, phrases in CONTEXT.items() for key in phrases}
@@ -224,7 +225,7 @@ def encode(clips, folder):
     silence = np.zeros(frames(.12))
     parts = [silence]
     start = len(silence)
-    # The first edition's 186 offsets and first-sample alignment stay stable.
+    # Retain the original cue order. Recalculate offsets after every voice edit.
     for name in sorted(clips, key=lambda k: (k in CONTEXT_KEYS, k)):
         x = clips[name]
         index[name] = [round(start/SR, 6), round(len(x)/SR, 6)]
@@ -264,6 +265,18 @@ if __name__ == "__main__":
     clips = {}
     for role, regions in REGIONS.items():
         if args.roles and role not in args.roles:
+            continue
+        if role == "ann":
+            # These are approved, mastered takes. Running them through the old
+            # performance's character effects a second time changes the read.
+            for source in sorted(MIDNIGHT.glob("*.wav")):
+                name = "ann." + source.stem
+                x, sr = sf.read(source)
+                assert sr == SR and x.ndim == 1
+                clips[name] = x
+                (export / (name + ".wav")).write_bytes(source.read_bytes())
+            if len([k for k in clips if k.startswith("ann.")]) != 26:
+                raise ValueError("Incomplete Midnight voice masters")
             continue
         for take, cuts in regions.items():
             if take in SAMPLES:

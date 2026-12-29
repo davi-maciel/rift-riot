@@ -64,7 +64,7 @@
       const keys=f?['pick','intro',...f.skills.slice(0,4),f.hyper,'team',f.command,'tag','assist','win',
         'atk1','atk2','atk3','atk4','atk5','hurt1','hurt2','hurt3','ko',...extra]:announcer
       const id=keys[this.line]
-      return {name:f?.name||'Announcer',color:f?.color||pink,key:key+'.'+id,count:keys.length,
+      return {name:f?.name||'Midnight • Announcer',color:f?.color||pink,key:key+'.'+id,count:keys.length,
         take:(f&&moves[id]?.name)||labels[id]||id.replace(/^atk/,'Attack ').replace(/^hurt/,'Hurt ')}
     }
     audition(a,row){

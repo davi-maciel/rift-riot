@@ -6,7 +6,9 @@ The game carries 234 mono cues in [bank.mp3](assets/audio/voices/bank.mp3). [ind
 
 Each fighter has 26 cues. The command call, four specials and signature super use the move IDs in [data.js](src/data.js). The other keys include `pick`, `intro`, `tag`, `assist`, `team`, `win`, `atk1` through `atk5`, `hurt1` through `hurt3` and `ko`.
 
-Five short lines per fighter cover alternate projectile and rush cries (`cast`, `rush`), throws (`throw`), defensive bursts (`break`) and the final teammate's entrance (`last`). The announcer's 26 cues use the `ann.` prefix, including air combos, hyper finishes, danger and player-specific wins. The 48 additional cues follow the original 186 in the audio file so the original timings stay intact.
+Five short lines per fighter cover alternate projectile and rush cries (`cast`, `rush`), throws (`throw`), defensive bursts (`break`) and the final teammate's entrance (`last`). The announcer's 26 cues use the `ann.` prefix, including air combos, hyper finishes, danger and player-specific wins. The 48 additional cues follow the original 186 in the audio file. The engine reads each start and duration from the index.
+
+**Midnight** is the announcer. In Sound Lab, choose Voice and scroll one place past Volt. Listen to the quiet rise on “Ready?”, the sharp command on “Fight!” and the restrained verdicts after the match. The [26 dry masters](art/voices/midnight) were performed with one synthetic voice from Sound. Nine calls keep the selected audition takes. The other seventeen come from sessions directed to match that delivery. The game mixer adds the room sound, music ducking and short echo at playback.
 
 | Fighter | Face-off line | Signature call | Voice direction |
 |---|---|---|---|
@@ -21,7 +23,7 @@ Five short lines per fighter cover alternate projectile and rush cries (`cast`, 
 
 ## Sources and credits
 
-The announcer, spoken lines and most effort sounds were synthesized locally from original writing and voice descriptions using [Qwen3-TTS VoiceDesign 1.7B](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign), the [MLX Community 8-bit conversion](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-8bit) and [MLX Audio](https://github.com/Blaizzy/mlx-audio). The model cards identify the weights as [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). The sessions used text directions, with English for the scripts and some Japanese syllables for exertions. No reference recordings were supplied to the model. Only finished audio ships with the game.
+The fighters' spoken lines and most effort sounds were synthesized locally from original writing and voice descriptions using [Qwen3-TTS VoiceDesign 1.7B](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign), the [MLX Community 8-bit conversion](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-8bit) and [MLX Audio](https://github.com/Blaizzy/mlx-audio). The model cards identify the weights as [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). The sessions used text directions, with English for the scripts and some Japanese syllables for exertions. No reference recordings were supplied to that model. Only finished audio ships with the game.
 
 Nineteen of the 234 cues use individual cuts of the following [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) human vocal recordings, with timing, pitch, tone and character processing applied after cutting.
 
