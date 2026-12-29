@@ -10,7 +10,36 @@ const base=path.resolve(__dirname,'..')
 const portable=process.argv.includes('--portable')
 async function assets(){
   require('../src/data.js')
+  require('../src/registry.js')
+  const {sheets}=require('../art/motion/keys.cjs')
   let count=0
+  async function packed({name,id}){
+    const f=name.toLowerCase(),cells=Riot.atlas[id]
+    const {data,info}=await sharp(path.join(base,'assets/motion',f+'.png')).ensureAlpha().raw().toBuffer({resolveWithObject:true})
+    assert.equal(cells.length,sheets.length*16,name)
+    assert.ok(info.width<=4096&&info.height<=4096,name)
+    const colors=new Set(),unique=new Set()
+    for(const [i,[sx,sy,w,h]] of cells.entries()){
+      const label=name+' #'+(i+65),hash=createHash('sha256')
+      let ink=0
+      for(let y=0;y<h;y++){
+        const start=((sy+y)*info.width+sx)*4
+        const row=data.subarray(start,start+w*4)
+        hash.update(row)
+        for(let x=0;x<row.length;x+=4){
+          if(!row[x+3])continue
+          if(row[x+3]!==255)throw Error(label+' has an antialiased edge')
+          colors.add(row.readUIntBE(x,3))
+          ink++
+        }
+      }
+      assert.ok(ink>1000,label+' incomplete')
+      unique.add(hash.digest('hex'))
+    }
+    assert.ok(colors.size<=256,name+' palette overflow')
+    assert.equal(unique.size,cells.length,name+' duplicate drawing')
+    count+=unique.size
+  }
   const check=async(file,cols,rows,w,h,palette)=>{
     const {data,info}=await sharp(path.join(base,'assets',file+'.png')).ensureAlpha().raw().toBuffer({resolveWithObject:true})
     assert.deepEqual([info.width,info.height],[cols*w,rows*h],file)
@@ -53,12 +82,13 @@ async function assets(){
   await check('cutin',4,2,216,216,256)
   for(const f of Riot.fighters){
     const name=f.name.toLowerCase()
+    await packed(f)
     await check('travel/'+name,4,2,200,164,256)
     await check('stances/'+name,3,3,184,164,256)
     if(f.id===3||f.id===5)await check('spirits/'+name,8,2,256,192,256)
     await check('fighters/'+name,8,6,256,192,256)
   }
-  console.log(count+' distinct hard-edged cels across the roster, travel, stances, cut-ins and effects')
+  console.log(count+' distinct hard-edged cels across the roster, motion, travel, stances, cut-ins and effects')
 }
 async function verify(){
   await assets()
@@ -145,10 +175,10 @@ async function verify(){
       const c=canvas.getContext('2d',{willReadFrequently:true})
       const p=new Riot.Paint(c,game.paint.img),bounds=new Map(),effects=new Set()
       function outline(f,g){
-        const k=Riot.pose(f,g),key=f.id+'_'+k
+        const d=Riot.drawing(f,g),k=d.pose,key=f.id+'_'+k+'_'+d.scale
         if(bounds.has(key))return bounds.get(key)
         c.clearRect(0,0,342,262)
-        p.sprite(f.id,k,154,222,1,f.def.scale)
+        p.sprite(f.id,k,154,222,1,f.def.scale*d.scale)
         const im=new Uint32Array(c.getImageData(0,0,342,262).data.buffer)
         let min=Infinity,max=-Infinity
         for(let i=0;i<im.length;i++)if(im[i]>>>24){
@@ -172,8 +202,8 @@ async function verify(){
           const cast=Riot.renderCast(g)
           for(const f of cast){
             if(f.flight||f.role==='exit')continue
-            const [min,max]=outline(f,g)
-            if(deck+(min-f.y)*cam.zoom<55||deck+(max-f.y)*cam.zoom>305)
+            const [min,max]=outline(f,g),altitude=f.y-Riot.drawing(f,g).y
+            if(deck+(min-altitude)*cam.zoom<55||deck+(max-altitude)*cam.zoom>305)
               throw Error('Guide HUD overlaps '+f.def.name+' in '+m.name+' at '+g.tick)
           }
           const f=cast.find(f=>f.side===0)

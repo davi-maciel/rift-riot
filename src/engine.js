@@ -78,19 +78,43 @@
     if(/21?4$/.test(s))return test('214')
   }
   const gravity=.5, width=960, ceiling=252
-  // Ease toward the projected apex, using the 119px open landing cel plus
-  // a small margin. Don't feed discrete cel changes back into the camera.
-  function headroom(f){
+  // Predict the next nine ticks without sampling individual drawings.
+  // Varying the lens at cel boundaries produces a hiccup on every jump.
+  function headroom(f,framing){
     const rise=Math.max(0,f.vy),n=Math.min(9,rise/gravity)
-    return Math.min(ceiling,f.y+n*(rise-gravity*n*.5))+122*f.def.scale
+    return Math.min(ceiling,f.y+n*(rise-gravity*n*.5))+(framing?.[f.id]??122*f.def.scale)
   }
   const live=(f)=>f.hp>0
+  // A small exposure clock travels with each fighter through rollback.
+  // Only presentation reads this. Never gate a move on a drawing finishing.
+  function motionClock(){
+    return {lift:-999,land:-999,hurt:-999,low:false,down:-999,block:-999,unblock:-999,duck:-999,stand:-999,turn:-999,
+      rest:-999,walk:-999,walkDir:0,dash:-999,dashDir:0,brake:-999,walking:0,dashing:false,lowStance:false}
+  }
+  function trackMotion(f,frame){
+    const s=f.motion
+    const direction=f.walk*f.dir
+    // Pushback can carry the incoming backstep through the last locked
+    // tick. Remember that tick without changing travel or the input queue.
+    if(f.block===1&&direction)s.unblock=frame+1
+    // A counter, landing or cross-up must finish before a new idle phrase.
+    if(direction||f.dash||f.action||f.y||f.stun||f.fall||f.down||f.block||f.crouch||f.lock||s.turn===frame)s.rest=frame+1
+    if(f.dash&&!s.dashing){
+      s.dash=frame;s.dashDir=Math.sign(f.vx)*f.dir
+    }
+    if(direction&&direction!==s.walking){
+      s.walk=frame;s.walkDir=direction
+    }
+    if((s.walking||s.dashing)&&!direction&&!f.dash)s.brake=frame
+    if(!!f.crouch!==s.lowStance)s[f.crouch?'duck':'stand']=frame
+    s.walking=direction;s.dashing=!!f.dash;s.lowStance=!!f.crouch
+  }
   function member(id,side,x,assist){
     const def=fighters[id]
     return {def,id,side,x,assist:assist||def.assist,dir:side?-1:1,hp:def.hp,red:def.hp,trail:def.hp,cool:0,
       role:'bench',y:0,vx:0,vy:0,action:null,stun:0,block:0,fall:false,down:0,
       flash:0,inv:0,walk:0,stride:0,planted:true,stepAt:-60,crouch:false,jumps:0,superJump:false,wallSpring:false,rose:false,ice:0,airdash:0,dash:0,enter:0,flight:null,invThrow:0,
-      shadow:[],hurt:0,lock:0,bounce:false,exit:0,home:0}
+      shadow:[],motion:motionClock(),hurt:0,lock:0,bounce:false,exit:0,home:0}
   }
   function team(ids,side,assists,meter){
     const units=ids.map(id=>member(id,side,side?606:354,assists?.[side]?.[id]))
@@ -438,6 +462,7 @@
     }
     jump(t,f,chase=false){
       const fromFloor=standing(f)
+      f.motion.lift=this.frame
       const high=fromFloor&&(chase||t.high)
       const spring=!fromFloor&&f.id===4
       f.dir=this.foe(f).x>=f.x?1:-1
@@ -487,7 +512,7 @@
       return true
     }
     wing(f,dir){
-      const {x,zoom}=this.camera
+      const {x,zoom}=this.camera.entry||this.camera
       return x-dir*(348/zoom+147*f.def.scale)
     }
     leave(f){
@@ -525,6 +550,7 @@
         f.vy=6.2;f.vx=-f.dir*3
         for(const o of this.cast())if(o.side!==t.side&&Math.abs(o.x-f.x)<166&&o.role!=='exit'){
           o.action=null;o.stun=17;o.vx=(o.x>=f.x?1:-1)*11;o.vy=5
+          o.motion.hurt=this.frame;o.motion.low=false
         }
         this.shots=this.shots.filter(s=>s.f.side===t.side)
         this.effect('burst',f.x,f.y+67,f.def.color,f.dir,18,2.25)
@@ -554,7 +580,11 @@
         }
       }
       if(locked(f))return
-      if(!a&&!f.dash)f.dir=f.x<=this.foe(f).x?1:-1
+      if(!a&&!f.dash){
+        const dir=f.x<=this.foe(f).x?1:-1
+        if(dir!==f.dir&&!f.y)f.motion.turn=this.frame
+        f.dir=dir
+      }
       if(a?.m.launch&&a.confirmed&&a.t<a.m.start+12&&t.up){
         this.jump(t,f,true);return
       }
@@ -763,6 +793,7 @@
         f.y+=f.vy;if(!f.dash)f.vy-=gravity
         if(f.y>=ceiling){f.y=ceiling;f.vy=Math.min(0,f.vy)}
         if(f.y<=0){
+          f.motion.land=this.frame
           f.y=f.vy=f.airdash=f.jumps=f.dash=0
           f.superJump=f.wallSpring=f.rose=false
           this.effect('dust',f.x,0,'#fff1dd',-f.dir,15,f.fall?1.65:.75)
@@ -772,6 +803,7 @@
             a.t=a.m.start+a.m.active-1;f.vx*=.35
           }
           if(f.fall||!live(f)){
+            f.motion.down=this.frame
             f.down=live(f)?23:160;f.stun=0;f.fall=f.bounce=false
             f.vx=0;this.shake=4;this.sound('land',f,{hard:true})
           }else{
@@ -877,6 +909,7 @@
       const x=v.x-dir*15,y=clamp(box.y,v.y+17,v.y+v.def.height*.82)
       const big=m.rank>=3
       if((m.id==='grab'||m.airThrow)&&this.frame-tv.throwAt<=6){
+        v.motion.block=f.motion.block=this.frame
         this.call(tv,'Throw break!');v.vx=dir*13;v.inv=10;v.block=6;v.action=null
         f.action=null;f.block=6;f.vx=-dir*13;f.inv=10
         tv.queue=[];this.sound('clash',v);this.effect('guard',x,y,'#70ffff',-dir);return
@@ -885,6 +918,7 @@
       if(shot)a.source.hit=true
       this.freeze=Math.max(this.freeze,a.group?1:m.cost?2:guarded?4:m.hits>1?3:big?7:4)
       if(guarded){
+        v.motion.block=this.frame
         v.block=big?15:10;v.invThrow=17;v.crouch=crouch;v.vx=dir*(m.hits>1?2:5)
         if(m.rank>=5)v.hp=Math.max(1,v.hp-Math.floor(m.damage*.15))
         this.effect('guard',x,y,'#5feaff',-dir,14,big?1.25:.89)
@@ -935,6 +969,7 @@
         this.sound('danger',v)
       v.red=Math.max(v.hp,v.red-damage*.55)
       if(!v.hp)v.red=0
+      v.motion.hurt=this.frame;v.motion.low=!!v.crouch||m.guard==='low'
       v.action=null;v.stun=Math.max(9,m.stun-Math.max(0,tc.combo-6));v.block=v.walk=v.dash=v.enter=0
       v.hurt=tc.combo%2;v.flash=a.group||m.cost&&!isLast?2:big?5:3;v.crouch=false
       v.dir=-dir
@@ -1049,18 +1084,46 @@
         if(r.x-l.x<min)l.x=r.x-min
       }
     }
+    envelope(f){
+      const top=headroom(f,R.framing)
+      return R.frameTop?R.frameTop(this,f,top):top
+    }
+    // The lens can follow a predicted arc under a super flash without
+    // advancing either fighter, the assist gate or horizontal tracking.
+    lens(top,rate=.19){
+      const cam=this.camera,rise=clamp((top-185)/72,0,1)
+      const fit=256,zoom=clamp(fit/top,R.frameTop ? .50 : 640/width,1)
+      const lift=19*rise*rise*(3-2*rise)+Math.max(0,top*zoom-fit)
+      cam.zoom+=(zoom-cam.zoom)*(zoom<cam.zoom?rate:.105)
+      cam.y+=clamp((lift-cam.y)*(lift>cam.y?.19:.13),-1.6,1.6)
+      const half=Math.min(width/2,320/cam.zoom)
+      cam.x=clamp(cam.track,half,width-half)
+    }
+    viewTop(){
+      const a=this.point(0),b=this.point(1)
+      let top=Math.max(this.envelope(a),this.envelope(b))
+      // Staggered team supers can outlast the lead fighter's recovery.
+      // Follow each ally through the attack and descent. Transit to or
+      // from the wings alone must never tug on the camera.
+      if(R.frameTop)for(const {units} of this.teams){
+        for(let i=1;i<units.length;i++){
+          const f=units[i]
+          if(!f.flight&&(f.role==='partner'||f.role==='assist'))top=Math.max(top,this.envelope(f))
+        }
+      }
+      return top
+    }
     follow(){
       const a=this.point(0),b=this.point(1),cam=this.camera
-      const top=Math.max(headroom(a),headroom(b))
-      const rise=clamp((top-185)/72,0,1)
-      // 304 px to the deck + 19 px of travel - 63 px of HUD and 4 px
-      // of breathing room. At full extension the lens fits the whole arena.
-      const fit=256,zoom=clamp(fit/top,640/width,1)
-      // Both targets come from the same height. Feeding the last frame's
-      // zoom into the lift made the camera reverse before a jump peaked.
-      const lift=19*rise*rise*(3-2*rise)+Math.max(0,top*zoom-fit)
-      cam.zoom+=(zoom-cam.zoom)*(zoom<cam.zoom?.19:.105)
-      cam.y+=clamp((lift-cam.y)*(lift>cam.y?.19:.13),-1.6,1.6)
+      const top=this.viewTop()
+      // Entry distance determines the simulation tick on which an assist
+      // attacks. Keep that distance independent of the lens used to draw
+      // taller arcs, including when the other player has an older client.
+      if(R.framing){
+        const gate=cam.entry??={x:cam.x,zoom:cam.zoom}
+        const fit=clamp(256/Math.max(headroom(a),headroom(b)),640/width,1)
+        gate.zoom+=(fit-gate.zoom)*(fit<gate.zoom?.19:.105)
+      }
       // Follow horizontal motion independently. At a wall a wider lens
       // must show more of the arena, but that isn't a sideways camera pan.
       let center=(a.x+b.x)/2
@@ -1070,8 +1133,8 @@
         center=r-l<484?clamp(center,r-242,l+242):(l+r)/2
       }
       cam.track+=(clamp(center,320,width-320)-cam.track)*.17
-      const half=320/cam.zoom
-      cam.x=clamp(cam.track,half,width-half)
+      this.lens(top,R.frameTop&&(a.action?.m.airThrow||b.action?.m.airThrow) ? .32 : .19)
+      if(cam.entry)cam.entry.x=clamp(cam.track,320/cam.entry.zoom,width-320/cam.entry.zoom)
     }
     upkeep(t){
       if(t.tagLock)t.tagLock--
@@ -1160,10 +1223,18 @@
       }
       this.capture(this.teams[0],p1);this.capture(this.teams[1],p2)
       if(this.cinema){
+        if(R.frameTop)this.lens(this.viewTop())
         if(--this.cinema.left===0){this.cinema=null;this.light=4}
         return
       }
-      if(this.freeze){this.freeze--;return}
+      if(this.freeze){
+        // Only the two-body throw keeps moving during impact stop.
+        // Continue the lens, keeping the simulation's entry gate fixed.
+        if(R.frameTop&&(this.point(0).action?.toss||this.point(1).action?.toss)){
+          this.lens(this.viewTop(),.48)
+        }
+        this.freeze--;return
+      }
       this.frame++
       if(this.clinch){this.suplex();this.follow();return}
       if(!this.training&&this.clock>0)this.clock--
@@ -1175,13 +1246,17 @@
       const starts=this.teams.map(t=>t.units[0].x)
       for(const f of this.cast()){
         const trail=f.superJump&&f.vy>3||f.dash||f.action?.m.drive||f.action?.m.cost||f.action?.m.rise
-        if(trail&&this.frame%2===0)f.shadow.unshift({x:f.x,y:f.y,dir:f.dir,pose:pose(f,this)})
+        if(trail&&this.frame%2===0){
+          const d=R.drawing?.(f,this)
+          f.shadow.unshift({x:f.x+(d?.x||0)*f.dir,y:f.y-(d?.y||0),dir:f.dir,pose:d?.pose??pose(f,this),scale:d?.scale||1})
+        }
         if(!trail||f.shadow.length>4)f.shadow.pop()
         this.advance(f)
       }
       this.separate()
       for(let side=0;side<2;side++)this.travel(this.point(side),starts[side])
       this.moveShots();this.collisions();this.follow()
+      for(const f of this.cast())trackMotion(f,this.frame)
       this.checkKO()
     }
   }
@@ -1222,7 +1297,7 @@
       if(u>=1)continue
       const v=game.foe(f),k=.5-.5*Math.cos(Math.PI*u)
       const x=grip.x+(v.x-grip.x)*k,y=grip.y+(v.y-grip.y)*u+75*Math.sin(Math.PI*u)
-      cast[cast.indexOf(v)]={...v,x,y,dir:u<.5?-v.dir:v.dir}
+      cast[cast.indexOf(v)]={...v,x,y,thrown:u,dir:u<.5?-v.dir:v.dir}
       cast[cast.indexOf(f)]={...f,dir:u<.5?-f.dir:f.dir,
         grip:{x:Math.abs(x-f.x),y:f.y-y,progress:u}}
     }
@@ -1260,6 +1335,6 @@
     if(f.walk)return walkFirst+(Math.round(f.stride*walkCount)%walkCount)
     return idlePose(f.id,idleTime(game),f.side)
   }
-  Object.assign(R,{Match,Scene,pose,renderCast,idlePose,idleAccent,idleTime,idleFirst,idleCount,walkFirst,walkCount,clamp,locked,attackbox,hurtbox,bubble,active,toward,width})
+  Object.assign(R,{Match,Scene,pose,renderCast,idlePose,legacyIdlePose:idlePose,idleAccent,idleTime,idleFirst,idleCount,walkFirst,walkCount,clamp,locked,attackbox,hurtbox,bubble,active,toward,width})
 })(globalThis.Riot)
 

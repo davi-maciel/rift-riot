@@ -6,6 +6,7 @@
   const {Paint,hash,clamp,fade,active}=R
   const {sin,cos,round,abs,max,min,floor,ceil,PI,sqrt}=Math,tau=PI*2
   const white='#fffde1',gold='#ffc52b',ink='#21113c'
+  const accents=[[43,-99],[-42,-63],[20,-85],[17,-103],[73,-91],[42,-140],[29,-120],[28,-72]]
   const palettes=[
     ['#731638','#d5231d','#ff5b12','#ffb01d','#fff38a',white],
     ['#172079','#244ce9','#178ffc','#25f2ff','#acffff',white],
@@ -293,7 +294,12 @@
       const u=R.idleAccent(id,frame,side)
       if(!u)return
       const c=this.c,p=palettes[id],a=u*tau,k=sin(a*.5)
-      c.save();c.translate(round(x),round(y));c.scale(dir,1)
+      // The ember travels on the palm, steam stays on the engine and
+      // the electric arc follows the fingers through every accent.
+      const origin=accents[id],pos=R.idleMark?.(id,frame,side)||origin
+      c.save()
+      c.translate(round(x+dir*s*(pos[0]-origin[0])),round(y+s*(pos[1]-origin[1])))
+      c.scale(dir,1)
       const shine=(sx,sy,r)=>{
         flare(c,sx*s,sy*s,round(r*k*s)+1,p[3])
         flare(c,sx*s,sy*s,round(r*k*s*.58),white)
@@ -323,9 +329,9 @@
         oval(c,29*s,h*s,11*k*s,5*k*s,p[3],1)
         shine(29+7*cos(a),h+3*sin(a),6)
       }else{
-        const h=-72+3*sin(a)
-        bolt(c,28*s,h*s,(34+20*k)*s,(h-9*k)*s,frame,p,2)
-        shine(34+20*k,h-9*k,5)
+        const h=-72+3*sin(a),end=28+(pos[0]<0?-1:1)*(6+20*k)
+        bolt(c,28*s,h*s,end*s,(h-9*k)*s,frame,p,2)
+        shine(end,h-9*k,5)
       }
       c.restore()
     },
@@ -367,7 +373,7 @@
           const w=a.m.cost?296:242
           c.drawImage(this.img['spirit'+id],pose%8*256,(pose>>3)*192,256,192,-round(w*.43),-round(w*.707),w,round(w*.75))
           c.restore()
-        }else if(k>=R.idleFirst)this.emblem(id,t,x,-y,dir,def.scale)
+        }else if((k>=R.idleFirst&&k<65)||(k>=113&&k<129)||k>=R.restFirst)this.emblem(id,t,x,-y,dir,def.scale)
       }
       if(f.walk&&def.glide){
         if(id===1){
@@ -384,9 +390,11 @@
       if(!a||a.t<0||!a.m.cost||!active(a))return
       const age=a.t-a.m.start,tx=a.target
       c.save();c.globalAlpha=a.group?.71:1
+      if(a.m.type==='blitz'||a.m.type==='pounce')R.strikeTrails?.(this,f,age,p)
       if(a.m.type==='spin'){
         this.crest(3,age/3+2,x,-y-85,197,88,dir,.86)
         this.cel(11,age/2,x,-y-58,224,76)
+        R.tempoRing?.(this,f,age,false)
       }
       if(a.m.type==='pounce'&&!a.group){
         // Launch the spirit above the pounce. The defender's reaction stays
@@ -419,17 +427,22 @@
       }
       c.restore()
     },
-    nova(t,h,team){
+    nova(t,h,team,hand){
       const c=this.c,p=palettes[0],n=team?26:41
       // A narrow core expands into a turbulent flame front. Animate the
       // near and far edges independently, then let the dragon breathe over it.
       const u=fade((t+2)/5)*fade((R.moves.nova.active-t+3)/7)
       const jaw=team?90:105
+      // Follow the hands at the throat. Beyond the first twenty columns
+      // the beam stays in its lane through each of the recoil drawings.
+      const first=hand?round((hand[0]+(team?25:34)-jaw)/3):0
+      const dy0=hand?round((hand[1]+83)*.6):0
       for(let i=0;i<24;i++){
         const x=jaw+23+(i*41+t*12)%658,side=i%2?-1:1
         this.cel(4,(t+i)/2,x,h+side*(n-4+sin(i*7+t*.3)*8)*u,125,65*u)
       }
-      for(let i=0;i<220;i++){
+      for(let i=first;i<220;i++){
+        const cy=h+round(dy0*fade(1-(i-first)/20))
         const x=jaw+i*3,l=sin(t*.49-i*.26),v=sin(i*.14-t*.74),a=i-floor(t*4)
         const core=round(u*(n*.22+v*3+4*hash(floor(a/6))))
         const dy=round(3*sin(i*.19-t*.62)+3*sin(t*.28-i*.07))
@@ -438,11 +451,11 @@
           const ch=hash(floor(a/(side===1?5:8)))
           const tip=round(u*(n+wave+ch*10)*(.59+.41*fade(i/11)))
           const mantle=round(u*(n*.52+l*4+v*5+ch*14))
-          dot(c,x,h,3,side*tip,p[2])
-          dot(c,x,h,3,side*mantle,p[3])
-          dot(c,x,h+dy,3,side*(core+3+round(ch*5)),p[4])
+          dot(c,x,cy,3,side*tip,p[2])
+          dot(c,x,cy,3,side*mantle,p[3])
+          dot(c,x,cy+dy,3,side*(core+3+round(ch*5)),p[4])
         }
-        dot(c,x,h+dy-core,3,2*core,p[5])
+        dot(c,x,cy+dy-core,3,2*core,p[5])
       }
       for(let i=0;i<36;i++){
         const x=jaw+25+(41*i+t*21)%601,side=i%2?-1:1
@@ -455,21 +468,21 @@
         const y=h+side*u*(n+9*sin(i*5+t*.36))
         this.cel(4,(t+i)/3,x,y,138,55*u)
       }
-      const w=team?94:128
-      this.crest(0,t/3,jaw-w*.18,h-w*.11,w,w)
-      glints(c,t,jaw-13,h,n*1.52,p,9)
+      const w=team?94:128,throat=jaw+first*3
+      this.crest(0,t/3,throat-w*.18,h+dy0-w*.11,w,w)
+      glints(c,t,throat-13,h+dy0,n*1.52,p,9)
     },
     signature(f,a,t,p){
       const c=this.c,m=a.m,x=round((a.target-f.x)*f.dir),group=!!a.group
-      const reach=round(91+sin(t*.5)*18)
+      const hand=R.signatureMark?.(f)
       c.save()
       if(m.target)c.translate(0,round(f.y))
       if(group&&m.drive)c.globalAlpha*=.9
       switch(m.type){
-        case 'beam':this.nova(t,-79,group);break
+        case 'beam':this.nova(t,-79,group,hand);break
         case 'blitz':{
           const l=t%8
-          this.cel(9,l/2,58,-71,158,173,1,l<4?1:-1)
+          if(!hand)this.cel(9,l/2,58,-71,158,173,1,l<4?1:-1)
           const size=group?81:114
           this.crest(1,(t+5)/3,-43,-size*.41,size,size,-1)
           this.crest(1,t/3,28,-size*.31,size*.67,size*.76)
@@ -477,7 +490,7 @@
             const u=(t*1.2+i*2.7)%15,v=hash(i+35)
             dot(c,18-138*v-u,-u*(10-5*v),2+i%4,5+i%3,p[2+i%4])
           }
-          for(let i=0;i<4;i++)line(c,55,-51-24*i,-94-64*hash(i),-26-24*i,2,p[2+i])
+          if(!hand)for(let i=0;i<4;i++)line(c,55,-51-24*i,-94-64*hash(i),-26-24*i,2,p[2+i])
           break
         }
         case 'flurry':{
@@ -486,12 +499,16 @@
             const w=(group?69:83)+z*1.4
             this.crest(2,z*.5,dx-w*.32,h,w,w*.79)
             for(let q=0;q<3;q++)dot(c,dx-102+q*8,h-12+q*11,18+q*7,1,p[3+q])
-            if(z>=3&&z<=5)this.cel(0,z-3,dx+14,h,60)
+            if(z>=3&&z<=5){
+              const fist=hand&&t%m.interval<3&&!(t%8===5&&i===2)
+              this.cel(0,z-3,fist?hand[0]:dx+14,fist?hand[1]:h,60)
+            }
           }
           break
         }
         case 'spin':
-          this.crest(3,t/3,0,-42,group?198:257,group?94:125)
+          if(R.tempoRing)R.tempoRing(this,f,t,true)
+          else this.crest(3,t/3,0,-42,group?198:257,group?94:125)
           for(let i=0;i<8;i++){
             const a=t*.27+i*PI/4,x=cos(a)*104,y=-56+sin(a)*36
             dot(c,x,y,4,5+19*abs(sin(t*.33+i)),p[i%3+3])
@@ -500,9 +517,10 @@
         case 'pounce':{
           const h=-59+f.y*.64
           if(group)this.crest(4,t/3,89,h-17,131)
-          this.cel(9,t/2,90,h+20,149,137,1,t%8<4?1:-1)
-          for(let i=0;i<3;i++){
-            const x=reach-i*23,y=h-75
+          const strike=hand?min(h+20,hand[1]+58):h+20
+          this.cel(9,t/2,hand?max(95,hand[0]):90,strike,149,137,1,t%8<4?1:-1)
+          if(!hand)for(let i=0;i<3;i++){
+            const x=round(91+sin(t*.5)*18)-i*23,y=h-75
             line(c,x,y,x-58,h+60,4,p[1]);line(c,x,y,x-58,h+60,2,p[4])
           }
           if(t>23)this.cel(5,t/3,73,f.y-56,196,156)
@@ -533,14 +551,15 @@
             if(i&&(t+i)%6<4)bolt(c,sx,-143,sx+i*35,-64-12*sin(t+i),t+i*7,p,2)
             this.cel(7,(t+i)/2,x+i*50,-6,73,52,1,i<0?-1:1)
           }
-          bolt(c,46,-116-f.y,x,-165,t,p,4)
+          const [sx,sy]=hand||[46,-116]
+          bolt(c,sx,sy-round(f.y),x,-165,t,p,4)
           break
       }
       c.restore()
     },
     // Local coordinates follow the attacking fighter. Keep the contact point
     // clear of the thickest part of a trail, particularly on rapid moves.
-    skillFX(f,t,p,x){
+    skillFX(f,t,p,x,g){
       const c=this.c,a=f.action,{m}=a,u=(t+1)/m.active
       switch(m.id){
         case 'burn':{
@@ -755,14 +774,17 @@
           bolt(c,57,-59,93,-20,t,p,4)
           swipe(c,34,-73,61,71,-1.31+u,2.15,7,p)
           break
-        default:this.extendedSkill?.(f,t,p,x)
+        default:this.extendedSkill?.(f,t,p,x,g)
       }
     },
     moveFX(f,g){
       const a=f.action
       if(!a||a.t<=0)return
       const c=this.c,{m}=a,t=a.t-m.start,p=palettes[f.id]
-      if(t>=m.active)return
+      // A volley can continue in recovery. Each shot has its own release
+      // drawing, timed from the same interval as Match.fire().
+      const end=m.projectile?((m.volley||1)-1)*m.interval+5:m.active
+      if(t>=end)return
       const x=round((a.target-f.x)*f.dir)
       c.save();c.translate(round(f.x),round(-f.y));c.scale(f.dir,1)
       if(t<0){
@@ -775,10 +797,33 @@
       }else if(m.cost)this.signature(f,a,t,p)
       else if(m.snap)this.cel(0,t/2,74,-70,95)
       else if(m.projectile){
-        flare(c,60,-72,10-t,p[4]);glints(c,t,59,-70,19,p,3)
-      }else if(m.style)this.skillFX(f,t,p,x)
+        if(this.releaseFX)this.releaseFX(f,g)
+        else if(t<m.active){flare(c,60,-72,10-t,p[4]);glints(c,t,59,-70,19,p,3)}
+      }else if(m.style)this.skillFX(f,t,p,x,g)
       else if(m.throw){
         this.cel(0,t,45,-75,81)
+      }else if(m.id==='cmd6'){
+        // Gravitation. The fingers close on the pull. The threads are
+        // taut at full reach, then collapse toward the caught opponent.
+        const open=t<4,palm=open?96:80,knuckle=open?-124:-123
+        const box=R.attackbox(f),limit=(box.x-f.x)*f.dir+box.w
+        const prey=g.foe(f)
+        const tip=a.hit?clamp((prey.x-f.x)*f.dir,43,limit):limit
+        const high=a.hit?clamp(f.y-prey.y-prey.def.height*.47,-112,-26):-68
+        const radius=round((open?14:10)+3*sin(1.25*t))
+        for(let k=-1;k<=1;k++){
+          const sx=palm-(k?3:0),sy=knuckle+k*(open?9:4)
+          const ex=tip-(k?3:0),ey=high+radius*k
+          const bend=(1-abs(t-3)/4)*k*11
+          const mx=round((sx+ex)*.5+bend),my=round((sy+ey)*.5+k*4)
+          line(c,sx,sy,mx,my,2,p[1])
+          line(c,mx,my,ex,ey,2,p[1])
+          line(c,sx,sy-1,mx,my-1,1,p[k?3:4])
+          line(c,mx,my-1,ex,ey-1,1,p[k?3:4])
+          flare(c,ex,ey,k?3:5,p[4])
+        }
+        oval(c,tip-3,high,5+round(t*.7),radius,p[3],2)
+        flare(c,palm,knuckle,open?6:4,p[5])
       }else if(m.rank<5&&m.id!==f.def.command){
         if(m.rank>=3){
           const low=m.high<64,kick=m.id.endsWith('k')

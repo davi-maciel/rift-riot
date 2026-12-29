@@ -3,8 +3,11 @@ const {resolve}=require('node:path')
 const {pathToFileURL}=require('node:url')
 module.exports=async function(url,opts={}){
   const {archive,windowed=false,...settings}=opts
-  const browser=await chromium.launch({headless:!windowed,executablePath:process.env.CHROME_BIN||undefined,
-    ...(windowed?{args:['--mute-audio']}:{})})
+  // On a machine whose display also supplies audio, the output clock can
+  // stop when the display sleeps. Chromium's virtual device still runs
+  // the Web Audio graph, including the analysers, without waking speakers.
+  const args=windowed?['--mute-audio']:process.env.RIOT_NULL_AUDIO==='1'?['--disable-audio-output']:[]
+  const browser=await chromium.launch({headless:!windowed,executablePath:process.env.CHROME_BIN||undefined,args})
   try{
     const page=await browser.newPage({viewport:{width:1280,height:720},...settings})
     if(archive){

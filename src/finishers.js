@@ -78,16 +78,16 @@
   }
   // A pleat in Akari's paper serpent. The broad facet flips into shadow
   // as its neighbour tips toward the light. Draw columns on the pixel grid.
-  function fold(c,x,y,r,tilt,dir){
+  function fold(c,x,y,r,tilt,dir,base,lift){
     const d=round(r),gold='#ffd15e'
     c.save();c.translate(round(x),round(y));c.scale(dir,1)
     for(let i=0;i<d;i++){
       const u=i/d,h=sin(PI*u)
       const ridge=round(d*(u-.45)*tilt*.63)
-      const top=round(ridge-(d-i)*(.72+.25*tilt))
-      const hem=round(ridge+(d-i)*(.66-.31*tilt))
-      const mid=round(ridge+(1-u)*tilt*d*.31)
-      const x0=i-d
+      const x0=i-d,k=sat((base+x0)/42),v=lift*(1-k)
+      const top=round(v+k*(ridge-(d-i)*(.72+.25*tilt)))
+      const hem=round(v+k*(ridge+(d-i)*(.66-.31*tilt)))
+      const mid=round(v+k*(ridge+(1-u)*tilt*d*.31))
       dot(c,x0,top-1,1,hem-top+3,'#690e36')
       dot(c,x0,top,1,mid-top+1,tilt<-.13?'#ffd08a':u<.3?'#ffeec6':'#fff5e2')
       dot(c,x0,mid,1,hem-mid+1,tilt>.4?'#ff7040':u<.36?'#94143b':'#db2045')
@@ -361,9 +361,11 @@
           if(d<26||d>front)continue
           this.crest(3,n/3+i,x+dir*d,y-91,94+64*d/670,235,dir)
         }
-        for(let i=0;i<=front;i+=9){
-          const u=i/front,h=14+68*abs(cos(age*.47-i*.074)*sin(i*.03+.7))
-          const xx=x+dir*i,yy=y-96+22*sin(age*.29-i*.08)
+        const [sx,sy]=R.signatureMark?.(f)||[0,-96]
+        for(let i=round(sx/9)*9;i<=front;i+=9){
+          const k=sat((i-sx)/85),u=i/front
+          const h=(.1+.9*k)*(14+68*abs(cos(age*.47-i*.074)*sin(i*.03+.7)))
+          const xx=x+dir*i,yy=y+sy+k*(-96+22*sin(age*.29-i*.08)-sy)
           dot(c,xx-3,yy-h,6,2*h,p[1])
           dot(c,xx-2,yy-h*.68,4,1.36*h,p[2])
           dot(c,xx-2,yy-h-3,4,2,p[4])
@@ -441,13 +443,17 @@
         const front=min(683,139+n*27,span-48)
         // Coil inside the visible end of the attack. The neck continues
         // feeding through the wave once it has reached the far wall.
-        const point=d=>[x+(front-d-34)*dir,y-107-sin((front-d)*.017-age*.21)*61]
+        const [sx,sy]=R.signatureMark?.(f)||[0,-107]
+        const point=d=>{
+          const u=front-d-34,k=sat((u-sx-16)/137)
+          return [x+u*dir,y+sy+k*(-107-sin((front-d)*.017-age*.21)*61-sy)]
+        }
         for(let i=(fine?30:16);i>=1;i--){
           const d=i*(fine?24:44)
-          if(d>front+57)continue
+          if(d>=front-34-sx)continue
           const [dx,dy]=point(d)
-          const w=58-i*.67
-          fold(c,dx,dy,w,sin(n*.21+i*.61),dir)
+          const w=min(58-i*.67,front-d-34-sx+6)
+          fold(c,dx,dy,w,sin(n*.21+i*.61),dir,front-d-34-sx,y+sy-dy)
           if(i%2===1)flare(c,dx,dy-28,4,p[4])
         }
         const [dx,dy]=point(0)
@@ -481,9 +487,9 @@
         const span=(cx-x)*dir+320/(g.camera?.zoom||1)
         const radius=min(front,max(140,span-87)),pivot=x+dir*radius*.47
         const xx=pivot-dir*radius*.34*cos(q*PI),yy=-113-93*sin(q*PI)
-        const left=x-dir*14
-        line(c,left,-49,xx,yy,14,ink)
-        line(c,left,-49,xx,yy,8,p[1]);line(c,left,-51,xx,yy-2,2,p[4])
+        const [left,top,end]=R.scytheGrip?.(f,xx,yy)||[x-dir*14,-49,yy]
+        line(c,left,top,xx,end,14,ink)
+        line(c,left,top,xx,end,8,p[1]);line(c,left,top-2,xx,end-2,2,p[4])
         if(t>=0){
           for(let j=0;j<3;j++)swipe(c,pivot,-46,radius*.54,239-j*18,PI*(dir>0?1+q:2-q),-forward*dir*(2.53-j*.44),j?6:19,p)
         }
@@ -606,7 +612,7 @@
     }
     return true
   }
-  Paint.prototype.extendedSkill=function(f,t,p,x){
+  Paint.prototype.extendedSkill=function(f,t,p,x,g){
     const c=this.c,m=f.action.m,u=sat((t+1)/m.active),w=m.reach
     switch(m.id){
       case 'tail':
@@ -705,9 +711,13 @@
         this.cel(6,t/2,x,-46,125)
         break
       case 'tongue':{
-        const dx=w-17*u,dy=-82+11*cos(t*.72)
+        if(f.action.toss&&!f.grip)break
+        // During hit stop both bodies turn through the same throw. Attach
+        // the tip to the rival and the root to the current jaw drawing.
+        const mouth=R.tongueAnchor?.(f,g)||{x:27,y:-108}
+        const dx=f.grip?.x??(w-17*u),dy=f.grip?f.grip.y-65:-82+11*cos(t*.72)
         for(const [h,col] of [[12,ink],[9,'#c52366'],[5,'#ff7391'],[2,'#ffdabb']])
-          line(c,27,-108,dx,dy,h,col)
+          line(c,mouth.x,mouth.y,dx,dy,h,col)
         oval(c,dx,dy,14,10,'#b71b5a');oval(c,dx,dy-2,11,8,'#ff7693')
         flare(c,dx+6,dy-5,5,white)
         break

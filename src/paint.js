@@ -5,6 +5,25 @@
   const {fighters,clamp,stages}=R
   const tau=2*Math.PI
   const floatHeight=[5,6,8,9,8,6,5,4,4]
+  // The four atlases share native pixel units but have different pivots.
+  // Keep the crop identical for the body, light mask, TV feed and replays.
+  function cell(id,pose){
+    if(pose>=65){
+      const [sx,sy,w,h,px,py]=R.atlas[id][pose-65]
+      return {image:'motion'+id,sx,sy,w,h,px,py}
+    }
+    if(pose>=R.walkFirst){
+      const k=pose-R.walkFirst
+      return {image:'walk'+id,sx:k%4*200,sy:(k>>2)*164,w:200,h:164,px:100,py:158}
+    }
+    if(pose>=R.idleFirst){
+      const k=pose-R.idleFirst
+      return {image:'stance'+id,sx:k%3*184,sy:Math.floor(k/3)*164,w:184,h:164,px:92,py:158+(id===6?floatHeight[k]:0)}
+    }
+    return {image:'sprite'+id,sx:pose%8*256,sy:Math.floor(pose/8)*192,w:256,h:192,px:110,py:181}
+  }
+  R.cell=cell
+  const drawing=(f,g)=>R.drawing?.(f,g)??{pose:R.pose(f,g),x:0,y:0,scale:1}
   const hash=i=>{const v=Math.sin(i*127.1+311.7)*43758.5453123;return v-Math.floor(v)}
   const fade=(v)=>clamp(v,0,1)
   class Paint{
@@ -70,16 +89,9 @@
       const c=this.c
       c.save();c.translate(Math.round(x),Math.round(y));c.scale(scale*dir,scale)
       c.globalAlpha*=alpha;c.imageSmoothingEnabled=false
-      const idle=pose>=R.idleFirst,walk=pose>=R.walkFirst
-      const img=this.img[(tint||'')+(walk?'walk':idle?'stance':'sprite')+id]
-      if(walk){
-        const k=pose-R.walkFirst
-        c.drawImage(img,k%4*200,(k>>2)*164,200,164,-100,-158,200,164)
-      }else if(idle){
-        const k=pose-R.idleFirst
-        const hover=id===6?floatHeight[k]:0
-        c.drawImage(img,k%3*184,Math.floor(k/3)*164,184,164,-92,-158-hover,184,164)
-      }else c.drawImage(img,pose%8*256,Math.floor(pose/8)*192,256,192,-110,-181,256,192)
+      const r=cell(id,pose),{image,sx,sy,w,h,px,py}=r
+      if(tint&&this.img.tintCel)c.drawImage(this.img.tintCel(r,id,pose,tint),-px,-py,w,h)
+      else c.drawImage(this.img[(tint||'')+image],sx,sy,w,h,-px,-py,w,h)
       c.restore()
     }
     backdrop(g){
@@ -109,16 +121,17 @@
       return a&&(a.m.type==='beam'||a.group&&!a.m.drive)
     }
     actor(f,g){
-      const c=this.c,{scale,color}=f.def,k=R.pose(f,g)
+      const c=this.c,{color}=f.def,d=drawing(f,g),k=d.pose
+      const scale=f.def.scale*d.scale,ax=f.x+f.dir*d.x,ay=-f.y+d.y
       const alpha=f.role==='assist'?.96:1
       for(let i=f.shadow.length-1;i>=0;i--){
         const s=f.shadow[i]
-        this.sprite(f.id,s.pose,s.x,-s.y,s.dir,scale,.3-i*.065,'echo')
+        this.sprite(f.id,s.pose,s.x,-s.y,s.dir,f.def.scale*(s.scale||1),.3-i*.065,'echo')
       }
-      if(f.inv>2&&!f.flight&&!f.action?.group&&g.tick%4<2)this.sprite(f.id,k,f.x,-f.y-1,f.dir,scale*1.025,.76,'white')
-      this.sprite(f.id,k,f.x,-f.y,f.dir,scale,alpha,f.side&&f.id===g.point(0).id?'alt':null)
-      if(k>=R.idleFirst&&k<R.walkFirst)this.gesture(f.id,R.idleTime(g),f.side,f.x,-f.y,f.dir,scale)
-      if(f.flash>0)this.sprite(f.id,k,f.x,-f.y,f.dir,scale,Math.min(.61,f.flash*.12),'white')
+      if(f.inv>2&&!f.flight&&!f.action?.group&&g.tick%4<2)this.sprite(f.id,k,ax,ay-1,f.dir,scale*1.025,.76,'white')
+      this.sprite(f.id,k,ax,ay,f.dir,scale,alpha,f.side&&f.id===g.point(0).id?'alt':null)
+      if((k>=R.idleFirst&&k<R.walkFirst)||(k>=R.restFirst&&k<R.restFirst+R.restCount))this.gesture(f.id,R.restTime?.(f,g)??R.idleTime(g),f.side,ax,ay,f.dir,scale)
+      if(f.flash>0)this.sprite(f.id,k,ax,ay,f.dir,scale,Math.min(.61,f.flash*.12),'white')
       if(f.role==='assist'&&!f.flight){
         const x=f.x,y=-f.y-f.def.height-10
         this.bar(x-18,y-6,35,12,ink,4)
@@ -321,25 +334,31 @@
       }
       // Rasterize in native units first. Fractional transforms on fillRect
       // would blend neighboring columns of fire and put seams in the ice.
-      const wide=cam.zoom<.9999
-      const c=this.c=wide?this.raster('arenaLayer',992,624):plane
-      const x=floor.x-cam.x*cam.zoom,y=floor.y
+      const {zoom}=cam,wide=zoom<.9999
+      // At half zoom the camera sees 160 units beyond each edge of the
+      // ring. Reserve the same overscan for the ink and its lighting mask
+      // or an arriving teammate can be cut off at the arena boundary.
+      const ox=180,oy=672,w=R.width+2*ox,h=oy+128
+      const c=this.c=wide?this.raster('arenaLayer',w,h):plane
+      const x=floor.x-cam.x*zoom,y=floor.y
+      const dx=x-ox*zoom,dy=y-oy*zoom
       c.save()
-      c.translate(wide?16:Math.round(x),wide?528:Math.round(y))
+      c.translate(wide?ox:Math.round(x),wide?oy:Math.round(y))
       const cast=R.renderCast(g).sort((a,b)=>(a.role==='point')-(b.role==='point')||!!a.action-!!b.action)
       // Same pose, grid and camera as the original action. Isolate bodies
       // so that effects never inherit a cheek highlight or cast a shadow.
       let mask
       if(lit){
         mask=this.raster('bodyLayer')
-        const body=this.c=wide?this.raster('bodyWide',992,624):mask
+        const body=this.c=wide?this.raster('bodyWide',w,h):mask
         body.save();body.setTransform(c.getTransform())
         for(const f of cast){
           const alt=f.side&&f.id===g.point(0).id?'alt':null
-          this.sprite(f.id,R.pose(f,g),f.x,-f.y,f.dir,f.def.scale,1,alt)
+          const d=drawing(f,g)
+          this.sprite(f.id,d.pose,f.x+f.dir*d.x,-f.y+d.y,f.dir,f.def.scale*d.scale,1,alt)
         }
         body.restore()
-        if(wide)mask.drawImage(body.canvas,x-16*cam.zoom,y-528*cam.zoom,992*cam.zoom,624*cam.zoom)
+        if(wide)mask.drawImage(body.canvas,dx,dy,w*zoom,h*zoom)
         this.c=c
       }
       c.save()
@@ -348,7 +367,7 @@
         c.beginPath();c.rect(-1400,-800,1400+edge,1700);c.clip()
       }
       if(!lit||this.renderer==='split')for(const f of cast){
-        const k=R.pose(f,g)
+        const d=drawing(f,g)
         const mirror=g.stage===7
         if(g.stage===2||g.stage===0||mirror){
           c.save()
@@ -358,7 +377,7 @@
             c.beginPath();c.rect(-180,0,1320,(far.y+.74*(near.y-far.y)-floor.y)/cam.zoom);c.clip()
           }
           c.scale(1,mirror?-.37:-.5)
-          this.sprite(f.id,k,f.x,-f.y,f.dir,f.def.scale,g.stage===2?.34:mirror?.21:.16,f.side&&f.id===g.point(0).id?'alt':null)
+          this.sprite(f.id,d.pose,f.x+f.dir*d.x,-f.y+d.y,f.dir,f.def.scale*d.scale,g.stage===2?.34:mirror?.21:.16,f.side&&f.id===g.point(0).id?'alt':null)
           c.restore()
         }
         const w=(f.down?80:56)*f.def.scale-f.y*.084
@@ -373,7 +392,7 @@
       for(const s of g.shots)this.shot(s)
       for(const e of g.fx)this.effect(e)
       c.restore()
-      if(wide)plane.drawImage(c.canvas,x-16*cam.zoom,y-528*cam.zoom,992*cam.zoom,624*cam.zoom)
+      if(wide)plane.drawImage(c.canvas,dx,dy,w*zoom,h*zoom)
       this.c=display
       if(lit)this.world.draw(g,{action:plane.canvas,body:mask.canvas})
       else{

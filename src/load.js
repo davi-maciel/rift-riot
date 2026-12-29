@@ -9,21 +9,39 @@
   // Only the archived Orbit Break A/B viewer loads the old stage artwork.
   R.archivePaths?.(paths)
   R.fighters.forEach(({name},i)=>{
+    if(R.atlas?.[i])paths['motion'+i]='motion/'+name.toLowerCase()+'.png'
     paths['walk'+i]='travel/'+name.toLowerCase()+'.png'
     if(i===3||i===5)paths['spirit'+i]='spirits/'+name.toLowerCase()+'.png'
     paths['face'+i]='fighters/face'+i+'.webp'
     paths['sprite'+i]='fighters/'+name.toLowerCase()+'.png'
     paths['stance'+i]='stances/'+name.toLowerCase()+'.png'
   })
-  function colorize(img,color,filter){
+  // Keep a bounded cache of actually used flash, trail and mirror cels.
+  // Cloning every full atlas three times would cost hundreds of MB on a phone.
+  function tints(images){
+    const cache=new Map()
+    return ({image,sx,sy,w,h},id,pose,tint)=>{
+      const key=tint+'/'+id+'/'+pose
+      if(cache.has(key)){
+        const hit=cache.get(key)
+        cache.delete(key);cache.set(key,hit)
+        return hit
+      }
+      if(cache.size===120)cache.delete(cache.keys().next().value)
+      const tile=colorize(images[image],sx,sy,w,h,tint,R.fighters[id].color)
+      cache.set(key,tile)
+      return tile
+    }
+  }
+  function colorize(img,x,y,w,h,tint,color){
     const canvas=document.createElement('canvas')
-    canvas.width=img.width;canvas.height=img.height
+    canvas.width=w;canvas.height=h
     const c=canvas.getContext('2d')
-    if(filter)c.filter=filter
-    c.drawImage(img,0,0)
-    if(color){
+    if(tint==='alt')c.filter='hue-rotate(147deg)'
+    c.drawImage(img,x,y,w,h,0,0,w,h)
+    if(tint!=='alt'){
       c.globalCompositeOperation='source-in'
-      c.fillStyle=color;c.fillRect(0,0,img.width,img.height)
+      c.fillStyle=tint==='white'?'#fff':color;c.fillRect(0,0,w,h)
     }
     return canvas
   }
@@ -60,14 +78,7 @@
       }
       document.querySelector('#loader i').style.width=(++n/items.length*100)+'%'
     }))
-    R.fighters.forEach((f,i)=>{
-      for(const sheet of ['sprite','stance','walk']){
-        const img=images[sheet+i]
-        images['white'+sheet+i]=colorize(img,'#fff')
-        images['echo'+sheet+i]=colorize(img,f.color)
-        images['alt'+sheet+i]=colorize(img,null,'hue-rotate(147deg)')
-      }
-    })
+    Object.defineProperty(images,'tintCel',{value:tints(images)})
     if(covers)R.Sets?.covers(images)
     return images
   }

@@ -7,6 +7,7 @@ assets/orbit/local.js -text -diff linguist-generated=true
 src/banks.js linguist-generated=true
 src/netlib.js linguist-vendored=true
 src/tiles.js linguist-generated=true
+src/registry.js linguist-generated=true
 demos/versions.js linguist-generated=true
 demos/transit-events.js linguist-generated=true
 demos/v15-inputs.json linguist-generated=true

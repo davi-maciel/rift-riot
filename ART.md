@@ -1,5 +1,21 @@
 # Rift Riot art
 
+## Rivals and Follow Through
+
+[Watch the new drawings in motion](https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/jump) or [read the timing study](docs/animation-study.md). The 336 new drawings for each of the eight original fighters come from the built-in ImageGen tool. Each [source directory](art/motion) has 21 transparent sheets and a matching text prompt beside every sheet. The reference for each character is in [assets/stances](assets/stances). No footage, sprites or audio from a reference game ship here.
+
+| Sheet group | What to edit |
+|---|---|
+| `flight`, `guard`, `hurt` | Takeoff through landing, turns, stance changes, defense, recoil and knockdown |
+| `stride`, `passing`, `dash` | A 16-pose walk and a separate 16-pose retreat, ground and air dashes |
+| `hands`, `feet`, `lowhands`, `lowfeet`, `skyhands`, `skyfeet` | Six attack families, each with separate timing for light, medium and heavy |
+| `arts`, `power`, `finish`, `secret`, `extra`, `tactic` | Character techniques, counters, command normals, solo and team hypers |
+| `throw`, `acting`, `rest` | Standing and air throws, missed grabs, entrance, victory and two breaths leading to a gesture |
+
+[Keys](art/motion/keys.cjs) fixes the slot order. Each companion `.cjs` file specifies size, horizontal registration, foot clearance and any source substitutions or pixel corrections. A string such as `hp` aligns the leading contact inside the live attack’s vertical band. The [packer](tools/motion.cjs) quantizes to the fighter’s existing palette, surrounds each crop with a transparent gutter and saves a separate root in [the registry](src/registry.js). [Playback](src/motion.js) selects the drawing from the match and its presentation clocks. [The title drills](src/drills.js) use the same drawings on a musical clock.
+
+Run `npm run motion` to rebuild [the eight atlases](assets/motion). To inspect one fighter’s poses without replacing any atlas, try `MOTION_PROOFS=build/registration MOTION_SHEETS=flight,guard npm run motion -- nyx`. Use `npm run celcheck -- --issues` for links to the largest silhouette changes. Check the point of contact, return to stance and mirrored versions in the game. The numerical checks cannot tell whether a gesture reads clearly or a costume detail drifted.
+
 ## First Bell · v17
 
 The [menu study and contact sheet](docs/first-bell.md) show how the team’s existing drawings become eight martial arts routines. The [timing sheets](src/forms.js) combine holds, individual foot placements, travel arcs and hand-drawn pixel accents. The live stage follows each landing.
@@ -40,7 +56,8 @@ See [the illustrated stage guide](STAGES.md) for the animated sets. [The stage a
 | Cover, wordmark and icon | `assets/title.webp`, `assets/logo.png`, `assets/icon.png` |
 | Current effects, supers and cinematic portraits | `assets/effects.png`, `assets/signatures.png`, `assets/cutin.png` |
 | Source sheets for contacts, projectiles and elemental attacks | `assets/fx0.png`, `assets/fx1.png`, `assets/fx2.png` |
-| Neutral poses, movement and summoned companions | `assets/stances/`, `assets/travel/`, `assets/spirits/` |
+| Fighter motion and registration | [game sheets](assets/motion), [source sheets and prompts](art/motion), [pivot table](src/registry.js) |
+| Original neutral poses, movement and summoned companions | `assets/stances/`, `assets/travel/`, `assets/spirits/` |
 | Creatures and Orbit Break textures | `assets/creatures/`, `assets/orbit/` |
 
 The original [air chase still](docs/air-chase.png) comes from the first recording at 8.35 seconds. [Original arenas](docs/landmarks.webp) and [moving platforms](docs/platforms.webp) are in-game captures from [the stage book renderer](tools/stagebook.cjs).

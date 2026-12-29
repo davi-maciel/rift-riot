@@ -30,7 +30,23 @@ function details(release,meta){
   const classic=name.startsWith('Arcade Mix')
   let cues=[]
   const model=version===18&&name==='On Model'
-  if(version===19&&name==='Run It Back'){
+  const rivals=version===21&&name==='Rivals'
+  if(rivals||version===20&&name==='Follow Through'){
+    const order=rivals?['Kairo','Nyx','Neon Ward','Brass','Zuri','Cloud Express',
+      'Rook','Akari','Titan Falls','Volt','Hex','Hadal Lift']:['Kairo','Nyx','Sunset Line','Brass','Zuri','Midnight Masque',
+      'Rook','Akari','Moonfall','Volt','Hex','Orbit Break']
+    if(meta.chapters.length!==order.length)throw Error('Incomplete '+name+' chapters')
+    cues=meta.chapters.map((ch,i)=>{
+      const [label,detail]=(ch.tags?.title||'').split(' • ')
+      const time=+ch.start_time+(i?8/60:0),end=+ch.end_time
+      if(label!==order[i]||!detail||!(end>time))throw Error('Invalid '+name+' chapter '+(i+1))
+      return {label,detail,...(i%3===2?{}:{fighter:label}),time,fight:time,end}
+    })
+    if(rivals)return {title:name,caption:'See the same exchanges on v19 and v21, then watch full-speed fights on four more stages',
+      still:288/60,cues}
+    return {title:name,caption:'Compare all eight fighters with v19 at half speed and watch four full-speed fights',
+      still:51/60,cues}
+  }else if(version===19&&name==='Run It Back'){
     if(meta.chapters.length!==11)throw Error('Incomplete online set')
     const cues=meta.chapters.map((ch,i)=>{
       const [label,detail]=(ch.tags?.title||'').split(' • ')
@@ -179,6 +195,7 @@ async function stillFrame(file,out,seconds,scene=false){
   // The warm-up crop puts the fighter beside the chapter label and keeps
   // menu shortcuts out of the image. Preserve earlier comparison crops.
   const crop=scene==='pair'?['-vf','crop=960:540:960:0,scale=464:-1']:
+    scene==='motion'?['-vf','crop=768:632:768:84,scale=464:-1']:
     scene==='model'?['-vf','crop=768:680:768:92,scale=464:-1']:
     scene==='drill'?['-vf','crop=992:496:0:42,scale=464:-1']:
     scene==='arena'?['-vf','scale=464:-1']:scene?['-vf','crop=2560:720:0:96,scale=760:-1']:[]
@@ -216,6 +233,17 @@ async function index(){
     const poster='posters/'+version+'.webp'
     await stillFrame(item.path,poster,Math.min(still,+meta.format.duration*.95))
     for(const [i,cue] of cues.entries()){
+      const rivals=version==='v21'&&title==='Rivals'
+      if(rivals||version==='v20'&&title==='Follow Through'){
+        // Crop the after panel for studies. Keep the full fight in frame.
+        const marks=rivals?[288,712,951,1490,1982,2306,2829,3184,3667,4031,4454,4954]:
+          [51,449,946,1445,1659,2218,2463,2868,3390,3669,4056,4728]
+        const still=marks[i]/60
+        if(still<cue.time||still>=cue.end)throw Error('Poster outside chapter '+cue.label)
+        cue.poster='posters/'+version+'-'+(i+1)+'.webp'
+        await stillFrame(item.path,cue.poster,still,cue.fighter?'motion':'arena')
+        continue
+      }
       if(version==='v19'&&title==='Run It Back'){
         const still=[157,355,602,879,943,1686,1983,2310,2683,3415,3724][i]/60
         if(still<cue.time||still>=cue.end)throw Error('Poster outside chapter '+cue.label)

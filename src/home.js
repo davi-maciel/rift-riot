@@ -83,9 +83,13 @@
       action.drawImage(body.canvas,0,0)
     }else p.sprite(id,pose,px,py,1,scale)
     if(form.idle){
-      if(id===0)fire(p,px+round(43*size),py-round(104*size),t)
-      if(id===6)p.cel(6,t/7,px+30*size,py-(123+3*cos(t*.059))*size,60,60)
-      if(id===7)p.cel(11,t/5,px+39*size,py-79*size,51,39)
+      const mark=R.idleMark?.(id,t,0)
+      if(id===0)fire(p,px+round((mark?.[0]??43)*size),py+round(((mark?.[1]??-99)-5)*size),t)
+      if(id===6)p.cel(6,t/7,px+((mark?.[0]??29)+1)*size,py+((mark?.[1]??-120)-3-3*cos(t*.059))*size,60,60)
+      if(id===7){
+        const aim=mark?.[0]??28
+        p.cel(11,t/5,px+(aim+(aim<0?-11:11))*size,py+((mark?.[1]??-72)-7)*size,51,39)
+      }
       p.gesture(id,t,0,px,py,1,size)
     }else R.forms.accent(p,form,px,feet,t,false)
     p.c=c

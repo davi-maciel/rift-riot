@@ -11,6 +11,10 @@
     "doorcheck": "node tools/doorcheck.cjs",
     "fightroomcheck": "node tools/fightroomcheck.cjs",
     "jumpcheck": "node tools/jumpcheck.cjs",
+    "motion": "node tools/motion.cjs",
+    "motioncheck": "node tools/motioncheck.cjs",
+    "motionstress": "node tools/motionstress.cjs",
+    "celcheck": "node tools/celcheck.cjs",
     "stances": "node tools/stances.cjs",
     "start": "node tools/serve.cjs",
     "test": "node --test tests/*.test.cjs",
@@ -37,7 +41,7 @@
     "lightcheck": "node tools/lightcheck.cjs",
     "orbitcheck": "node tools/orbitcheck.cjs",
     "pixelcheck": "node tools/pixelcheck.cjs",
-    "art": "node tools/atlas.cjs && node tools/atlas.cjs art/evolution/spirits spirits && node tools/stances.cjs && node tools/evolution.cjs && node tools/effects.cjs && node tools/hyper-atlas.cjs && node tools/velocity.cjs"
+    "art": "node tools/atlas.cjs && node tools/atlas.cjs art/evolution/spirits spirits && node tools/stances.cjs && node tools/evolution.cjs && node tools/effects.cjs && node tools/hyper-atlas.cjs && node tools/velocity.cjs && node tools/motion.cjs"
   },
   "devDependencies": {
     "@poki/netlib": "0.0.21",

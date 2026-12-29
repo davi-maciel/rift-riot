@@ -1,6 +1,21 @@
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
-for(const file of ['data','engine','bot','rollback'])require('../src/'+file+'.js')
+const {readFileSync}=require('node:fs')
+const {resolve}=require('node:path')
+// Load the live pose selectors too. Network checksums omit presentation,
+// so matching results alone wouldn't catch an idle restart on a rewind.
+const html=readFileSync(resolve(__dirname,'..','index.html'),'utf8')
+for(const [,file] of html.matchAll(/<script src="(src\/.+?\.js)"><\/script>/g)){
+  require('../'+file)
+  if(file==='src/paint.js')break
+}
+require('../src/rollback.js')
+function visible(g){
+  return Riot.renderCast(g).map(f=>{
+    const d=Riot.drawing(f,g)
+    return [f.side,f.id,f.dir,d.pose,d.x,d.y,d.scale]
+  })
+}
 const {B,Match,Bot,Rollback,checksum}=Riot
 
 // Get interesting inputs from CPU sparring, then replay them as two
@@ -21,16 +36,18 @@ function simulation(stage,delay,lag){
   const team=a=>a.map(id=>(stage+id)%8)
   const opts={p1:team([0,3,2]),p2:team([6,7,1]),seed:100+stage,stage}
   const tape=controllers(opts,delay)
-  const states=[],events=[]
+  const states=[],events=[],screen=[]
   const ref=new Match(opts)
   for(let i=1;!ref.done;i++){
     ref.step(tape[0][i],tape[1][i])
     if(i%60===0||ref.done)states[i]=checksum(ref)
+    screen[i]=visible(ref)
     if(ref.sounds.length)events.push([i,ref.sounds.slice()])
   }
   const heard=[[],[]]
   const pair=[0,1].map(i=>new Rollback(opts,i,2,delay,g=>{
     if(states[g.tick]!==undefined)assert.equal(checksum(g),states[g.tick])
+    assert.deepEqual(visible(g),screen[g.tick])
     if(g.sounds.length)heard[i].push([g.tick,g.sounds.slice()])
   }))
   let seed=1717
@@ -49,6 +66,7 @@ function simulation(stage,delay,lag){
       p.reconcile()
       if(!p.advance(tape[i][p.sent+1]||0))stalls++
       assert.ok(p.pending<=12)
+      if(!p.pending)assert.deepEqual(visible(p.game),screen[p.game.tick])
       if((tick>481&&tick<550)||(tick>1212&&tick<1250&&i)||rand()<.18)continue
       const bytes=p.packet()
       const when=tick+lag+Math.floor(rand()*4)
@@ -66,7 +84,7 @@ function simulation(stage,delay,lag){
   }
 }
 for(let i=0;i<8;i++){
-  test('online '+Riot.stages[i].name+' converges to offline results and exact sound cues',()=>{
+  test('online '+Riot.stages[i].name+' converges to offline results, body drawings and sound cues',()=>{
     simulation(i,1+i%4,3+i)
   })
 }

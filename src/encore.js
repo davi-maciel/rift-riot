@@ -107,7 +107,8 @@
         const zoom=min(.29,105/max(1,abs(left.x-right.x)))
         for(const f of g.cast()){
           const u=(f.x-focus)*zoom
-          p.sprite(f.id,R.pose(f,g),u,24-f.y*.134,f.dir,.276*f.def.scale,1,
+          const d=R.drawing?.(f,g)||{pose:R.pose(f,g),x:0,y:0,scale:1}
+          p.sprite(f.id,d.pose,u+d.x*f.dir*.276,24-f.y*.134+d.y*.276,f.dir,.276*f.def.scale*d.scale,1,
             f.side&&f.id===g.point(0).id?'alt':null)
           if(f.flash>0)p.spark(u,6-f.y*.134,13,'#fff49d',t*9,7)
         }

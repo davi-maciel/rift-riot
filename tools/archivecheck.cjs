@@ -37,21 +37,27 @@ async function check(){
     const bell=clips.some(r=>r.version===17&&r.name==='First Bell')
     const model=clips.some(r=>r.version===18&&r.name==='On Model')
     const run=clips.some(r=>r.version===19&&r.name==='Run It Back')
-    async function runback(){
-      assert.equal(await active(),'v19')
-      const movie=await page.evaluate(()=>riotArchive.find(r=>r.version==='v19'))
-      assert.equal(movie.title,'Run It Back')
+    const follow=clips.some(r=>r.version===20&&r.name==='Follow Through')
+    const rivals=clips.some(r=>r.version===21&&r.name==='Rivals')
+    async function chapters(version){
+      const match=version==='v21',study=match||version==='v20'
+      assert.equal(await active(),version)
+      const movie=await page.evaluate(v=>riotArchive.find(r=>r.version===v),version)
+      assert.equal(movie.title,match?'Rivals':study?'Follow Through':'Run It Back')
       assert.equal(movie.sound,'Stereo')
-      assert.equal(await page.locator('#live').getAttribute('href'),'https://davi-maciel.github.io/rift-riot/#online')
+      assert.equal(await page.locator('#live').getAttribute('href'),match?'motion.html#volt/trial6/46/rival':study?'motion.html':'https://davi-maciel.github.io/rift-riot/#online')
       assert.equal(await page.locator('#first a[download]').getAttribute('href'),movie.url)
-      assert.deepEqual(movie.cues.map(c=>c.label),['Online Versus','Team select','Fight room','Pause request',
+      assert.deepEqual(movie.cues.map(c=>c.label),match?
+        ['Kairo','Nyx','Neon Ward','Brass','Zuri','Cloud Express','Rook','Akari','Titan Falls','Volt','Hex','Hadal Lift']:study?
+        ['Kairo','Nyx','Sunset Line','Brass','Zuri','Midnight Masque','Rook','Akari','Moonfall','Volt','Hex','Orbit Break']:
+        ['Online Versus','Team select','Fight room','Pause request',
         'Time out','Hadal Lift','Moonfall','Cloud Express','Neon Ward','Sunset Line','Final score'])
-      assert.ok(Math.abs(movie.length-3972/60)<.05)
+      assert.ok(Math.abs(movie.length-(match?5082:study?4800:3972)/60)<.05)
       assert.equal(await page.locator('#chapters button').count(),movie.cues.length)
       for(const [i,c] of movie.cues.entries()){
         const item=page.locator('#chapters button').nth(i)
         assert.equal(await item.locator('span').textContent(),c.detail)
-        assert.ok((await item.getAttribute('style')).includes('posters/v19-'+(i+1)+'.webp'))
+        assert.ok((await item.getAttribute('style')).includes('posters/'+version+'-'+(i+1)+'.webp'))
         await item.click()
         await page.waitForFunction(({i,time})=>{
           const v=document.querySelector('video')
@@ -60,7 +66,7 @@ async function check(){
         },{i,time:c.time})
       }
       await page.locator('#first video').evaluate(v=>v.pause())
-      console.log('Verified Run It Back, all 11 chapters and the personal invite entry point')
+      console.log('Verified '+movie.title+', all '+movie.cues.length+' chapters and its launch link')
     }
     async function warmups(version){
       const paired=version==='v18',count=paired?8:10
@@ -147,15 +153,25 @@ async function check(){
       await page.goto(root+'demos/')
       await meta()
       await page.evaluate(()=>document.fonts.ready)
-      const featured=[run&&'v19',model&&'v18',bell&&'v17',show&&'v16','v15'].filter(Boolean)
+      const featured=[rivals&&'v21',follow&&'v20',run&&'v19',model&&'v18',bell&&'v17',show&&'v16','v15'].filter(Boolean)
       assert.deepEqual(await page.evaluate(()=>window.riotArchive.map(r=>r.version)),featured)
       assert.equal(await active(),featured[0])
       assert.ok(await page.locator(button('v15')).isVisible())
       assert.equal(await page.locator('.more a[href="ward.html"]').count(),1)
       assert.equal(await page.locator('.more a[href*="github.com/davi-maciel/rift-riot/tree/main/demos"]').count(),1)
+      if(rivals){
+        await layouts('rivals')
+        await chapters('v21')
+        await page.click(button('v20'));await meta()
+      }
+      if(follow){
+        await layouts('follow-through')
+        await chapters('v20')
+        await page.click(button('v19'));await meta()
+      }
       if(run){
         await layouts('run-it-back')
-        await runback()
+        await chapters('v19')
         await page.click(button('v18'));await meta()
       }
       if(model){
@@ -232,10 +248,40 @@ async function check(){
     await page.evaluate(()=>document.fonts.ready)
     assert.equal(await page.locator('#versions button').count(),clips.length)
     await shot('library')
+    if(rivals){
+      if(clips.at(-1).version===21)assert.equal(await active(),'v21')
+      await page.click(button('v21'));await meta()
+      await chapters('v21')
+      if(follow){
+        await page.click('#compare');await meta(true)
+        assert.equal(await active(),'v21 / v20')
+        assert.equal(await page.locator('#arenaTitle').textContent(),'Shared fighters')
+        assert.equal(await page.locator('#chapters button').count(),8)
+        await page.click(cue('Akari'))
+        await page.waitForFunction(()=>[...document.querySelectorAll('video')].every((v,i)=>
+          !v.paused&&!v.seeking&&Math.abs(v.currentTime-(i?2800:2965)/60)<1.5))
+        await page.click('#compare')
+      }
+    }
+    if(follow){
+      if(clips.at(-1).version===20)assert.equal(await active(),'v20')
+      await page.click(button('v20'));await meta()
+      await chapters('v20')
+      if(model){
+        await page.click('#compare');await meta(true)
+        assert.equal(await active(),'v20 / v18')
+        assert.equal(await page.locator('#arenaTitle').textContent(),'Shared fighters')
+        assert.equal(await page.locator('#chapters button').count(),8)
+        await page.click(cue('Brass'))
+        await page.waitForFunction(()=>[...document.querySelectorAll('video')].every((v,i)=>
+          !v.paused&&!v.seeking&&Math.abs(v.currentTime-(i?4*497/60:20))<1.5))
+        await page.click('#compare')
+      }
+    }
     if(run){
       if(clips.at(-1).version===19)assert.equal(await active(),'v19')
       await page.click(button('v19'));await meta()
-      await runback()
+      await chapters('v19')
       await page.click('#compare');await meta(true)
       assert.equal(await active(),'v19 / v15')
       assert.equal(await page.locator('#chapters button').count(),5)

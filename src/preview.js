@@ -48,7 +48,7 @@
       // In the viewer there is a control strip below the stage. Trade a
       // little of the extra headroom above it for room below a planted foot.
       const g=this.game,camera={...g.camera,y:-7+Math.min(2,g.camera.y*.11),zoom:Math.min(this.lens,g.camera.zoom)}
-      const edge=320/camera.zoom
+      const edge=Math.min(R.width/2,320/camera.zoom)
       camera.x=R.clamp(camera.x,edge,R.width-edge)
       return Object.assign(Object.create(g),{camera})
     }
@@ -64,7 +64,8 @@
       // Summit Drop has an authored lift, so there isn't a jump velocity
       // to predict from. Pull back on the catch and hold through the turn.
       const catching=g.clinch&&g.clinch.age<34
-      const target=catching?640/R.width:R.clamp(229/high,640/R.width,1)
+      const top=R.frameTop?Math.max(high,g.viewTop()):high
+      const target=R.clamp(229/(catching?Math.max(390,top):top),R.frameTop ? .52 : 640/R.width,1)
       this.lens+=(target-this.lens)*(target<this.lens?.28:.105)
       this.damage=g.point(1).def.hp-g.point(1).hp
       if(at>24&&!g.cinema&&!g.shots.length){

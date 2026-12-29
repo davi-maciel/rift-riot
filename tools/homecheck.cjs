@@ -98,7 +98,7 @@ async function run(){
       await snap('hero-'+first.id)
       // Choose a characteristic beat for each fighter. Check what the
       // renderer actually drew, not just the data in the exposure sheet.
-      const [mark,pose]=[[244,10],[130,40],[149,37],[191,41],[210,26],[245,40],[213,45],[220,41]][first.id]
+      const [mark,pose]=[[244,260],[130,268],[149,331],[191,72],[210,316],[245,172],[213,363],[220,226]][first.id]
       const drill=await sample(start+Math.round(mark*length/384)-58)
       assert.equal(drill.id,first.id)
       assert.equal(drill.pose,pose)

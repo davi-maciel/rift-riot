@@ -11,6 +11,7 @@
   const byId=id=>releases.find(r=>r.version===id)
   const firstBell=r=>r?.version==='v17'&&r.title==='First Bell'
   const drills=r=>firstBell(r)||r?.version==='v18'&&r.title==='On Model'
+  const study=r=>r?.title==='Follow Through'||r?.title==='Rivals'
   const one=$('#first'),two=$('#second'),compare=$('#compare'),both=$('#both')
   const menu=$('#versions'),jumps=$('#chapters'),status=$('#status')
   const loop=$('#loop'),mode=$('#jumpMode'),scenery=$('#scenery'),fightStart=$('#fightStart')
@@ -155,14 +156,16 @@
     scenePair=!!(twin&&left.cues[0]?.scene&&right.cues[0]?.scene)
     const bell=firstBell(left),warmup=drills(left)
     // Match the fighter even when the two recordings use different orders.
-    const fighters=!!(twin&&(warmup&&right.cues[0]?.fighter||drills(right)&&left.cues[0]?.fighter))
+    const follow=study(left)
+    const fighters=!!(twin&&((warmup||follow)&&right.cues[0]?.fighter||
+      (drills(right)||study(right))&&left.cues[0]?.fighter))
     const lab=left.title==='Afterglow',transit=left.title==='In Transit'
     const focus=left.title==='In Focus'||left.title==='Double Take'
-    const run=left.title==='Run It Back',chapters=warmup||run
+    const run=left.title==='Run It Back',chapters=warmup||run||follow
     const online=run||left.title==='Link Up'||left.title==='Showtime'
-    $('#live').hidden=!bell&&!online&&!focus&&!transit&&!lab&&left.title!=='Orbital Velocity'
-    $('#live').textContent=bell?'Try Super Neon ↗':online?'Invite a friend ↗':'Live comparison ↗'
-    $('#live').href=bell?'ward.html#snes':online?'https://davi-maciel.github.io/rift-riot/#online':
+    $('#live').hidden=!follow&&!bell&&!online&&!focus&&!transit&&!lab&&left.title!=='Orbital Velocity'
+    $('#live').textContent=follow?'Motion Lab ↗':bell?'Try Super Neon ↗':online?'Invite a friend ↗':'Live comparison ↗'
+    $('#live').href=left.title==='Rivals'?'motion.html#volt/trial6/46/rival':follow?'motion.html':bell?'ward.html#snes':online?'https://davi-maciel.github.io/rift-riot/#online':
       focus?'models.html':transit?'transit.html':lab?'lighting.html':'orbit.html'
     fightStart.textContent=focus?'Openings':transit?'Journeys':lab?'Comparison':'Fights'
     scenery.textContent=focus||online?'Highlights':lab?'Scenery':'Finales'
@@ -221,7 +224,7 @@
     const heading=()=> {
       if(!markers.length)return twin?'No shared arenas':''
       if(twin)return fighters?'Shared fighters':scenePair?'Shared scenes':'Shared arenas'
-      if(bell||run)return 'Jump to chapter'
+      if(bell||run||follow)return 'Jump to chapter'
       if(warmup)return 'Jump to fighter'
       if(left.cues[0].arena)return 'Jump to scene'
       return specials.hidden?'Jump to arena':'Jump to fighter'
@@ -268,7 +271,9 @@
   compare.onclick=()=>{
     const left=views[0].release
     views[1].video.muted=true
-    const linked=left.title==='Run It Back'&&releases.find(r=>r.title==='Link Up')
+    const linked=left.title==='Rivals'?releases.find(r=>r.title==='Follow Through'):
+      left.title==='Follow Through'?releases.find(r=>r.title==='On Model'):
+      left.title==='Run It Back'&&releases.find(r=>r.title==='Link Up')
     const adjacent=linked||releases[releases.indexOf(left)+1]||releases[0]
     display(left,twin?undefined:adjacent)
   }

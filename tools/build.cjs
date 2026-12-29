@@ -30,7 +30,7 @@ fs.writeFileSync(path.join(root,'assets/orbit/local.js'),'globalThis.RiftSky='+J
 // Only the two transparent combat planes get uploaded to the lighting
 // shaders. Loading those PNGs through data URLs keeps file:// origin-clean.
 const cast=Object.fromEntries(Object.entries(files).filter(([name])=>
-  /^(?:(?:fighters|stances|spirits|travel)\/\w+|effects|signatures|hypers)\.png$/.test(name)))
+  /^(?:(?:fighters|stances|spirits|travel|motion)\/\w+|effects|signatures|hypers)\.png$/.test(name)))
 fs.writeFileSync(path.join(root,'assets/cast.js'),'globalThis.RiftCast='+JSON.stringify(cast)+'\n')
 const css=get('style.css').replace(/url\((assets\/[\w/.-]+)\)/g,(_,p)=>'url('+embed(p)+')')
 // Scenery in the game is entirely procedural. The archive keeps its own maps.

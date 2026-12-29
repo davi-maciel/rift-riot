@@ -135,7 +135,7 @@
     let i=0
     while(i+1<list.length&&list[i+1][0]<=u)i++
     const [start,key,pin=0]=list[i]
-    const idle=key===rest,pose=idle?R.idlePose(id,t):key
+    const idle=key===rest,pose=idle?(R.legacyIdlePose||R.idlePose)(id,t):key
     const base=framing[id],scale=idle?base:base*registration[id][pose]/100
     const kick=kicks[id],sole=kick?.[1][pose]
     let x=sole==null?pin:kick[0]-round(sole*scale),y=0,follow=0,land=1000

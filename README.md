@@ -2,17 +2,30 @@
 
 A three-on-three arcade fighter with eight voiced fighters, eight evolving arenas and twelve original pieces of jazz, funk, Latin dance music and breakbeat.
 
-**[Play in your browser](https://davi-maciel.github.io/rift-riot/)** · **[Invite a friend](https://davi-maciel.github.io/rift-riot/#online)** · **[Local versus](https://davi-maciel.github.io/rift-riot/#versus)** · **[Watch Run It Back · v19](https://davi-maciel.github.io/rift-riot/demos/#v19)** · **[Super Neon TV](https://davi-maciel.github.io/rift-riot/demos/ward.html#snes)**
+**[Play in your browser](https://davi-maciel.github.io/rift-riot/)** · **[Invite a friend](https://davi-maciel.github.io/rift-riot/#online)** · **[Local versus](https://davi-maciel.github.io/rift-riot/#versus)** · **[Motion Lab](https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/jump)** · **[Watch Rivals · v21](https://davi-maciel.github.io/rift-riot/demos/#v21)** · **[Super Neon TV](https://davi-maciel.github.io/rift-riot/demos/ward.html#snes)**
 
 1. Open **Invite a friend**. **Player card** (△ or R) lets you set a name. Choose the timer, starting meter and set length. Select **Copy invite link** and send it privately to your friend. Leave the game open.
 2. Your friend can set their own name before choosing **Join fight**. Pick teams together, lead first, and choose each assist type. The host chooses the arena in the [Fight Room](docs/rematch/room.webp). Check the controls with **□** or **C**, then both select **Ready up**.
 3. During a fight, **Options** or **P** asks for a pause. Once accepted, you can each browse moves, combos and controls. Both players choose **Resume**. Leaving takes a separate confirmation with **Stay** selected.
 4. Select **Rematch** together or **Back to room** to change teams. Your friend can reuse your link whenever you host in the same browser. See [your record against each opponent](docs/rematch/record.webp) on your Player card. Your name, link and results stay in that browser profile.
 
+## Rivals
+
+<a href="https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/jump"><picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/motion/jump-still.webp">
+  <img src="docs/motion/jump.webp" alt="Eight neutral jumps in sync at half speed. The top row holds the same figure during the apex and landing. The new lower row shows each fighter’s own arc and descent.">
+</picture></a>
+
+- [Compare all eight fighters in Motion Lab](https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/jump). **Play all** runs through 672 before-and-after clips. Pause with **Space**, step a tick with **← / →**, or hold **Shift** to step by pose. **G** overlays the neighboring drawings. **R** brings in the opponent. On a DualShock 4 try **✕**, the **D-pad**, **○** and **right stick up**.
+- [Watch Rivals](https://davi-maciel.github.io/rift-riot/demos/#v21) for the same inputs in two complete builds, then full-speed highlights across the arenas. [Follow Through](https://davi-maciel.github.io/rift-riot/demos/#v20) isolates 32 moves in the studio. [Midnight](VOICES.md) calls the fights in both films and all 26 announcer lines in the game.
+- See [Rook’s throw](https://davi-maciel.github.io/rift-riot/demos/motion.html#rook/grab/15/rival), [Volt’s air chase](https://davi-maciel.github.io/rift-riot/demos/motion.html#volt/trial6/46/rival) and [Nyx’s team hyper](https://davi-maciel.github.io/rift-riot/demos/motion.html#nyx/trinity/54/rival). A missed attack has its own recovery. Compare [Rook’s catch](https://davi-maciel.github.io/rift-riot/demos/motion.html#rook/summit/rival) with [the escape](https://davi-maciel.github.io/rift-riot/demos/motion.html#rook/miss-summit/rival).
+- [How long does a pose stay on screen?](docs/animation-study.md) covers the timing study, 2,688 new drawings and the [production process](ART.md#rivals-and-follow-through). The fighters keep their attack windows, damage and movement rules.
+
 ## Run It Back
 
 [![Two players in the Hadal Lift Fight Room with their teams and assist types](docs/rematch/room.webp)](ONLINE.md)
 
+- [Watch Run It Back · v19](https://davi-maciel.github.io/rift-riot/demos/#v19) for an online room tour and five recorded fights.
 - [Online play guide](ONLINE.md) covers personal links, [match rules](docs/rematch/invite.webp), [mutual pause](docs/rematch/pause.webp), the [five-fight score](docs/rematch/score.webp) and how to rejoin.
 - [Compare the same super jump on Neon Ward](docs/rematch/ward-superjump.png). The street stays aligned with the buildings. The camera test covers all eight arenas.
 - [Watch On Model · v18](https://davi-maciel.github.io/rift-riot/demos/#v18) to see how all eight fighters keep their proportions as they move through their title drills.
@@ -239,10 +252,14 @@ Lessons 7 and 8 feature a command move and a special-to-hyper combo for the curr
 | [v17 · First Bell](demos/Rift%20Riot%20v17%20-%20First%20Bell.mp4) | Eight title drills, a two-player draft with six assist choices and a live Super Neon broadcast | 86.4 seconds with the title, team and Neon Ward music, voices and effects |
 | [v18 · On Model](demos/Rift%20Riot%20v18%20-%20On%20Model.mp4) | Eight synchronized pairs of warm-ups showing the changes in proportions, footwork and jump arcs | 66.27 seconds with the original title theme |
 | [v19 · Run It Back](demos/Rift%20Riot%20v19%20-%20Run%20It%20Back.mp4) | Personal room setup, shared draft, PS4 controls, the agreed pause and five online fights | 66.2 seconds with Light the City Up, voices and effects |
+| [v20 · Follow Through](demos/Rift%20Riot%20v20%20-%20Follow%20Through.mp4) | 32 individual before-and-after shots and four full-speed fights | 80 seconds with *Redline Boogie*, Midnight, voices and effects |
+| [v21 · Rivals](demos/Rift%20Riot%20v21%20-%20Rivals.mp4) | Side-by-side fights for all eight characters, full-speed highlights and every victory pose | 84.7 seconds with *A Mile Above*, Midnight, voices and effects |
 
 The original [root video](Rift%20Riot%20-%20Gameplay.mp4) remains a byte-for-byte match for v02. Each new recording or remix receives a fresh number in `demos/`. Open [the archive](demos/index.html) to switch between recordings, jump to a scene or loop the same location in two versions. The second video starts muted. For v04, select **Finales** and then an arena to see the closing view.
 
 **[Compare v09 and v08](demos/index.html#v09+v08)** to see the visual changes on the same six shots. Use **Loop scene** to repeat a shot in both recordings. For frame-level comparisons of those two renderers, use the [v09 live viewer](demos/orbit.html#blind).
+
+In [Rivals](demos/index.html#v21), the left side runs the v19 combat and drawing code. The right runs the new version with the same inputs. Each side has its own effects and shares a camera and arena. The growing counter tracks the featured fighter’s distinct drawings. [Compare v21 with v20](demos/index.html#v21+v20) to follow the same fighter in the arena and studio. [Motion Lab](demos/motion.html) also works from a local checkout.
 
 In [Run It Back](demos/index.html#v19), use **Time out** to see the PS4 controls and combos. The menus are staged offline. The fights replay the [inputs](demos/v19-inputs.json) of two automated browser players from a live online set. [Compare v19 and v15](demos/index.html#v19+v15) to jump to their five shared arenas.
 
@@ -272,9 +289,12 @@ The archive contains edited highlights. The early reels combine planned inputs a
 
 Local play works offline. [Online rooms](ONLINE.md) use WebRTC and Poki Netlib. Use Node.js 22 or newer for the tooling.
 
-- `npm start` serves the [game](http://127.0.0.1:4173), [In Focus](http://127.0.0.1:4173/demos/models.html), [In Transit](http://127.0.0.1:4173/demos/transit.html#orbit-break/jump-gate), [Light Lab](http://127.0.0.1:4173/demos/lighting.html), [v09 comparison](http://127.0.0.1:4173/demos/orbit.html#blind) and [replay archive](http://127.0.0.1:4173/demos/) on loopback.
+- `npm start` serves the [game](http://127.0.0.1:4173), [Motion Lab](http://127.0.0.1:4173/demos/motion.html), [In Focus](http://127.0.0.1:4173/demos/models.html), [In Transit](http://127.0.0.1:4173/demos/transit.html#orbit-break/jump-gate), [Light Lab](http://127.0.0.1:4173/demos/lighting.html), [v09 comparison](http://127.0.0.1:4173/demos/orbit.html#blind) and [replay archive](http://127.0.0.1:4173/demos/) on loopback.
 - `npm test` checks combat, replays, rollback, room handshakes, audio timing, 3D attachments, moving joints, stage transitions and the model catalog without using the network.
-- `npm run site` prepares the playable web build in `build/site`. Include `-- --demo` for the v15–v19 player, then run `npm run archivecheck -- --site` to check it. `npm run netlib` rebuilds the pinned browser library after `npm install`.
+- `npm run site` prepares the playable web build in `build/site`. Include `-- --demo` for the v15–v21 player, then run `npm run archivecheck -- --site` to check it. `npm run netlib` rebuilds the pinned browser library after `npm install`.
+- `npm run motion` repacks the 168 source sheets and their registration tables. Run `npm run build` afterward for the single-file game. [Art notes and matching prompts](ART.md#rivals-and-follow-through).
+- `npm run celcheck -- --compare` compares every take to v19 at `09c3a64`. Use a full checkout for historical comparisons. `npm run motionstress` checks attack and camera bounds. `npm run motioncheck` tests the viewer in Chrome. Add `-- --site` for the assembled build.
+- `npm run demo -- --rivals --review` records both engines in a private preview. `npm run demo -- --follow --review` records the solo showcase. For the synchronized jump strip use `node tools/flightstrip.cjs` with img2webp installed.
 - `npm run demo -- --runback --review` renders the five-match online edit with its 11 chapters. The [replay tests](tests/runback.test.cjs) simulate all 20,422 ticks and check the final scores.
 - `npm run jumpcheck -- --full` tests camera motion with the arena animation held still. `npm run fightroomcheck` exercises the new lobby and arena choices with simulated controls.
 - `npm run onlinecheck -- --public --full` plays through the deployed game with two isolated browser sessions and checks that a third player cannot enter. [More network checks](ONLINE.md#verification).

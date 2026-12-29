@@ -2,6 +2,16 @@
 
 The current pass covers the controls, animation, combat and stage requests. Checked items have an implementation and a verification pass.
 
+## Rivals · v21 and Follow Through · v20
+
+- [x] [Measure the animation](docs/animation-study.md) using the local fight catalog, recordings and public timing tables. Separate unique drawings, consecutive holds, movement and hit stop.
+- [x] Build [336 new cels per fighter](art/motion) and direct eight individual performances across jumps, movement, defense, attacks, character techniques, throws, assists, entrance, victory, stance and title drills.
+- [x] Align the contact art with all 144 normal moves. Recheck the grab, guard-release and command-input transitions. Keep launched assists and recovering partners inside the camera.
+- [x] Provide [672 synchronized clips](demos/motion.html) with isolated body art, a frame inspector, ghosts, keyboard and controller support. Include 547 opponent views and 27 intentional misses.
+- [x] Put [Midnight](VOICES.md) on all 26 announcer cues and play a sound on deliberate menu exits.
+- [x] Save [Follow Through](demos/index.html#v20) and [Rivals](demos/index.html#v21) as separate videos. Let the final call finish before the fade on v21. Decode both cuts and verify all 21 checksums and both archives.
+- [x] Verify the portable build, network rollback against offline drawings and sounds, stage TV, camera, simulated controllers and mobile layouts.
+
 ## Run It Back · v19
 
 - [x] Give each hosting browser a [reusable invitation](src/door.js). Keep the second seat open when someone leaves, support reopening and replacing the link, and check that a third player cannot enter.

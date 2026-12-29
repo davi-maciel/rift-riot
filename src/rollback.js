@@ -23,7 +23,7 @@
   // camera are presentation choices. They can differ between two players.
   function checksum(g){
     const state=JSON.stringify(g,(key,v)=>{
-      if(['sounds','fx','discoveredAt','shadow','camera','shake','light'].includes(key))return
+      if(['sounds','fx','discoveredAt','shadow','motion','camera','shake','light'].includes(key))return
       if(key==='def'||key==='m')return v?.heavy?'heavy_'+v.id:v?.id
       if(v instanceof Map)return Array.from(v,([f,c])=>[f.side,f.id,c])
       if(typeof v==='number')return Math.round(v*1e6)

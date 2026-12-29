@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0821">
+<title>Motion Lab • Rift Riot</title>
+<link rel="icon" href="assets/icon.png">
+<link rel="stylesheet" href="demos/motion.css">
+</head>
+<body>
+<svg hidden aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <symbol id="open" viewBox="0 0 24 24"><path d="M4 20 20 4M6 4h14v14"/></symbol>
+    <symbol id="keys" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M5 12h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M8 15h8"/></symbol>
+    <symbol id="pad" viewBox="0 0 24 24"><path d="M7 6C3 5 2 11 1 16c-.5 3 2 5 4 3l3-3h8l3 3c2 2 4.5 0 4-3-1-5-2-11-6-10l-5 1Z"/><path d="M5 11h4m-2-2v4m8-1h.1m2.8-2h.1"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="pair" viewBox="0 0 24 24"><path d="M2 5h8v14H2zm12 0h8v14h-8z"/></symbol>
+    <symbol id="duel" viewBox="0 0 24 24"><path d="m3 3 4 .5 11 12-2.5 2.5-12-11Z M14 20l6-6m-3 3 4 4M14 7l3-3.5 4-.5-.5 4L17 10M9 13l-3 3 2 2 3-3M4 14l6 6m-3-3-4 4"/></symbol>
+    <symbol id="ghost" viewBox="0 0 24 24"><circle cx="8" cy="12" r="6.5" stroke-dasharray="1.8 3.4"/><circle cx="16" cy="12" r="6.5"/></symbol>
+    <symbol id="enter" viewBox="0 0 24 24"><path d="M9 3H3v6m18 0V3h-6M3 15v6h6m6 0h6v-6"/></symbol>
+    <symbol id="exit" viewBox="0 0 24 24"><path d="M3 9h6V3m6 0v6h6M9 21v-6H3m18 0h-6v6"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 3h5v18H5zm9 0h5v18h-5z"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M5 3v18l16-9Z"/></symbol>
+    <symbol id="step" viewBox="0 0 24 24"><path fill="currentColor" d="M5 5v14l10-7Z"/><path d="M19 5v14"/></symbol>
+    <symbol id="repeat" viewBox="0 0 24 24"><path d="M3 11V9a3 3 0 0 1 3-3h14l-4-4m5 11v2a3 3 0 0 1-3 3H4l4 4M16 10l4-4M8 14l-4 4"/></symbol>
+    <symbol id="playlist" viewBox="0 0 24 24"><path d="M2 5h15M2 11h8M2 17h8"/><path fill="currentColor" d="M15 10v10l7-5Z"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  </defs>
+</svg>
+<main>
+  <header>
+    <a href="index.html" aria-label="Rift Riot main menu"><img src="assets/logo.png" alt="Rift Riot"></a>
+    <h1>Motion <em>Lab</em></h1>
+    <button id="controls" aria-haspopup="dialog" title="Controls (?)" aria-label="Controls"><svg><use data-icon="keys"/></svg><span>Controls</span></button>
+    <a href="index.html" class="launch">Play game <svg><use data-icon="open"/></svg></a>
+  </header>
+  <nav id="fighters" aria-label="Fighter"></nav>
+  <section id="player" data-mode="both" aria-label="Synchronized animation comparison" aria-busy="true">
+    <div class="toolbar">
+      <label class="choice">
+        <span id="who"></span><strong><small id="heavy" hidden>Heavy </small><span id="move">Loading</span></strong>
+        <svg><use data-icon="down"/></svg>
+        <select id="jump" aria-label="All moves"></select>
+      </label>
+      <div class="views" role="group" aria-label="View">
+        <button data-view="before" title="Show before (B)">Before</button>
+        <button data-view="both" title="Show both (V)" aria-pressed="true"><svg><use data-icon="pair"/></svg>Both</button>
+        <button data-view="after" title="Show after (A)">After</button>
+      </div>
+      <button id="rival" aria-pressed="false" aria-label="Show rival" title="Show rival (R)" disabled><svg><use data-icon="duel"/></svg><span>Rival</span></button>
+      <button id="ghosts" aria-pressed="false" title="Overlay adjacent poses (G)" aria-label="Overlay adjacent poses"><svg><use data-icon="ghost"/></svg><span>Ghosts</span></button>
+      <button id="full" aria-label="Full screen" title="Full screen (F)"><svg><use data-icon="enter"/></svg></button>
+    </div>
+    <div id="stage">
+      <article class="before" aria-label="Before">
+        <div class="floor"></div>
+        <canvas id="old" width="320" height="204" aria-label="Original animation"></canvas>
+        <div class="badge"><strong>Before</strong><span></span></div>
+        <div class="hold"></div>
+      </article>
+      <article class="after" aria-label="After">
+        <div class="floor"></div>
+        <canvas id="new" width="320" height="204" aria-label="New animation"></canvas>
+        <div class="badge"><strong>After</strong><span></span></div>
+        <div class="hold"></div>
+      </article>
+      <div id="loader" role="status">
+        <strong>Loading fighters</strong><div><i></i></div>
+        <button hidden>Reload</button>
+      </div>
+    </div>
+    <div class="transport" role="group" aria-label="Playback">
+      <button id="toggle" title="Play or pause (Space)" aria-label="Pause"><svg><use data-icon="pause"/></svg></button>
+      <button id="prev" title="Previous frame (←)" aria-label="Previous frame"><svg><use data-icon="step"/></svg></button>
+      <button id="next" title="Next frame (→)" aria-label="Next frame"><svg><use data-icon="step"/></svg></button>
+      <div class="timeline" title="Top row before, bottom row after. Each bar spans one held pose.">
+        <div class="lanes" aria-hidden="true">
+          <div class="before"></div>
+          <div class="after"></div>
+        </div>
+        <input id="scrub" aria-label="Frame" type="range" min="1" max="60" value="1">
+      </div>
+      <div class="time">
+        <output id="frame" for="scrub" aria-live="off"></output>
+        <span id="phase"></span>
+      </div>
+      <button id="loop" title="Loop this move (L)" aria-label="Loop this move" aria-pressed="true"><svg><use data-icon="repeat"/></svg></button>
+      <button id="tour" title="Play every move across the roster (T)" aria-label="Play all moves" aria-pressed="false"><svg><use data-icon="playlist"/></svg><span>Play all</span></button>
+      <button id="speed" title="Change playback speed (S)" aria-label="Change playback speed, current speed 1×">1×</button>
+    </div>
+    <div id="groups" role="group" aria-label="Move category"></div>
+    <div id="moves" role="group" aria-label="Moves in this category"></div>
+  </section>
+  <footer>
+    <span id="legend">Each bar holds one pose. Wider bars last longer.</span>
+    <span id="matchup" hidden><span id="partners"></span>Rival <b id="opponent"></b> · Counts and holds follow <b id="tracked"></b>.</span>
+    <span id="hints"></span>
+  </footer>
+  <output id="status" class="sr-only" aria-live="polite"></output>
+  <dialog id="help" aria-labelledby="helpTitle">
+    <button id="close" aria-label="Close controls" autofocus><svg><use data-icon="x"/></svg></button>
+    <h2 id="helpTitle">Motion <em>Lab</em></h2>
+    <p>Both views run at 60 frames per second. Clips keep the lead-in and recovery, skipping pauses, cut-ins and effects.</p>
+    <p><b>Before</b> is the top row. <b>After</b> is the bottom row. Wider bars mean longer holds. Repeated poses count once.</p>
+    <p><strong>Miss</strong> shows a failed throw, counter or rush. <strong>Rival</strong> adds the opponent and, during Team hyper, both partners. Counts, holds and ghosts follow your fighter.</p>
+    <p><strong>Ghosts</strong> show the <span class="past">previous pose</span> and the <span class="future">next pose</span>. In the paired view, stepping by pose follows <strong>After</strong>.</p>
+    <table>
+      <thead><tr><th>Action</th><th>Keyboard</th><th id="controller"></th></tr></thead>
+      <tbody id="bindings"></tbody>
+    </table>
+    <p><strong>Play all</strong> continues through every move and fighter. Pause and copy the address to return to that frame.</p>
+  </dialog>
+</main>
+<!-- Stage sources -->
+<script src="src/data.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/trials.js"></script>
+<script src="src/registry.js"></script>
+<script src="src/airborne.js"></script>
+<script src="src/response.js"></script>
+<script src="src/footwork.js"></script>
+<script src="src/standing.js"></script>
+<script src="src/low.js"></script>
+<script src="src/sky.js"></script>
+<script src="src/skills.js"></script>
+<script src="src/technique.js"></script>
+<script src="src/extensions.js"></script>
+<script src="src/grapple.js"></script>
+<script src="src/acting.js"></script>
+<script src="src/moveset.js"></script>
+<script src="src/motion.js"></script>
+<script src="src/preview.js"></script>
+<script src="src/paint.js"></script>
+<script src="src/pixels.js"></script>
+<script src="src/cues.js"></script>
+<script src="src/forms.js"></script>
+<script src="src/drills.js"></script>
+<script src="src/load.js"></script>
+<!-- End stage sources -->
+<script src="demos/motion-replay.js"></script>
+<script src="demos/motion.js"></script>
+</body>
+</html>
