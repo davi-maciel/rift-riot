@@ -2,10 +2,11 @@
 ;((R)=>{
   const $=query=>document.querySelector(query)
   const root=$('#player'), help=$('#help'), loader=$('#loader'), scrub=$('#scrub'), jump=$('#jump')
-  const rival=$('#rival'),opponent=$('#opponent')
+  const rival=$('#rival'),opponent=$('#opponent'),cast=$('#cast')
   const sides=['before','after'].map((key,i)=>({
     after:!!i, pane:$('article.'+key), ctx:$('article.'+key+' canvas').getContext('2d'),
-    strip:$('.lanes .'+key), count:$('.'+key+' .badge span'), hold:$('.'+key+' .hold')
+    strip:$('.lanes .'+key), count:$('.'+key+' .badge span'), hold:$('.'+key+' .hold'),
+    cards:$('article.'+key+' .cast')
   }))
   const trace=document.createElement('canvas').getContext('2d')
   const modes=['both','before','after'], speeds=[1,.5,.25,.1]
@@ -21,12 +22,22 @@
   }
   let player,clip,fighter,item,items,groups,shownGroup,request=0,frame=0
   let running=!matchMedia('(prefers-reduced-motion: reduce)').matches
-  let speed=1,loop=true,tour=false,ghosts=false,withRival=false,last=0,partial=0
+  let speed=1,loop=true,tour=false,ghosts=false,withRival=false,all=false,last=0,partial=0
 
   // Both canvases use the same aperture. The CSS floor meets world y = ground
   // even when the canvas is letterboxed or the player is in fullscreen mode.
   function fit(){
     if(!clip)return
+    if(clip.members){
+      const slot=sides[root.dataset.mode==='after'?1:0].slots[0].canvas
+      const {width,height}=slot.getBoundingClientRect()
+      const scale=Math.min(width/clip.width,height/clip.height)
+      const ground=(height-clip.height*scale)/2+clip.ground*scale
+      root.style.setProperty('--ground',ground+'px')
+      root.style.setProperty('--unit',scale*32+'px')
+      root.style.setProperty('--inset','0px')
+      return
+    }
     const pane=sides[root.dataset.mode==='after'?1:0].pane
     const {width,height}=pane.getBoundingClientRect()
     if(!width||!height)return
@@ -49,20 +60,53 @@
     observer.observe(count.parentElement)
   }
 
+  function cards(side){
+    side.cards.hidden=!clip.members
+    side.cards.replaceChildren()
+    side.slots=[]
+    if(!clip.members)return
+    const names=side.after&&clip.members.some(m=>m.item.name!==clip.members[0].item.name)
+    for(const {id,name,item:move,color} of clip.members){
+      const el=button('',e=>{
+        e.stopPropagation()
+        if(!clip)return
+        all=withRival=false
+        const at=clip.repeat?frame%clip.members[id].take.length:frame
+        select(chooseFighter(R.fighters[id],move.id),at)
+      })
+      const label=moveLabel(move)
+      el.title=name+' / '+label+' · Zoom in'
+      el.setAttribute('aria-label','Zoom in on '+name+', '+label)
+      el.style.setProperty('--accent',color)
+      el.classList.toggle('focus',id===fighter.id)
+      const tag=document.createElement('span')
+      tag.textContent=names?move.name:name
+      if(names)tag.className='technique'
+      const canvas=document.createElement('canvas')
+      canvas.width=clip.width;canvas.height=clip.height
+      const ctx=canvas.getContext('2d')
+      ctx.imageSmoothingEnabled=false
+      el.append(canvas,tag)
+      side.cards.append(el)
+      side.slots.push(ctx)
+    }
+  }
   // A timing bar is one continuous exposure of a pose. Reusing that pose
   // later adds a new bar without increasing the number of distinct drawings.
   function prepare(side){
     const {ctx,strip,count,after}=side
     ctx.canvas.width=clip.width;ctx.canvas.height=clip.height
     ctx.imageSmoothingEnabled=false
+    cards(side)
     const poses=new Set(),bars=document.createDocumentFragment()
     side.at=[];side.active=null
     let run
     for(let t=0;t<clip.length;t++){
       const id=clip.cel(t,after)
       if(!run||run.id!==id){
-        poses.add(id)
+        if(id!=null)poses.add(id)
         const bar=bars.appendChild(document.createElement('i'))
+        if(id==null)bar.className='finished'
         run={id,start:t,bar}
       }
       run.end=t+1
@@ -70,7 +114,7 @@
     }
     for(const r of new Set(side.at))r.bar.style.flexGrow=r.end-r.start
     strip.replaceChildren(bars)
-    count.textContent=poses.size+(poses.size===1?' pose':' poses')
+    count.textContent=(clip.members?fighter.name+' · ':'')+poses.size+(poses.size===1?' pose':' poses')
   }
   function draw(ctx,t,after){
     ctx.clearRect(0,0,clip.width,clip.height)
@@ -87,28 +131,38 @@
     trace.fillStyle=tint
     trace.fillRect(0,0,clip.width,clip.height)
     trace.restore()
-    side.ctx.drawImage(trace.canvas,0,0)
+    const target=clip.members?side.slots[fighter.id]:side.ctx
+    target.drawImage(trace.canvas,0,0)
   }
   function show(t){
     if(!clip)return
     frame=t
     if(clip.rival&&opponent.textContent!==clip.rival(t))opponent.textContent=clip.rival(t)
     for(const side of sides){
-      const {ctx,after,hold}=side,run=side.at[t]
+      const {after,hold}=side,run=side.at[t]
+      const ctx=clip.members?side.slots[fighter.id]:side.ctx
       if(run!==side.active){
         side.active?.bar.classList.remove('active')
         run.bar.classList.add('active')
         side.active=run
         const held=run.end-run.start
-        hold.textContent=held+'-frame hold'
+        hold.textContent=run.id==null?'Done':held+'-frame hold'
       }
-      draw(ctx,t,after)
-      if(ghosts){
+      if(clip.members){
+        side.slots.forEach((target,i)=>{
+          target.clearRect(0,0,clip.width,clip.height)
+          const pan=clip.drawMember(target,i,t,after)
+          const el=target.canvas.parentElement
+          el.style.setProperty('--pan',String(-pan/32))
+          el.classList.toggle('done',!clip.repeat&&t>=clip.members[i].take.length)
+        })
+      }else draw(ctx,t,after)
+      if(ghosts&&run.id!=null){
         ctx.save()
         ctx.globalCompositeOperation='destination-over'
         ctx.globalAlpha=.38
         ghost(side,run.start-1,'#ff7aa4')
-        ghost(side,run.end,'#49edff')
+        if(run.end<(clip.trackLength??clip.length))ghost(side,run.end,'#49edff')
         ctx.restore()
       }
     }
@@ -131,7 +185,8 @@
       addressTimer=setTimeout(bookmark,125-(now-addressTime))
       return
     }
-    const hash='#'+fighter.name.toLowerCase()+'/'+encodeURIComponent(item.id)+(running?'':'/'+(frame+1))+(clip.rival?'/rival':'')
+    const hash='#'+fighter.name.toLowerCase()+'/'+encodeURIComponent(item.id)+(running?'':'/'+(frame+1))+
+      (clip.members?'/cast':clip.rival?'/rival':'')
     if(hash!==location.hash){
       history.replaceState(null,'',base+hash)
       addressTime=now
@@ -183,8 +238,20 @@
   }
   function changeRival(){
     if(rival.disabled)return
-    withRival=!withRival
-    select(item,frame)
+    if(!all){
+      withRival=!withRival
+      return select(item,frame)
+    }
+    withRival=true
+    all=false
+    select(chooseFighter(fighter,item.id),frame)
+  }
+  function changeCast(){
+    if(cast.disabled)return
+    const at=clip?.repeat?frame%clip.members[fighter.id].take.length:frame
+    all=!all
+    withRival=false
+    select(chooseFighter(fighter,item.id),at)
   }
   function view(mode){
     root.dataset.mode=mode
@@ -201,6 +268,7 @@
   $('#loop').onclick=changeLoop
   $('#tour').onclick=changeTour
   rival.onclick=changeRival
+  cast.onclick=changeCast
   $('#ghosts').onclick=changeGhosts
   scrub.oninput=()=>seek(Number(scrub.value)-1)
   scrub.onpointerdown=()=>play(false)
@@ -230,7 +298,7 @@
   function chooseFighter(f,id){
     const prevGroup=item?.group,slot=groups?.get(prevGroup)?.indexOf(item)
     fighter=f
-    items=player.clips(f.id)
+    items=all?player.shared(f.id):player.clips(f.id)
     groups=new Map()
     const options=document.createDocumentFragment()
     for(const move of items){
@@ -271,11 +339,15 @@
     item=move
     frame=start
     if(paused)running=false
-    const pair=withRival&&item.rival
+    const pair=withRival&&item.rival&&!all
+    cast.disabled=!player.shared(fighter.id).some(m=>m.id===item.id)
+    pressed(cast,all)
+    cast.title=cast.disabled?'Choose an action shared by all eight fighters':all?'Zoom in on '+fighter.name+' (C)':'Compare the cast (C)'
+    root.classList.toggle('lineup',all)
     rival.disabled=!item.rival
     pressed(rival,pair)
-    const cast=item.id==='trinity'?'rival and both partners':'rival'
-    rival.title=item.rival?(pair?'Hide ':'Show ')+cast+' (R)':'Solo move · Choose a combat move to see the rival'
+    const castLabel=item.id==='trinity'?'rival and both partners':'rival'
+    rival.title=item.rival?(pair?'Hide ':'Show ')+castLabel+' (R)':'Solo move · Choose a combat move to see the rival'
     $('#move').textContent=item.name
     $('#heavy').hidden=!item.heavy
     const description=(item.kind==='miss'?'Miss · ':'')+(item.heavy?'Heavy ':'')+item.name
@@ -287,7 +359,7 @@
     clip=null
     const wait=setTimeout(()=>{if(ticket===request)loader.hidden=false},130)
     try{
-      const result=await player.clip(fighter.id,item.id,pair)
+      const result=await (all?player.lineup(fighter.id,item.id):player.clip(fighter.id,item.id,pair))
       if(ticket!==request)return
       clip=result
       if(!clip?.length)throw new Error('Empty clip')
@@ -295,7 +367,8 @@
       trace.canvas.width=clip.width;trace.canvas.height=clip.height
       trace.imageSmoothingEnabled=false
       sides.forEach(prepare)
-      $('#legend').textContent=clip.airCounts?
+      $('#legend').textContent=clip.members?
+        'Choose a portrait to follow its timing. Tap a fighter to zoom in.':clip.airCounts?
         'Airborne poses '+clip.airCounts.join(' → ')+'. Totals include takeoff and landing.':
         'Each bar holds one pose. Wider bars last longer.'
       $('#legend').hidden=!!clip.rival
@@ -308,7 +381,9 @@
       play(running)
       root.setAttribute('aria-busy','false')
       loader.hidden=true
-      if(!tour)$('#status').textContent=fighter.name+', '+description+partners+(clip.rival?' against '+clip.rival(frame):'')+'. Before '+sides[0].count.textContent+'. After '+sides[1].count.textContent+'.'
+      if(!tour)$('#status').textContent=(clip.members?'All eight fighters. ':'')+
+        fighter.name+', '+description+partners+(clip.rival?' against '+clip.rival(frame):'')+
+        '. Before '+sides[0].count.textContent+'. After '+sides[1].count.textContent+'.'
     }catch(err){if(ticket===request)fail(err)}
     finally{clearTimeout(wait)}
   }
@@ -318,17 +393,22 @@
     let decoded
     try{decoded=decodeURIComponent(id||'')}catch{decoded=''}
     const f=R.fighters.find(f=>f.name.toLowerCase()===name.toLowerCase())||R.fighters[0]
+    all=(at==='cast'||mode==='cast')&&player.shared(f.id).some(m=>m.id===decoded)
+    if(all)withRival=false
     const t=Number(at)
     select(chooseFighter(f,decoded),Number.isInteger(t)?t-1:0,t>0)
   }
+  function focus(f){
+    select(chooseFighter(f),all?frame:0)
+  }
   function nextFighter(dir){
     const at=R.fighters.indexOf(fighter)
-    select(chooseFighter(R.fighters[wrap(at+dir,R.fighters.length)]))
+    focus(R.fighters[wrap(at+dir,R.fighters.length)])
   }
   function nextMove(dir){select(items[wrap(items.indexOf(item)+dir,items.length)])}
   function continueTour(){
     const next=items[items.indexOf(item)+1]
-    if(next)select(next)
+    if(next||all)select(next||items[0])
     else select(chooseFighter(R.fighters[wrap(R.fighters.indexOf(fighter)+1,R.fighters.length)],''))
   }
   function nextGroup(dir){
@@ -344,7 +424,7 @@
   async function boot(){
     player=await R.motion.open()
     for(const f of R.fighters){
-      const el=button('',()=>select(chooseFighter(f)))
+      const el=button('',()=>focus(f))
       el.dataset.id=f.id
       const face=new Image()
       face.alt='';face.src=R.asset('fighters/face'+f.id+'.webp')
@@ -365,6 +445,7 @@
     ['Group','[ ]','L2 R2','LT RT'],
     ['Pose','Shift + ← →','Right stick ← →'],
     ['View','V','□','X'],
+    ['Cast','C','Right stick ↓'],
     ['Rival','R','Right stick ↑'],
     ['Ghosts','G','○','B'],
     ['Speed','S','△','Y'],
@@ -435,13 +516,14 @@
       case 'escape':view('both');break
       case 's':changeSpeed();break
       case 'r':changeRival();break
+      case 'c':changeCast();break
       case 'g':changeGhosts();break
       case 'l':changeLoop();break
       case 't':changeTour();break
       case 'f':full();break
       default:
         if(!/^[1-8]$/.test(key))return
-        select(chooseFighter(R.fighters[Number(key)-1]))
+        focus(R.fighters[Number(key)-1])
     }
     e.preventDefault()
   })
@@ -449,7 +531,7 @@
     0:toggle, 1:changeGhosts, 2:cycleView, 3:changeSpeed, 4:()=>nextFighter(-1), 5:()=>nextFighter(1),
     6:()=>nextGroup(-1), 7:()=>nextGroup(1), 8:changeTour, 9:controls, 10:changeLoop, 11:full,
     12:()=>nextMove(-1), 13:()=>nextMove(1), 14:()=>step(-1), 15:()=>step(1),
-    16:()=>step(-1,true), 17:()=>step(1,true), 18:changeRival
+    16:()=>step(-1,true), 17:()=>step(1,true), 18:changeRival, 19:changeCast
   }
   let padId,held={},canPoll=!!navigator.getGamepads
   function poll(now){
@@ -464,13 +546,15 @@
     const kind=/054c|sony|dualshock|dualsense|playstation|^wireless controller/i.test(pad.id)?'ps':'xbox'
     if(padId!==pad.id){padId=pad.id;held={};prompts('pad',kind)}
     const [x,y,r=0,up=0]=pad.axes
-    // Require a deliberate upward flick and a return to neutral. A noisy
-    // stick crossing the threshold twice must not turn Rival straight off.
-    const flick=held[18]?Math.hypot(r,up)>.35:up<-.7&&Math.abs(r)<.4
-    const sticks={12:y<-.6,13:y>.6,14:x<-.6,15:x>.6,16:!flick&&r<-.6,17:!flick&&r>.6,18:flick}
+    // A vertical flick toggles once. Return to neutral before a new one.
+    let flick=0
+    if(held[18]||held[19]){
+      if(Math.hypot(r,up)>.35)flick=held[18]?-1:1
+    }else if(Math.abs(up)>.7&&Math.abs(r)<.4)flick=Math.sign(up)
+    const sticks={12:y<-.6,13:y>.6,14:x<-.6,15:x>.6,16:!flick&&r<-.6,17:!flick&&r>.6,18:flick<0,19:flick>0}
     for(const [key,act] of Object.entries(padActions)){
       if(!sticks[key]&&!(key<16&&pad.buttons[key]?.pressed)){delete held[key];continue}
-      if(held[key]&&(key<12||key==='18'||now<held[key]))continue
+      if(held[key]&&(key<12||key>=18||now<held[key]))continue
       held[key]=now+(held[key]?key<14?180:75:360)
       prompts('pad',kind)
       if(!help.open)act()

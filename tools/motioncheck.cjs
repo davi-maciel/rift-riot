@@ -1,5 +1,5 @@
 // Exercise Motion Lab in Chromium directly from disk and through a local
-// server. Use --site to test a previously assembled build/site instead.
+// server. Use --site to check build/site or --public for GitHub Pages.
 // Set SHOTS to keep stills. The gamepad here is a standard-map mock.
 const assert=require('node:assert/strict')
 const {once}=require('node:events')
@@ -137,23 +137,73 @@ async function rivals(){
   return {clips,samples,catches,switches,misses,teams,partners}
 }
 
+// Compare the transforms and pixel sources of every column with each fighter's
+// solo playback. Only a camera translation is permitted, never a rescale or
+// retiming. Verify both versions share the dolly and no strokes get clipped.
+async function castCheck(){
+  const p=await Riot.motion.open(),members=Riot.fighters,actions=p.shared(0)
+  const c=document.createElement('canvas').getContext('2d')
+  const calls=[]
+  c.drawImage=(image,...crop)=>calls.push({image,crop,m:c.getTransform()})
+  let clips=0,samples=0,tracking=0,trims=0
+  for(const move of actions){
+    const eight=await p.lineup(0,move.id)
+    if(eight.members.length!==members.length||eight.length!==Math.max(...eight.members.map(m=>m.take.length)))
+      throw Error('Incomplete cast '+move.id)
+    for(const {id,item,name,take} of eight.members){
+      const key=name+'/'+item.id,solo=await p.clip(id,item.id)
+      if(!solo||solo.length!==take.length||item.group!==move.group)throw Error('Mismatched clip '+key)
+      if(take.pan.some(n=>n))tracking++
+      if(!eight.repeat&&take.length<eight.length)trims++
+      clips++
+      let left
+      for(let i=0;i<eight.length;i++){
+        const t=eight.repeat?i%solo.length:Math.min(i,solo.length-1)
+        for(const after of [false,true]){
+          calls.length=0
+          solo.draw(c,t,after)
+          const pan=eight.drawMember(c,id,i,after)
+          const [a,b]=calls,pose=solo.cel(t,after)
+          const label=key+' at '+(i+1)
+          samples++
+          if(calls.length!==2||a.image!==b.image||a.crop.join()!==b.crop.join()||pose!==take.cel(t,after))
+            throw Error('Mismatched drawing '+label)
+          left??=a.m.e-b.m.e-pan
+          if(a.m.e-b.m.e-pan!==left||a.m.f-solo.ground!==b.m.f-eight.ground||
+              a.m.a!==b.m.a||a.m.d!==b.m.d)throw Error('Column camera or scale '+label)
+          const [,,w,h,x,y]=b.crop,m=b.m
+          const side=pose<48?16:pose<65?4:0,top=pose<48?26:pose<65?10:0
+          const l=m.e+(x+side)*m.a,r=m.e+(x+w-side)*m.a
+          if(Math.min(l,r)<1||Math.max(l,r)>eight.width-1||
+              m.f+(y+top)*m.d<1||m.f+(y+h)*m.d>eight.height-1)
+            throw Error('Cast bounds '+label)
+        }
+      }
+    }
+  }
+  return {actions:actions.length,clips,samples,tracking,trims}
+}
+
 async function check(){
-  const server=serve(0)
+  const live=process.argv.includes('--public')
+  const server=live?null:serve(0)
   let browser
   try{
-    await once(server,'listening')
+    if(server)await once(server,'listening')
     const site=process.argv.includes('--site')
     const entry=(site?'build/site/':'')+'demos/motion.html'
     const local=pathToFileURL(resolve(__dirname,'..',entry)).href
-    const http='http://127.0.0.1:'+server.address().port+'/'+entry
+    const http=live?'https://davi-maciel.github.io/rift-riot/demos/motion.html':
+      'http://127.0.0.1:'+server.address().port+'/'+entry
     const run=await open('about:blank',{hasTouch:true,reducedMotion:'reduce'})
     browser=run.browser
     const {page}=run,errors=[]
-    if(site){
+    if(live)page.setDefaultTimeout(60000)
+    if(site||live){
       const roots=[local,http].map(url=>new URL('../',url).href)
       page.on('request',r=>{
         if(/^(file|https?):/.test(r.url())&&!roots.some(root=>r.url().startsWith(root)))
-          errors.push('Request outside build/site '+r.url())
+          errors.push('Request outside the tested release '+r.url())
       })
     }
     page.on('pageerror',e=>errors.push(e.message))
@@ -180,9 +230,9 @@ async function check(){
     }
     const pick=async id=>{await page.selectOption('#jump',id);await ready()}
 
-    await page.goto(local)
+    await page.goto(live?http:local)
     await ready()
-    if(site)assert.equal(await page.locator('script[src^="src/"]').count(),0,'Game scripts must be inlined')
+    if(live||site)assert.equal(await page.locator('script[src^="src/"]').count(),0,'Game scripts must be inlined')
     assert.equal(await page.locator('#fighters button').count(),8)
     assert.match(await page.textContent('#legend'),/Airborne poses 2 → 11/)
     assert.equal(await page.getAttribute('#toggle','aria-label'),'Play')
@@ -324,6 +374,25 @@ async function check(){
     await button(1);assert.ok(!await page.isVisible('#help'))
     await button(0);assert.equal(await page.getAttribute('#toggle','aria-label'),'Pause')
     await button(0);assert.equal(await page.getAttribute('#toggle','aria-label'),'Play')
+    await page.evaluate(()=>{pad.axes[3]=1})
+    await page.waitForSelector('#cast[aria-pressed=true]')
+    await ready()
+    await page.waitForTimeout(430)
+    await page.evaluate(()=>{pad.axes[3]=0})
+    assert.equal(await down('cast'),'true')
+    assert.equal(await down('rival'),'false')
+    assert.equal(await page.locator('.cast button').count(),16)
+    await button(4);await ready()
+    assert.equal(await page.textContent('#who'),'Nyx')
+    assert.equal(await page.inputValue('#jump'),'zero')
+    const matched=await page.locator('.after .cast span').allTextContents()
+    assert.equal(new Set(matched).size,8)
+    assert.equal(matched[0],'Supernova')
+    assert.equal(matched[1],'Absolute zero')
+    await button(5);await ready()
+    await press('r');await ready()
+    assert.equal(await down('cast'),'false')
+    assert.equal(await down('rival'),'true')
     await page.evaluate(()=>{pad.connected=false})
     await press('Escape')
 
@@ -363,6 +432,42 @@ async function check(){
 
     // Use HTTP for origin-clean canvases. Visit every live move through
     // the user interface, including the fighter-specific variants.
+    await page.setViewportSize({width:1280,height:720})
+    await page.goto(http+'#kairo/jump/1');await ready()
+    await press('c');await ready()
+    await page.locator('#scrub').fill('28')
+    await page.waitForFunction(()=>location.hash==='#kairo/jump/28/cast')
+    await page.reload();await ready()
+    assert.equal(await frame(),28)
+    assert.equal(await page.locator('.cast button.focus').count(),2)
+    assert.match(await page.textContent('.after .badge span'),/Kairo/)
+    const lineup=await stage()
+    await press('g')
+    assert.ok(!lineup.equals(await stage()),'Cast ghosts must trace the selected fighter')
+    await press('g')
+    await shot('cast')
+    await page.click('#fighters [data-id="5"]');await ready()
+    assert.equal(await frame(),28)
+    assert.match(await page.textContent('.after .badge span'),/Akari/)
+    await pick('walk')
+    await press('Home')
+    await press('1');await ready()
+    await press('End')
+    assert.equal(await page.textContent('#phase'),'Done')
+    assert.equal(await page.locator('.lanes i.finished.active').count(),2)
+    await press('3');await ready()
+    assert.equal(await page.locator('.lanes i.finished').count(),0)
+    await pick('piston')
+    await page.locator('#scrub').fill('15')
+    await page.setViewportSize({width:390,height:844})
+    await shot('cast-phone')
+    await page.tap('.after .cast button:nth-child(2)');await ready()
+    assert.equal(await down('cast'),'false')
+    assert.equal(await frame(),15)
+    assert.equal(await page.textContent('#who'),'Nyx')
+    assert.equal(await page.inputValue('#jump'),'zero')
+    await pick('riseDash')
+    assert.ok(await page.isDisabled('#cast'))
     await page.setViewportSize({width:1280,height:720})
     await page.goto(http+'#kairo/jump/1');await ready()
     const totals=await page.evaluate(async()=>{
@@ -423,6 +528,10 @@ async function check(){
     })
     assert.equal(Object.keys(totals).length,8)
     const paired=await page.evaluate(rivals)
+    const lineupData=await page.evaluate(castCheck)
+    assert.equal(lineupData.actions,81)
+    assert.equal(lineupData.clips,648)
+    assert.ok(lineupData.tracking>0&&lineupData.trims>0)
     assert.equal(paired.clips,547)
     assert.equal(paired.misses,27)
     assert.equal(paired.teams,8)
@@ -436,11 +545,13 @@ async function check(){
     for(const [name,summary] of Object.entries(totals)){
       assert.ok(summary.changedAtMidpoint>0,'No visible before/after change sampled for '+name)
     }
-    console.log('Motion Lab '+(site?'build/site':'source')+' passed file, HTTP, touch, keyboard and simulated pad checks.',totals)
+    const source=live?'GitHub Pages':site?'build/site':'source'
+    console.log('Motion Lab '+source+' passed '+(live?'HTTPS':'file, HTTP')+', touch, keyboard and simulated pad checks.',totals)
     console.log('Rival frames matched live point fighters.',paired)
+    console.log('Cast columns matched solo playback.',lineupData)
   }finally{
     if(browser)await browser.close()
-    server.close()
+    server?.close()
   }
 }
 check().catch(err=>{console.error(err);process.exitCode=1})

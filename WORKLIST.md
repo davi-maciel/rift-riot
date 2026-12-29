@@ -8,6 +8,7 @@ The current pass covers the controls, animation, combat and stage requests. Chec
 - [x] Build [336 new cels per fighter](art/motion) and direct eight individual performances across jumps, movement, defense, attacks, character techniques, throws, assists, entrance, victory, stance and title drills.
 - [x] Align the contact art with all 144 normal moves. Recheck the grab, guard-release and command-input transitions. Keep launched assists and recovering partners inside the camera.
 - [x] Provide [672 synchronized clips](demos/motion.html) with isolated body art, a frame inspector, ghosts, keyboard and controller support. Include 547 opponent views and 27 intentional misses.
+- [x] Compare all eight bodies in [Cast](demos/motion.html#kairo/jump/cast). Verify the drawings, pivots and scale of each column against solo playback, including the shorter clips and their end markers.
 - [x] Put [Midnight](VOICES.md) on all 26 announcer cues and play a sound on deliberate menu exits.
 - [x] Save [Follow Through](demos/index.html#v20) and [Rivals](demos/index.html#v21) as separate videos. Let the final call finish before the fade on v21. Decode both cuts and verify all 21 checksums and both archives.
 - [x] Verify the portable build, network rollback against offline drawings and sounds, stage TV, camera, simulated controllers and mobile layouts.

@@ -6,16 +6,23 @@ Every fighter in Rift Riot v19 spent **31 of 40 airborne ticks in the same pose*
 
 [Motion Lab](https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/jump) plays the original and current drawings on one clock. **Space** pauses, **← / →** step one tick, **Shift + ← / →** step to a change of pose and **G** overlays the adjacent drawings. **R** reveals the opponent when available. Choose **Play all** or press **T** to go through the whole roster.
 
-<a href="https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/jump"><picture>
+<a href="https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/jump/cast"><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="motion/jump-still.webp">
   <img src="motion/jump.webp" alt="Eight neutral jumps in sync at half speed. The top row holds the same figure during the apex and landing. The new lower row shows each fighter’s own arc and descent.">
 </picture></a>
 
-Every neutral jump above lasts the same 40 airborne ticks. Motion Lab’s counters include the lead-in and landing. The line below the move buttons counts the airborne poses separately. On the top row, one drawing lasted through most of the ascent, the apex and the entire descent. On the bottom row the longest hold is five or six ticks. Look at Brass’s fists closing over his chest, Zuri opening her legs into a split and Volt catching air between his fingers.
+The strip shows the first cut of the new jumps from v20. Every neutral jump above lasts the same 40 airborne ticks. Motion Lab’s counters include the lead-in and landing. The line below the move buttons counts the airborne poses separately. On the top row, one drawing lasted through most of the ascent, the apex and the entire descent. On the bottom row the longest hold is five or six ticks. Look at Brass’s fists closing over his chest, Zuri opening her legs into a split and Volt catching air between his fingers.
 
+- [Cast](https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/jump/cast) plays all eight fighters side by side. Press **C** or flick the right stick down. The yellow outline selects the fighter whose timing appears below. Select a portrait to change it. Press a fighter in the lineup to see the same pose up close.
 - [Rivals · v21](https://davi-maciel.github.io/rift-riot/demos/#v21) shows the same exchanges in the old engine and the current build at half speed, with live effects, lighting and both fighters. A full-speed fight follows each pair. The counter tracks distinct poses of the fighter named beside the portrait. Both sides share the new camera and framing. Each animated body, trail and effect comes from its own build.
 - [Follow Through · v20](https://davi-maciel.github.io/rift-riot/demos/#v20) isolates 32 short movements, four per fighter. This first cut predates the guard-release and directional-input fixes. Its fade catches the last announcer call. Rivals lets the full line play.
 - The [interactive comparison](https://davi-maciel.github.io/rift-riot/demos/motion.html#nyx/trinity/54/rival) isolates body drawings so hit flashes, trails and cut-ins cannot hide them. It preserves the seven moving throw samples. It skips unchanged ticks during hit stop and super cut-ins. **Rival** includes both teammates through their recovery for the team hyper. Click a timeline to pause, then copy the URL to share that exact frame.
+
+### Reading the lineup
+
+Cast has 81 comparisons, including [the first hyper](https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/nova/42/cast) and [an aerial kick](https://davi-maciel.github.io/rift-riot/demos/motion.html#zuri/ahk/20/cast). The top and bottom rows share one scale and one floor. A narrow column follows part of a long advance horizontally, with floor marks showing the travel. To inspect the whole path on a fixed camera, tap the fighter.
+
+The clips start together and keep their own timing. Stances repeat. A check mark or a striped tail in the timeline means a fighter has finished while others are still moving. The last pose stays visible until the longest clip ends. This extra time adds no ticks to the measured hold. Special moves, commands, assists, hypers and trials match by slot, with the individual names on the lower row where they differ. The 24 clips without a full set of peers, including [Volt’s triple jump](https://davi-maciel.github.io/rift-riot/demos/motion.html#volt/tripleJump), stay in the individual lists.
 
 ## What changed in Rift Riot
 

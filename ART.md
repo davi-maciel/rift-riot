@@ -2,7 +2,7 @@
 
 ## Rivals and Follow Through
 
-[Watch the new drawings in motion](https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/jump) or [read the timing study](docs/animation-study.md). The 336 new drawings for each of the eight original fighters come from the built-in ImageGen tool. Each [source directory](art/motion) has 21 transparent sheets and a matching text prompt beside every sheet. The reference for each character is in [assets/stances](assets/stances). No footage, sprites or audio from a reference game ship here.
+[Watch the new drawings in motion](https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/jump/cast) or [read the timing study](docs/animation-study.md). The 336 new drawings for each of the eight original fighters come from the built-in ImageGen tool. Each [source directory](art/motion) has 21 transparent sheets and a matching text prompt beside every sheet. The reference for each character is in [assets/stances](assets/stances). No footage, sprites or audio from a reference game ship here.
 
 | Sheet group | What to edit |
 |---|---|

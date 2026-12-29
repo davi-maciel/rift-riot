@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0a0821">
 <title>Motion Lab • Rift Riot</title>
 <link rel="icon" href="assets/icon.png">
-<link rel="stylesheet" href="demos/motion.css">
+<link rel="stylesheet" href="demos/motion.css?v=21.1">
 </head>
 <body>
 <svg hidden aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -16,6 +16,7 @@
     <symbol id="keys" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M5 12h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M8 15h8"/></symbol>
     <symbol id="pad" viewBox="0 0 24 24"><path d="M7 6C3 5 2 11 1 16c-.5 3 2 5 4 3l3-3h8l3 3c2 2 4.5 0 4-3-1-5-2-11-6-10l-5 1Z"/><path d="M5 11h4m-2-2v4m8-1h.1m2.8-2h.1"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="castSymbol" viewBox="0 0 24 24"><circle cx="12" cy="6" r="3"/><path d="M6 21v-3a6 6 0 0 1 12 0v3M4 6a2.6 2.6 0 1 0 0 5M1 19v-2a4 4 0 0 1 2.5-3.7M20 6a2.6 2.6 0 1 1 0 5M23 19v-2a4 4 0 0 0-2.5-3.7"/></symbol>
     <symbol id="pair" viewBox="0 0 24 24"><path d="M2 5h8v14H2zm12 0h8v14h-8z"/></symbol>
     <symbol id="duel" viewBox="0 0 24 24"><path d="m3 3 4 .5 11 12-2.5 2.5-12-11Z M14 20l6-6m-3 3 4 4M14 7l3-3.5 4-.5-.5 4L17 10M9 13l-3 3 2 2 3-3M4 14l6 6m-3-3-4 4"/></symbol>
     <symbol id="ghost" viewBox="0 0 24 24"><circle cx="8" cy="12" r="6.5" stroke-dasharray="1.8 3.4"/><circle cx="16" cy="12" r="6.5"/></symbol>
@@ -49,6 +50,7 @@
         <button data-view="both" title="Show both (V)" aria-pressed="true"><svg><use data-icon="pair"/></svg>Both</button>
         <button data-view="after" title="Show after (A)">After</button>
       </div>
+      <button id="cast" aria-pressed="false" aria-label="Compare all eight fighters" title="Compare the cast (C)" disabled><svg><use data-icon="castSymbol"/></svg><span>Cast</span></button>
       <button id="rival" aria-pressed="false" aria-label="Show rival" title="Show rival (R)" disabled><svg><use data-icon="duel"/></svg><span>Rival</span></button>
       <button id="ghosts" aria-pressed="false" title="Overlay adjacent poses (G)" aria-label="Overlay adjacent poses"><svg><use data-icon="ghost"/></svg><span>Ghosts</span></button>
       <button id="full" aria-label="Full screen" title="Full screen (F)"><svg><use data-icon="enter"/></svg></button>
@@ -56,12 +58,14 @@
     <div id="stage">
       <article class="before" aria-label="Before">
         <div class="floor"></div>
+        <div class="cast" hidden></div>
         <canvas id="old" width="320" height="204" aria-label="Original animation"></canvas>
         <div class="badge"><strong>Before</strong><span></span></div>
         <div class="hold"></div>
       </article>
       <article class="after" aria-label="After">
         <div class="floor"></div>
+        <div class="cast" hidden></div>
         <canvas id="new" width="320" height="204" aria-label="New animation"></canvas>
         <div class="badge"><strong>After</strong><span></span></div>
         <div class="hold"></div>
@@ -104,13 +108,14 @@
     <h2 id="helpTitle">Motion <em>Lab</em></h2>
     <p>Both views run at 60 frames per second. Clips keep the lead-in and recovery, skipping pauses, cut-ins and effects.</p>
     <p><b>Before</b> is the top row. <b>After</b> is the bottom row. Wider bars mean longer holds. Repeated poses count once.</p>
+    <p><strong>Cast</strong> lines up all eight fighters. Choose a portrait to follow its timing. Tap a fighter in the lineup to zoom in. Special moves match by slot. A shaded bar marks the end of a shorter clip.</p>
     <p><strong>Miss</strong> shows a failed throw, counter or rush. <strong>Rival</strong> adds the opponent and, during Team hyper, both partners. Counts, holds and ghosts follow your fighter.</p>
     <p><strong>Ghosts</strong> show the <span class="past">previous pose</span> and the <span class="future">next pose</span>. In the paired view, stepping by pose follows <strong>After</strong>.</p>
     <table>
       <thead><tr><th>Action</th><th>Keyboard</th><th id="controller"></th></tr></thead>
       <tbody id="bindings"></tbody>
     </table>
-    <p><strong>Play all</strong> continues through every move and fighter. Pause and copy the address to return to that frame.</p>
+    <p><strong>Play all</strong> visits every move and fighter, or every shared move in Cast. Pause and copy the address to return to that frame.</p>
   </dialog>
 </main>
 <!-- Stage sources -->
@@ -139,7 +144,7 @@
 <script src="src/drills.js"></script>
 <script src="src/load.js"></script>
 <!-- End stage sources -->
-<script src="demos/motion-replay.js"></script>
-<script src="demos/motion.js"></script>
+<script src="demos/motion-replay.js?v=21.1"></script>
+<script src="demos/motion.js?v=21.1"></script>
 </body>
 </html>

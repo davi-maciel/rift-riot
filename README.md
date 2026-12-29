@@ -2,7 +2,7 @@
 
 A three-on-three arcade fighter with eight voiced fighters, eight evolving arenas and twelve original pieces of jazz, funk, Latin dance music and breakbeat.
 
-**[Play in your browser](https://davi-maciel.github.io/rift-riot/)** · **[Invite a friend](https://davi-maciel.github.io/rift-riot/#online)** · **[Local versus](https://davi-maciel.github.io/rift-riot/#versus)** · **[Motion Lab](https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/jump)** · **[Watch Rivals · v21](https://davi-maciel.github.io/rift-riot/demos/#v21)** · **[Super Neon TV](https://davi-maciel.github.io/rift-riot/demos/ward.html#snes)**
+**[Play in your browser](https://davi-maciel.github.io/rift-riot/)** · **[Invite a friend](https://davi-maciel.github.io/rift-riot/#online)** · **[Local versus](https://davi-maciel.github.io/rift-riot/#versus)** · **[Motion Lab](https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/jump/cast)** · **[Watch Rivals · v21](https://davi-maciel.github.io/rift-riot/demos/#v21)** · **[Super Neon TV](https://davi-maciel.github.io/rift-riot/demos/ward.html#snes)**
 
 1. Open **Invite a friend**. **Player card** (△ or R) lets you set a name. Choose the timer, starting meter and set length. Select **Copy invite link** and send it privately to your friend. Leave the game open.
 2. Your friend can set their own name before choosing **Join fight**. Pick teams together, lead first, and choose each assist type. The host chooses the arena in the [Fight Room](docs/rematch/room.webp). Check the controls with **□** or **C**, then both select **Ready up**.
@@ -11,12 +11,13 @@ A three-on-three arcade fighter with eight voiced fighters, eight evolving arena
 
 ## Rivals
 
-<a href="https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/jump"><picture>
+<a href="https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/jump/cast"><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/motion/jump-still.webp">
   <img src="docs/motion/jump.webp" alt="Eight neutral jumps in sync at half speed. The top row holds the same figure during the apex and landing. The new lower row shows each fighter’s own arc and descent.">
 </picture></a>
 
-- [Compare all eight fighters in Motion Lab](https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/jump). **Play all** runs through 672 before-and-after clips. Pause with **Space**, step a tick with **← / →**, or hold **Shift** to step by pose. **G** overlays the neighboring drawings. **R** brings in the opponent. On a DualShock 4 try **✕**, the **D-pad**, **○** and **right stick up**.
+- [Line up all eight fighters](https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/jump/cast) with **Cast** (**C** or right stick down). Compare 81 shared actions, including [stances](https://davi-maciel.github.io/rift-riot/demos/motion.html#zuri/idle/cast), [retreats](https://davi-maciel.github.io/rift-riot/demos/motion.html#brass/retreat/cast) and [the first hyper for each fighter](https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/nova/42/cast). Select a portrait to follow that fighter’s timing. Tap a fighter in either row to zoom in.
+- [Inspect an individual fighter in Motion Lab](https://davi-maciel.github.io/rift-riot/demos/motion.html#kairo/jump). **Play all** runs through 672 before-and-after clips. Pause with **Space**, step a tick with **← / →**, or hold **Shift** to step by pose. **G** overlays the neighboring drawings. **R** brings in the opponent. On a DualShock 4 try **✕**, the **D-pad**, **○** and **right stick up**.
 - [Watch Rivals](https://davi-maciel.github.io/rift-riot/demos/#v21) for the same inputs in two complete builds, then full-speed highlights across the arenas. [Follow Through](https://davi-maciel.github.io/rift-riot/demos/#v20) isolates 32 moves in the studio. [Midnight](VOICES.md) calls the fights in both films and all 26 announcer lines in the game.
 - See [Rook’s throw](https://davi-maciel.github.io/rift-riot/demos/motion.html#rook/grab/15/rival), [Volt’s air chase](https://davi-maciel.github.io/rift-riot/demos/motion.html#volt/trial6/46/rival) and [Nyx’s team hyper](https://davi-maciel.github.io/rift-riot/demos/motion.html#nyx/trinity/54/rival). A missed attack has its own recovery. Compare [Rook’s catch](https://davi-maciel.github.io/rift-riot/demos/motion.html#rook/summit/rival) with [the escape](https://davi-maciel.github.io/rift-riot/demos/motion.html#rook/miss-summit/rival).
 - [How long does a pose stay on screen?](docs/animation-study.md) covers the timing study, 2,688 new drawings and the [production process](ART.md#rivals-and-follow-through). The fighters keep their attack windows, damage and movement rules.
@@ -293,7 +294,7 @@ Local play works offline. [Online rooms](ONLINE.md) use WebRTC and Poki Netlib. 
 - `npm test` checks combat, replays, rollback, room handshakes, audio timing, 3D attachments, moving joints, stage transitions and the model catalog without using the network.
 - `npm run site` prepares the playable web build in `build/site`. Include `-- --demo` for the v15–v21 player, then run `npm run archivecheck -- --site` to check it. `npm run netlib` rebuilds the pinned browser library after `npm install`.
 - `npm run motion` repacks the 168 source sheets and their registration tables. Run `npm run build` afterward for the single-file game. [Art notes and matching prompts](ART.md#rivals-and-follow-through).
-- `npm run celcheck -- --compare` compares every take to v19 at `09c3a64`. Use a full checkout for historical comparisons. `npm run motionstress` checks attack and camera bounds. `npm run motioncheck` tests the viewer in Chrome. Add `-- --site` for the assembled build.
+- `npm run celcheck -- --compare` compares every take to v19 at `09c3a64`. Use a full checkout for historical comparisons. `npm run motionstress` checks attack and camera bounds. `npm run motioncheck` tests the viewer in Chrome. Add `-- --site` for the assembled build or `-- --public` for GitHub Pages.
 - `npm run demo -- --rivals --review` records both engines in a private preview. `npm run demo -- --follow --review` records the solo showcase. For the synchronized jump strip use `node tools/flightstrip.cjs` with img2webp installed.
 - `npm run demo -- --runback --review` renders the five-match online edit with its 11 chapters. The [replay tests](tests/runback.test.cjs) simulate all 20,422 ticks and check the final scores.
 - `npm run jumpcheck -- --full` tests camera motion with the arena animation held still. `npm run fightroomcheck` exercises the new lobby and arena choices with simulated controls.
