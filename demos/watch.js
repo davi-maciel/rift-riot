@@ -19,7 +19,10 @@
     const title=$('name').textContent
     document.title='Rift Riot • '+title
     if(menu.contains(document.activeElement))menu.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
-    if(version.textContent==='v19'){
+    if(version.textContent==='v20'||version.textContent==='v21'){
+      $('arenaTitle').textContent='Chapters'
+      $('chapters').setAttribute('aria-label','Jump to a fighter comparison or a live bout')
+    }else if(version.textContent==='v19'){
       $('arenaTitle').textContent='Chapters'
       $('chapters').setAttribute('aria-label','Jump to a room setting, the pause guide or a fight')
     }else if(version.textContent==='v18'){
