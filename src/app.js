@@ -200,6 +200,12 @@
         if(R.Draft.route(this,this.side,key,index,()=>this.pick()))return
         if(key==='pick'&&(!Number.isInteger(index)||!R.fighters[index]))return
       }
+      // A versus undo plays its own Back sound on the correct player's side.
+      if(this.screen==='stage'&&this.selection&&key==='back'){
+        this.arena=this.index
+        this.selection.edit(seat??0)
+        return
+      }
       if((key==='online'||key==='station')&&R.broadcastStyles&&
         (this.screen==='room'?this.arena===2&&!this.online?.editing:['tour','stage'].includes(this.screen)&&this.index===2)){
         R.broadcastStyle=wrap(R.broadcastStyle+1,R.broadcastStyles.length)
@@ -240,7 +246,7 @@
       if(['stage','choice','pick'].includes(key)){this.index=index;key='ok'}
       const dx=key==='left'?-1:key==='right'?1:0
       const dy=key==='up'?-1:key==='down'?1:0
-      const ok=key==='ok',back=key==='back'
+      const ok=key==='ok',back=key==='back'||key===this.screen&&(key==='prompts'||key==='tour')
       if(dx||dy)this.sound.play('cursor')
       if(back)this.sound.play('back')
       if(ok&&this.screen!=='select')this.sound.play('select')
@@ -259,7 +265,7 @@
           }
           if(dx||dy)this.index=wrap(this.index+dx+dy,R.promptModes.length)
           if(ok)this.input.choosePrompts(R.promptModes[this.index])
-          if(ok||back||key==='prompts'){
+          if(ok||back){
             this.go(this.promptReturn.screen,this.promptReturn.index)
             this.promptReturn=null
           }
@@ -288,7 +294,7 @@
           if(key==='random')this.pick(true)
           break
         case 'tour':{
-          if(back||key==='tour'){
+          if(back){
             const {screen,index}=this.returnTo
             this.go(screen,screen==='stage'?this.index:index)
             break
@@ -329,7 +335,6 @@
           if((key==='guide'||key==='rival')&&this.mode!==2)this.rival()
           if(back){
             this.arena=this.index
-            if(this.selection){this.selection.edit(seat??0);return}
             this.side=this.custom?1:0
             this.go('select',R.Draft.undo(this,this.side))
           }

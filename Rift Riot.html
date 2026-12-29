@@ -20304,7 +20304,7 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
           return
         }
         if(a.screen==='lobby'&&document.querySelector('#invite')?.open){
-          if(press&(B.lk|B.hk|32768))a.online.closeDialog()
+          if(press&(B.lk|B.hk|32768))document.querySelector('#invite button').click()
           return
         }
         if(a.online?.leaving){
@@ -22374,7 +22374,11 @@ globalThis.Riot.banks={"voices":{"akari.assist":[0.12,0.665292],"akari.atk1":[0.
     leave(){
       const a=this.a
       if(a.online){a.online.requestLeave();return}
-      if(this.exiting||!a.picks.some(list=>list.length)&&!a.pending.some(Boolean)){a.menu();return}
+      if(this.exiting||!a.picks.some(list=>list.length)&&!a.pending.some(Boolean)){
+        a.menu()
+        a.sound.play('back')
+        return
+      }
       this.leaveAt=a.tick+180
       a.sound.play('deny')
     }
@@ -24228,11 +24232,13 @@ SOFTWARE.
       if(this.state==='countdown'||this.syncing)return true
       const back=key==='back'||key==='pause'
       if(!this.active){
+        const pause=back||key==='guide'
         if(key==='leave')n.requestLeave()
-        else if(key==='decline'&&this.pending)this.dismiss()
-        else if(back||key==='guide'){
+        else if(key==='decline'&&this.pending||pause&&this.state==='sent'){
+          this.dismiss()
+          a.sound.play('back')
+        }else if(pause){
           if(this.state==='asked')this.accept()
-          else if(this.state==='sent')this.dismiss()
           else this.ask()
         }
         return true
@@ -24361,12 +24367,15 @@ SOFTWARE.
         const dialog=document.querySelector('#invite')
         const field=dialog.querySelector('input')
         field.value=url
+        dialog.oncancel=dialog.onsubmit=()=>this.a.sound.play('back')
         dialog.showModal()
         field.focus()
         field.select()
       }
     }
     closeDialog(){
+      // Pairing, reconnects and saving a name also close native dialogs.
+      // Only an explicit dismissal by the player should sound like Back.
       for(const id of ['#invite','#nickname']){
         const dialog=globalThis.document?.querySelector(id)
         if(dialog?.open)dialog.close()
@@ -24404,6 +24413,7 @@ SOFTWARE.
       setHash('')
       this.a.side=0
       this.a.menu()
+      this.a.sound.play('back')
     }
     get ping(){return this.link?.ping||0}
     get leaving(){return !!this.exitDialog}
@@ -24779,6 +24789,7 @@ SOFTWARE.
         else if(back||ok&&a.index===1){
           this.link.send(['room',this.bout])
           this.returnToRoom()
+          a.sound.play('back')
         }else if(ok&&a.index===2)this.requestLeave()
         return true
       }
@@ -25077,7 +25088,9 @@ SOFTWARE.
         save.disabled=!playerName(field.value)
       }
       field.value=this.card.name
-      dialog.querySelector('button[value="cancel"]').onclick=()=>dialog.close()
+      const cancel=dialog.querySelector('button[value="cancel"]')
+      dialog.oncancel=()=>this.a.sound.play('back')
+      cancel.onclick=()=>{dialog.close();this.a.sound.play('back')}
       field.oninput=e=>{if(!e.isComposing)count()}
       field.oncompositionend=count
       count()
@@ -25115,7 +25128,7 @@ SOFTWARE.
       labels()
       this.namePad=press=>{
         keys.hidden=false;labels()
-        if(press&B.hk)dialog.close()
+        if(press&B.hk)cancel.click()
         else if(press&32768)save.click()
         else if(press&B.lk)insert(letters[focus])
         else if(press&B.lp)insert(null)
@@ -25154,13 +25167,18 @@ SOFTWARE.
         return false
       }
       const p=this.profile
+      if(key==='card'&&[0,1,2].includes(index))p.index=index
+      const choose=key==='ok'||key==='card'
       if(this.renew){
         if(dx||dy)this.renew.yes=dx+dy>0
         else if(key==='replace'||key==='ok'&&this.renew.yes){
           this.renew.yes=true
           this.replaceLink()
-        }else if(['back','stay','ok','random'].includes(key))this.renew=null
-      }else if(key==='back'||key==='random'){
+        }else if(['back','stay','ok','random'].includes(key)){
+          this.renew=null
+          this.a.sound.play('back')
+        }
+      }else if(key==='back'||key==='random'||choose&&p.index===1){
         this.profile=null;this.a.sound.play('back')
       }else if(dx||key==='next'||key==='prev'){
         p.page=wrap(p.page+(dx|| (key==='next'?1:-1)),pages(this.card))
@@ -25168,11 +25186,9 @@ SOFTWARE.
       }else if(dy){
         p.index=wrap(p.index+dy,this.canEdit?3:2)
         this.a.sound.play('cursor')
-      }else if(key==='ok'||key==='card'){
-        if(key==='card'&&[0,1,2].includes(index))p.index=index
+      }else if(choose){
         if(p.index===0)this.editName()
         else if(this.canEdit&&p.index===2)this.renew={yes:false}
-        else this.profile=null
       }
       return true
     }
@@ -25856,6 +25872,12 @@ SOFTWARE.
         if(R.Draft.route(this,this.side,key,index,()=>this.pick()))return
         if(key==='pick'&&(!Number.isInteger(index)||!R.fighters[index]))return
       }
+      // A versus undo plays its own Back sound on the correct player's side.
+      if(this.screen==='stage'&&this.selection&&key==='back'){
+        this.arena=this.index
+        this.selection.edit(seat??0)
+        return
+      }
       if((key==='online'||key==='station')&&R.broadcastStyles&&
         (this.screen==='room'?this.arena===2&&!this.online?.editing:['tour','stage'].includes(this.screen)&&this.index===2)){
         R.broadcastStyle=wrap(R.broadcastStyle+1,R.broadcastStyles.length)
@@ -25896,7 +25918,7 @@ SOFTWARE.
       if(['stage','choice','pick'].includes(key)){this.index=index;key='ok'}
       const dx=key==='left'?-1:key==='right'?1:0
       const dy=key==='up'?-1:key==='down'?1:0
-      const ok=key==='ok',back=key==='back'
+      const ok=key==='ok',back=key==='back'||key===this.screen&&(key==='prompts'||key==='tour')
       if(dx||dy)this.sound.play('cursor')
       if(back)this.sound.play('back')
       if(ok&&this.screen!=='select')this.sound.play('select')
@@ -25915,7 +25937,7 @@ SOFTWARE.
           }
           if(dx||dy)this.index=wrap(this.index+dx+dy,R.promptModes.length)
           if(ok)this.input.choosePrompts(R.promptModes[this.index])
-          if(ok||back||key==='prompts'){
+          if(ok||back){
             this.go(this.promptReturn.screen,this.promptReturn.index)
             this.promptReturn=null
           }
@@ -25944,7 +25966,7 @@ SOFTWARE.
           if(key==='random')this.pick(true)
           break
         case 'tour':{
-          if(back||key==='tour'){
+          if(back){
             const {screen,index}=this.returnTo
             this.go(screen,screen==='stage'?this.index:index)
             break
@@ -25985,7 +26007,6 @@ SOFTWARE.
           if((key==='guide'||key==='rival')&&this.mode!==2)this.rival()
           if(back){
             this.arena=this.index
-            if(this.selection){this.selection.edit(seat??0);return}
             this.side=this.custom?1:0
             this.go('select',R.Draft.undo(this,this.side))
           }

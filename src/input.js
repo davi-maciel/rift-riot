@@ -371,7 +371,7 @@
           return
         }
         if(a.screen==='lobby'&&document.querySelector('#invite')?.open){
-          if(press&(B.lk|B.hk|32768))a.online.closeDialog()
+          if(press&(B.lk|B.hk|32768))document.querySelector('#invite button').click()
           return
         }
         if(a.online?.leaving){

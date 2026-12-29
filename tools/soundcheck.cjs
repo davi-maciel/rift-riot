@@ -27,6 +27,34 @@ async function check(){
   try{
     await page.waitForFunction(()=>window.game)
     await draw('audio-home')
+    // A guest can click Back as the very first gesture, before a Web Audio
+    // context exists. Preview a synthetic invitation without opening a socket.
+    await page.evaluate(()=>{
+      new Riot.Online(game,'#join='+'a'.repeat(32)+'.'+'b'.repeat(32))
+      const cue=Riot.Mixer.prototype.cue
+      window.backCount=0
+      Riot.Mixer.prototype.cue=function(clip){
+        if(clip.key==='back'){
+          backCount++
+          window.backMeter=this.ctx.createAnalyser()
+          backMeter.fftSize=32768
+          this.bus.effects.connect(backMeter)
+        }
+        cue.call(this,clip)
+      }
+    })
+    await draw()
+    const back=await btn('back')
+    await page.mouse.click(back.x,back.y)
+    await page.waitForFunction(()=>{
+      if(!window.backMeter||game.screen!=='home')return false
+      const samples=new Float32Array(backMeter.fftSize)
+      backMeter.getFloatTimeDomainData(samples)
+      return samples.some(v=>Math.abs(v)>.05)
+    })
+    assert.equal(await page.evaluate(()=>backCount),1)
+    await page.reload()
+    await page.waitForFunction(()=>window.game)
     await key('n')
     await waitForTrack('title')
     await draw()

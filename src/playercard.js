@@ -16,7 +16,9 @@
         save.disabled=!playerName(field.value)
       }
       field.value=this.card.name
-      dialog.querySelector('button[value="cancel"]').onclick=()=>dialog.close()
+      const cancel=dialog.querySelector('button[value="cancel"]')
+      dialog.oncancel=()=>this.a.sound.play('back')
+      cancel.onclick=()=>{dialog.close();this.a.sound.play('back')}
       field.oninput=e=>{if(!e.isComposing)count()}
       field.oncompositionend=count
       count()
@@ -54,7 +56,7 @@
       labels()
       this.namePad=press=>{
         keys.hidden=false;labels()
-        if(press&B.hk)dialog.close()
+        if(press&B.hk)cancel.click()
         else if(press&32768)save.click()
         else if(press&B.lk)insert(letters[focus])
         else if(press&B.lp)insert(null)
@@ -93,13 +95,18 @@
         return false
       }
       const p=this.profile
+      if(key==='card'&&[0,1,2].includes(index))p.index=index
+      const choose=key==='ok'||key==='card'
       if(this.renew){
         if(dx||dy)this.renew.yes=dx+dy>0
         else if(key==='replace'||key==='ok'&&this.renew.yes){
           this.renew.yes=true
           this.replaceLink()
-        }else if(['back','stay','ok','random'].includes(key))this.renew=null
-      }else if(key==='back'||key==='random'){
+        }else if(['back','stay','ok','random'].includes(key)){
+          this.renew=null
+          this.a.sound.play('back')
+        }
+      }else if(key==='back'||key==='random'||choose&&p.index===1){
         this.profile=null;this.a.sound.play('back')
       }else if(dx||key==='next'||key==='prev'){
         p.page=wrap(p.page+(dx|| (key==='next'?1:-1)),pages(this.card))
@@ -107,11 +114,9 @@
       }else if(dy){
         p.index=wrap(p.index+dy,this.canEdit?3:2)
         this.a.sound.play('cursor')
-      }else if(key==='ok'||key==='card'){
-        if(key==='card'&&[0,1,2].includes(index))p.index=index
+      }else if(choose){
         if(p.index===0)this.editName()
         else if(this.canEdit&&p.index===2)this.renew={yes:false}
-        else this.profile=null
       }
       return true
     }

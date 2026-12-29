@@ -97,12 +97,15 @@
         const dialog=document.querySelector('#invite')
         const field=dialog.querySelector('input')
         field.value=url
+        dialog.oncancel=dialog.onsubmit=()=>this.a.sound.play('back')
         dialog.showModal()
         field.focus()
         field.select()
       }
     }
     closeDialog(){
+      // Pairing, reconnects and saving a name also close native dialogs.
+      // Only an explicit dismissal by the player should sound like Back.
       for(const id of ['#invite','#nickname']){
         const dialog=globalThis.document?.querySelector(id)
         if(dialog?.open)dialog.close()
@@ -140,6 +143,7 @@
       setHash('')
       this.a.side=0
       this.a.menu()
+      this.a.sound.play('back')
     }
     get ping(){return this.link?.ping||0}
     get leaving(){return !!this.exitDialog}
@@ -515,6 +519,7 @@
         else if(back||ok&&a.index===1){
           this.link.send(['room',this.bout])
           this.returnToRoom()
+          a.sound.play('back')
         }else if(ok&&a.index===2)this.requestLeave()
         return true
       }

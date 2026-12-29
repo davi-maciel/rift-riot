@@ -190,6 +190,14 @@ test('an empty seat cannot erase a partner’s picks with an accidental Back',()
   assert.deepEqual(a.picks,[[],[4]])
   s.command('leave')
   assert.equal(a.screen,'home')
+  assert.equal(a.cues.at(-1).type,'back')
+})
+
+test('Back leaves an empty local draft with one sound',()=>{
+  const a=draft()
+  a.selection.command('back')
+  assert.equal(a.screen,'home')
+  assert.deepEqual(a.cues,[{type:'back'}])
 })
 
 const rules=[0,99,1,0]

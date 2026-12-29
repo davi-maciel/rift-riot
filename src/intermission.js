@@ -181,11 +181,13 @@
       if(this.state==='countdown'||this.syncing)return true
       const back=key==='back'||key==='pause'
       if(!this.active){
+        const pause=back||key==='guide'
         if(key==='leave')n.requestLeave()
-        else if(key==='decline'&&this.pending)this.dismiss()
-        else if(back||key==='guide'){
+        else if(key==='decline'&&this.pending||pause&&this.state==='sent'){
+          this.dismiss()
+          a.sound.play('back')
+        }else if(pause){
           if(this.state==='asked')this.accept()
-          else if(this.state==='sent')this.dismiss()
           else this.ask()
         }
         return true

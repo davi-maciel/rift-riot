@@ -79,6 +79,21 @@ test('pause is consensual, a silent rival cannot freeze the fight, and repeated 
     }
   }
 })
+test('only deliberate local pause cancellations get a Back sound',()=>{
+  const {h,g,flush}=match(),events=[]
+  for(const n of [h,g])n.a.sound.play=cue=>{if(cue==='back')events.push(n.side)}
+  h.command('pause');flush()
+  g.command('decline');flush()
+  assert.deepEqual(events,[1])
+  h.command('pause');flush()
+  h.command('pause');flush()
+  assert.deepEqual(events,[1,0])
+  h.pause.cooldown=0
+  h.command('pause');flush()
+  h.pause.deadline=0
+  h.pause.update();flush()
+  assert.deepEqual(events,[1,0])
+})
 test('a pause meets at the later tick and confirms outstanding inputs even when datagrams stop',()=>{
   for(const who of [0,1])for(const ahead of [0,1]){
     const {peers,step,flush,settled}=match()

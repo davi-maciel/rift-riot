@@ -175,7 +175,11 @@
     leave(){
       const a=this.a
       if(a.online){a.online.requestLeave();return}
-      if(this.exiting||!a.picks.some(list=>list.length)&&!a.pending.some(Boolean)){a.menu();return}
+      if(this.exiting||!a.picks.some(list=>list.length)&&!a.pending.some(Boolean)){
+        a.menu()
+        a.sound.play('back')
+        return
+      }
       this.leaveAt=a.tick+180
       a.sound.play('deny')
     }

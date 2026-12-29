@@ -71,6 +71,42 @@ function lobby(){
   }
   return {pair,flush(){let count=0;while(queue.length){assert.ok(++count<80);queue.shift()()}}}
 }
+test('Back in a lobby or a confirmed departure plays once after returning home',()=>{
+  for(const status of ['opening','waiting','invited','linking','error','paired']){
+    const {pair:[host,guest]}=lobby()
+    const n=status==='invited'?guest:host,a=n.a,events=[]
+    a.online=n
+    n.status=status
+    a.sound.play=cue=>events.push(cue)
+    a.menu=()=>{a.go('home');events.push('menu')}
+    n.link.close=()=>events.push('close')
+    if(status!=='paired')a.go('lobby')
+    n.command('back')
+    if(status==='paired'){
+      assert.deepEqual(events,['deny'])
+      n.command('stay')
+      assert.deepEqual(events,['deny','back'])
+      n.command('back')
+      events.length=0
+      n.command('quit')
+    }
+    assert.deepEqual(events,['close','menu','back'],status)
+    assert.equal(a.online,null)
+  }
+})
+test('Back to room only plays on the side that initiated the return',()=>{
+  for(const key of ['choice','back','ok']){
+    const {pair:[h,g],flush}=lobby(),events=[[],[]]
+    for(const n of [h,g]){
+      n.a.go('result',1)
+      n.a.sound.play=k=>events[n.side].push(k)
+    }
+    g.command(key,1)
+    flush()
+    assert.deepEqual(events,[[],['back']])
+    assert.deepEqual([h.a.screen,g.a.screen],['room','room'])
+  }
+})
 test('a stage change invalidates a simultaneous guest ready action on both sides',()=>{
   const {pair:[host,guest],flush}=lobby()
   guest.command('ok')
