@@ -356,18 +356,25 @@
     await image.decode()
     return image
   }
-  async function clip(id,key,withRival=false){
+  async function clip(id,key,withRival=false,track=false){
     const item=clips(id).find(m=>m.id===key)
     if(!item)throw Error('Unknown motion '+key)
     const pair=withRival&&item.rival,team=pair&&item.id==='trinity'
-    const {frames}=capture(id,item,team?ensemble:pair?paired:snapshot,undefined,team)
+    const {frames:raw}=capture(id,item,team?ensemble:pair?paired:snapshot,undefined,team)
+    // In the eight-up view each narrow column has a horizontal dolly. Retain
+    // short shifts of weight. For long steps let the floor move by the
+    // remainder of the original displacement. Both takes share that camera.
+    const travel=track?raw.map(f=>f.x-raw[0].x):[]
+    const span=track?Math.max(...travel)-Math.min(...travel):0
+    const pan=travel.map(x=>span>28?Math.round(x*(1-28/span)):0)
+    const frames=track?raw.map((f,i)=>({...f,x:f.x-pan[i]})):raw
     const phases=[],cells=[],sources=new Map(),images=new Map()
     // The union of *both* takes defines a single fixed aperture. Never
     // stretch a pose to fit, follow the hips or change zoom during a jump.
     let left=Infinity,right=-Infinity,top=0,bottom=0
     function include(f,id){
       const bank=cells[id]??=[],scale=fighters[id].scale
-      if(pair){
+      if(pair||track){
         const radius=46*scale/(1+f.y/220)
         left=Math.min(left,f.x-radius);right=Math.max(right,f.x+radius)
       }
@@ -378,8 +385,8 @@
         // In wider paired views exclude only the shared clear border of
         // old fixed-size sheets from the lens. The source crop stays intact.
         // No canvas pixel reads here, so this also works from a file URL.
-        const border=pair&&d.pose<65?(d.pose<48?16:4):0
-        const headroom=pair&&d.pose<65?(d.pose<48?26:10):0
+        const border=(pair||track)&&d.pose<65?(d.pose<48?16:4):0
+        const headroom=(pair||track)&&d.pose<65?(d.pose<48?26:10):0
         left=Math.min(left,x+border*s);right=Math.max(right,x+(c.w-border)*s)
         top=Math.min(top,y+headroom*s);bottom=Math.max(bottom,y+c.h*s)
       }
@@ -394,8 +401,8 @@
       if(!loading.has(key))loading.set(key,load(key,id))
       images.set(key,await loading.get(key))
     }))
-    const width=Math.max(pair?280:320,Math.ceil(right-left)+16)
-    const ground=Math.max(pair?156:184,Math.ceil(-top)+12),height=ground+Math.max(22,Math.ceil(bottom)+8)
+    const width=Math.max(track?0:pair?280:320,Math.ceil(right-left)+16)
+    const ground=Math.max(track?0:pair?156:184,Math.ceil(-top)+12),height=ground+Math.max(22,Math.ceil(bottom)+8)
     const origin=Math.round((width-left-right)*.5)
     const body=(f,after)=>after?f.after:f.before
     function shadow(ctx,f,id){
@@ -410,7 +417,7 @@
     }
     const airborne=item.kind==='movement'&&frames.filter(f=>f.air)
     const airCounts=airborne?.length?['before','after'].map(key=>new Set(airborne.map(f=>f[key].pose)).size):null
-    return {length:frames.length,width,height,ground,phases,airCounts,
+    return {length:frames.length,width,height,ground,phases,airCounts,pan,
       rival:pair?i=>fighters[frames[i].rival.id].name:null,
       partners:team?frames.find(s=>s.allies.length).allies.map(u=>fighters[u.id].name):[],
       cel(i,after){return body(frames[i],after).pose},
@@ -445,6 +452,48 @@
       }
     }
   }
-  const player={clips,clip}
+  // Use shared move IDs for locomotion and responses. The special, command,
+  // hyper, assist and trial slots deliberately contain different techniques.
+  // Never substitute an unrelated clip for a character-only action.
+  let common
+  function shared(id){
+    if(!common){
+      const lists=fighters.map(f=>clips(f.id))
+      common=lists.map(list=>list.filter(m=>!['Move','Miss'].includes(m.group)||
+        lists.every(l=>l.some(other=>other.group===m.group&&other.id===m.id))))
+    }
+    return common[id]
+  }
+  async function lineup(id,key){
+    const slot=shared(id).findIndex(m=>m.id===key)
+    if(slot<0)throw Error('No cast comparison for '+key)
+    const members=await Promise.all(fighters.map(async f=>{
+      const item=shared(f.id)[slot]
+      if(item.group!==shared(id)[slot].group)throw Error('Mismatched groups for '+key)
+      const take=await clip(f.id,item.id,false,true)
+      return {id:f.id,name:f.name,color:f.color,item,take}
+    }))
+    const focus=members[id].take,repeat=key==='idle'
+    const max=fn=>Math.max(...members.map(({take})=>fn(take)))
+    const length=max(t=>t.length),width=max(t=>t.width),ground=max(t=>t.ground)
+    const height=ground+max(t=>t.height-t.ground)
+    const local=(t,take)=>repeat?t%take.length:Math.min(t,take.length-1)
+    const phases=focus.phases.slice()
+    if(!repeat&&focus.length<length)phases.push({frame:focus.length,name:'Done'})
+    return {members,phases,length,width,ground,height,partners:[],repeat,
+      trackLength:repeat?length:focus.length,
+      cel(t,after){return t<focus.length||repeat?focus.cel(local(t,focus),after):null},
+      drawMember(ctx,i,t,after,ghost=false){
+        const take=members[i].take,at=local(t,take)
+        ctx.save()
+        ctx.translate(Math.round((width-take.width)/2),ground-take.ground)
+        take.draw(ctx,at,after,ghost)
+        ctx.restore()
+        return take.pan[at]
+      },
+      draw(ctx,t,after,ghost=false){this.drawMember(ctx,id,t,after,ghost)}
+    }
+  }
+  const player={clips,clip,shared,lineup}
   R.motion={capture,clips,cell,async open(){return player}}
 })(globalThis.Riot)
